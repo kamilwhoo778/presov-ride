@@ -1,0 +1,46 @@
+// Third-person camera for walking and riding, and the handlebar view.
+import { wrap, qrot } from "./rig.js"
+const damp = (dt, k) => 1 - Math.exp(-dt * k), mix = (a, b, t) => a + (b - a) * t
+
+export class Eye {
+  constructor(entity, world) {
+    Object.assign(this, { entity, world, yaw: 0, pitch: 0.06, dist: 3.1, first: true, idle: 9, back: 0, shake: 0, time: 0, clear: 3.1, pos: null, target: null, fov: 58, zoom: 1 })
+  }
+  look(dx, dy) { this.yaw = wrap(this.yaw - dx); this.pitch = Math.max(-0.62, Math.min(0.75, this.pitch + dy)); this.idle = 0 }
+  snap(yaw) { this.yaw = yaw; this.free = 0; this.pos = null; this.target = null }
+  // subject: { x, y, z, yaw, speed, riding, head: [x,y,z], quat }
+  update(dt, s, glance) {
+    this.time += dt; this.idle += dt
+    this.back = mix(this.back, glance ? 1 : 0, damp(dt, 9))
+    const cam = this.entity.camera, first = s.riding && this.first, wide = Math.min(1, s.speed / 9)
+    let fov = first ? 66 + wide * 7 : 52 + wide * 7
+    if (innerWidth < innerHeight) fov += 12
+    this.fov = mix(this.fov, fov, damp(dt, 4)); cam.fov = this.fov
+    if (first) {
+      // The head stays level and looks a little into the turn; the mouse looks around and drifts home again.
+      this.side = wrap(this.yaw - s.yaw)
+      if (this.idle > 1.2) { this.side *= 1 - damp(dt, 2.2); this.pitch = mix(this.pitch, 0.1, damp(dt, 2)) }
+      this.side = Math.max(-1.9, Math.min(1.9, this.side)); this.yaw = wrap(s.yaw + this.side)
+      const y = this.yaw + this.back * 2.6 + s.turn * 0.1, bump = s.speed * 0.0011 * (Math.sin(this.time * 31) + Math.sin(this.time * 47.3))
+      const e = qrot(s.quat, [-0.12, 1.62, 0])
+      this.entity.setPosition(s.x + e[0], s.y + e[1] + bump, s.z + e[2])
+      this.aim(y, this.pitch + 0.16, -s.lean * 0.45)
+      this.pos = null
+      return
+    }
+    if (s.speed > 0.4 && this.idle > (s.riding ? 0.9 : 2.2)) { this.yaw = wrap(this.yaw + wrap(s.yaw - this.yaw) * damp(dt, s.riding ? 2.6 : 0.9)); this.pitch = mix(this.pitch, 0.07, damp(dt, 0.9)) }
+    const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.1 + Math.min(1, s.speed / 3.5) * 0.5) * this.zoom, high = s.riding ? 1.35 : 1.42
+    if (!this.target) this.target = [s.x, s.y + high, s.z]
+    const k = damp(dt, 14); this.target[0] = mix(this.target[0], s.x, k); this.target[1] = mix(this.target[1], s.y + high, damp(dt, 8)); this.target[2] = mix(this.target[2], s.z, k)
+    const cp = Math.cos(this.pitch), sx = Math.sin(yaw), sz = Math.cos(yaw), shoulder = s.riding ? 0.2 : 0.42
+    // Right of the subject is (-cos, sin) when looking along (sin, cos).
+    const px = this.target[0] - sz * shoulder, pz = this.target[2] + sx * shoulder
+    const room = Math.max(0.45, this.world.ray(px, pz, -sx, -sz, want + 0.4) - 0.4)
+    this.clear = room < this.clear ? room : mix(this.clear, room, damp(dt, 3))
+    const d = Math.min(want, this.clear)
+    const sway = 0.006, x = px - sx * cp * d, z = pz - sz * cp * d, y = Math.max(0.22, this.target[1] + 0.1 + Math.sin(this.pitch) * d)
+    this.entity.setPosition(x, y + Math.sin(this.time * 0.9) * sway, z)
+    this.aim(yaw, this.pitch, s.riding ? -s.lean * 0.12 : 0)
+  }
+  aim(yaw, pitch, roll) { this.entity.setEulerAngles((-pitch * 180) / Math.PI, (yaw * 180) / Math.PI + 180, (roll * 180) / Math.PI) }
+}

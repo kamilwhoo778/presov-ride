@@ -46,7 +46,7 @@ function building(b, out, options) {
       m.quad(f.p(u0, H), f.p(u1, H), f.p(u1, h1), f.p(u0, h0), col, [[u0, H], [u1, H], [u1, h1], [u0, h0]], [f.n[0], 0, f.n[1]])
     }
   }
-  const slate = b.roof === "slate", mat = slate ? "slate" : "tiles", tint = b.rc ? rgb(b.rc) : slate ? [1, 1, 1] : TILE[Math.floor(s.r() * TILE.length)]
+  const slate = b.roof === "slate", mat = slate ? "slate" : b.roof === "sheet" ? "sheet" : "tiles", tint = b.rc ? rgb(b.rc) : slate ? [1, 1, 1] : TILE[Math.floor(s.r() * TILE.length)]
   const m = out.get(mat)
   for (const t of triangulate(ring, b.h))
     for (let i = 0; i < roof.length - 1; i++) {
@@ -122,7 +122,12 @@ function dormer(f, out, u, H, slope, s, mat, tint) {
   m.tri(f.p(u - w, top, -d), f.p(u + w, top, -d), f.p(u, peak - 0.05, -d), [f.n[0], 0, f.n[1]], [[0, 0], [1, 0], [0.5, 0.5]], s.trim)
 }
 const SURFACE = { road: ["asphalt", -0.12], grass: ["grass", 0.03], gravel: ["setts", 0.01], plaza: ["slabs", 0], yard: ["asphalt", 0], rest: ["cobble", 0] }
+// Cobbles around the church and the paved path across them, traced from the aerial photograph.
+const COBBLES = [[-3.8, 36], [2.6, 49.2], [30.9, 86.8], [64, 70], [63.2, 60], [50.5, 24], [42.5, 4], [30, 6.5], [13.7, 4.3], [-1, 3], [-2.5, 20]]
+const PATH = [[5, 52.4], [64.6, 67.2], [63.6, 63.2], [3.2, 49.4]]
 function ground(city, out) {
+  for (const [ring, material, y] of [[COBBLES, "cobble", 0.012], [PATH, "slabs", 0.024]]) for (const t of triangulate(ring)) out.at(...t[0]).get(material).tri(...t.map((q) => [q[0], y, q[1]]), [0, 1, 0], t.map((q) => [q[0], -q[1]]), [1, 1, 1])
+  for (let x = -384; x < 512; x += 64) for (let z = -640; z < 832; z += 64) out.at(x + 1, z + 1).get("slabs").quad([x, -0.14, z + 64], [x + 64, -0.14, z + 64], [x + 64, -0.14, z], [x, -0.14, z], [0.8, 0.8, 0.8])
   for (const [kind, list] of Object.entries(city.ground || {})) {
     const [material, y] = SURFACE[kind]
     for (const p of list) for (const t of triangulate(p.r, p.h)) {

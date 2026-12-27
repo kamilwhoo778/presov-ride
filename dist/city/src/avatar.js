@@ -1,0 +1,117 @@
+// A person on screen: skinned model, animation rig, face, and the bicycle.
+import * as pc from "../lib/playcanvas.min.mjs"
+import { Rig, qaxis, qmul, qrot, qnlerp, wrap } from "./rig.js"
+
+const load = (app, url) => new Promise((ok, no) => app.assets.loadFromUrl(url, "container", (e, a) => (e ? no(new Error(`${url}: ${e}`)) : ok(a.resource))))
+const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10)
+
+export class Cast {
+  constructor(app, materials, clips, height) { Object.assign(this, { app, materials, clips, height, models: new Map() }) }
+  async load(name, hero = false) {
+    const [model, mats] = await Promise.all([load(this.app, `./assets/people/${name}.glb`), this.materials.person("./assets/people", name, hero)])
+    this.models.set(name, { model, mats })
+  }
+  create(name, options = {}) { return new Avatar(this, name, options) }
+}
+
+export class Avatar {
+  constructor(cast, name, { seed = 1 } = {}) {
+    const { model, mats } = cast.models.get(name), female = name[0] === "f"
+    this.entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true })
+    this.entity.name = name
+    this.meshes = this.entity.findComponents("render").flatMap((r) => r.meshInstances)
+    for (const mi of this.meshes) { const part = mi.material.name; mi.part = part; mi.material = mats[part] || mats.body }
+    this.bones = {}
+    const offsets = {}, parents = {}
+    const visit = (e, parent) => {
+      const p = e.getLocalPosition()
+      offsets[e.name] = [p.x, p.y, p.z]
+      if (parent) parents[e.name] = parent.name
+      if (e.name.startsWith("Bip01")) this.bones[e.name] = e
+      for (const c of e.children) if (c instanceof pc.Entity) visit(c, e)
+    }
+    visit(this.entity, null)
+    this.rig = new Rig(cast.clips, offsets, parents, { set: female ? "f" : "m", seed, height: cast.height })
+    // Everything above the pelvis becomes identity: the rig works in world space.
+    for (let e = this.bones["Bip01 Pelvis"].parent; e; e = e === this.entity ? null : e.parent) { e.setLocalPosition(0, 0, 0); e.setLocalRotation(0, 0, 0, 1); e.setLocalScale(1, 1, 1) }
+    this.morphs = this.meshes.map((m) => m.morphInstance).filter(Boolean)
+    this.time = seed * 1.7
+    this.blinkAt = 1 + seed
+    this.saccade = { at: 0, yaw: 0, pitch: 0 }
+    this.now = {}
+    this.mix = 1
+    cast.app.root.addChild(this.entity)
+  }
+  show(on) { this.entity.enabled = on }
+  hideHead(on) { for (const m of this.meshes) if (m.part !== "body") m.visible = !on }
+  morph(name, v) { for (const m of this.morphs) { try { m.setWeight(name, v) } catch { /* this face has no such shape */ } } }
+  // Blend from the pose on screen to whatever comes next, for getting on and off the bicycle.
+  crossfade(seconds) { this.from = { ...this.now }; this.fromRoot = this.root; this.mix = 0; this.mixTime = seconds }
+  update(dt, body) {
+    this.time += dt
+    this.rig.update(dt, body)
+    if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / this.mixTime)
+    const k = ease(this.mix), base = [body.x, body.y || 0, body.z], inv = qaxis(0, 1, 0, -body.yaw), turn = qaxis(0, 1, 0, body.yaw)
+    this.rig.locals((name, q, p) => {
+      if (p) {
+        let rel = qrot(inv, [p[0] - base[0], p[1] - base[1], p[2] - base[2]]), rq = qmul(inv, q)
+        if (k < 1 && this.fromRoot) { rel = rel.map((v, i) => this.fromRoot.p[i] + (v - this.fromRoot.p[i]) * k); rel[1] += Math.sin(k * Math.PI) * 0.06; rq = qnlerp(this.fromRoot.q, rq, k) }
+        if (this.mix >= 1 || !this.fromRoot) this.root = { p: rel, q: rq }
+        q = qmul(turn, rq); p = qrot(turn, rel).map((v, i) => v + base[i])
+        this.bones[name].setLocalPosition(p[0], p[1], p[2])
+      } else if (k < 1 && this.from?.[name]) q = qnlerp(this.from[name], q, k)
+      if (this.mix >= 1 || !this.from) this.now[name] = q
+      this.bones[name].setLocalRotation(q[0], q[1], q[2], q[3])
+    })
+    this.face(body)
+  }
+  face(body) {
+    if (this.time > this.blinkAt + 0.2) this.blinkAt = this.time + (Math.sin(this.time * 91) > 0.82 ? 0.12 : 1.8 + 2.6 * Math.abs(Math.sin(this.time * 37)))
+    const b = this.time - this.blinkAt, lid = b < 0 ? 0 : b < 0.07 ? b / 0.07 : Math.max(0, 1 - (b - 0.07) / 0.13)
+    this.morph("blinkL", lid); this.morph("blinkR", lid)
+    const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), smile = 0.16 + 0.1 * Math.sin(this.time * 0.23)
+    this.morph("squintL", 0.12 + effort * 0.18); this.morph("squintR", 0.12 + effort * 0.18)
+    this.morph("smileL", smile); this.morph("smileR", smile * 0.9)
+    this.morph("jaw", body.talking ? Math.max(0, Math.sin(this.time * 9.1) * Math.sin(this.time * 5.3) + 0.1) * 0.3 : effort * 0.1 * (0.6 + 0.4 * Math.sin(this.time * 2.4)))
+    this.morph("browUp", 0.12 + 0.12 * Math.sin(this.time * 0.41))
+  }
+  bone(name) { const p = this.bones[name].getPosition(); return [p.x, p.y, p.z] }
+}
+
+// ---- Bicycle. Model space: forward +X, up +Y, right +Z; the frame node carries everything else.
+const AXIS = (() => { const l = Math.hypot(0.34, 0.94); return [-0.34 / l, 0.94 / l, 0] })()
+const SEAT = [-0.335, 1.005, 0], GRIP = [0.295, 0.985, 0.251], SOLE = [-0.05, 0.105, 0]
+export class BikeModel {
+  static async load(app) {
+    const model = await load(app, "./assets/bike.glb"), b = new BikeModel()
+    b.entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true })
+    b.node = {}
+    for (const n of ["frame", "fork", "front", "rear", "crank", "left", "right", "sprocket"]) { b.node[n] = b.entity.name === n ? b.entity : b.entity.findByName(n); const p = b.node[n].getLocalPosition(); b.node[n].home = [p.x, p.y, p.z] }
+    for (const r of b.entity.findComponents("render")) for (const mi of r.meshInstances) { mi.material.useFog = true; mi.material.update() }
+    b.root = new pc.Entity("bike")
+    b.root.addChild(b.entity)
+    app.root.addChild(b.root)
+    return b
+  }
+  update(s, parked = false) {
+    // Yaw first, then slope, then lean about the ground line.
+    this.q = qmul(qmul(qaxis(0, 1, 0, s.yaw - Math.PI / 2), qaxis(0, 0, 1, s.pitch || 0)), qaxis(1, 0, 0, parked ? 0.13 : s.lean))
+    this.p = [s.x, s.y, s.z]
+    this.root.setLocalPosition(...this.p); this.root.setLocalRotation(...this.q)
+    const set = (n, q) => this.node[n].setLocalRotation(...q)
+    this.fork = qaxis(...AXIS, parked ? 0.35 : -s.steer)
+    set("fork", this.fork); set("front", qaxis(0, 0, 1, -s.spin)); set("rear", qaxis(0, 0, 1, -s.spin)); set("sprocket", qaxis(0, 0, 1, -s.crank * 2.2)); set("crank", qaxis(0, 0, 1, -s.crank))
+    this.tilt = [0.1, 0.1].map((v, k) => v - 0.24 * Math.cos(s.crank + (k ? 0 : Math.PI) - 0.5))
+    set("left", qaxis(0, 0, 1, s.crank - this.tilt[0])); set("right", qaxis(0, 0, 1, s.crank - this.tilt[1]))
+  }
+  world(p) { const f = this.node.frame.home, v = qrot(this.q, [p[0] + f[0], p[1] + f[1], p[2] + f[2]]); return v.map((x, i) => x + this.p[i]) }
+  raw(p) { return qrot(this.q, p).map((x, i) => x + this.p[i]) }
+  // Contact points for the rider.
+  ride(s, look) {
+    const F = this.node.fork.home, C = this.node.crank.home, spin = qaxis(0, 0, 1, -s.crank)
+    const grips = [-1, 1].map((side) => { const g = qrot(this.fork, [GRIP[0] - F[0], GRIP[1] - F[1], GRIP[2] * side - F[2]]); return this.world([g[0] + F[0] - 0.045, g[1] + F[1] + 0.035, g[2] + F[2]]) })
+    const pedals = ["left", "right"].map((n, k) => { const h = qrot(spin, this.node[n].home), a = qrot(qaxis(0, 0, 1, -this.tilt[k]), SOLE); return this.world([C[0] + h[0] + a[0], C[1] + h[1] + a[1], C[2] + h[2] + (k ? 0.035 : -0.035)]) })
+    const face = qmul(this.q, qaxis(0, 1, 0, Math.PI / 2)), bob = 0.006 * s.effort * Math.sin(s.crank * 2)
+    return { seat: this.raw([SEAT[0], SEAT[1] + bob, SEAT[2]]), q: face, bend: 0.36 + 0.1 * s.effort, steer: -s.steer, look, lean: s.lean, pedals, grips, foot: this.tilt, hands: qmul(face, qaxis(0, 1, 0, -s.steer)) }
+  }
+}

@@ -126,8 +126,10 @@ for index, (osm, t, poly) in enumerate(sources):
     if t.get("building") in ("roof", "garage", "garages", "shed", "kiosk", "greenhouse"):
         entry["small"] = 1
     entry.update(overrides["ids"].get(str(osm), {}))
+    if str(osm) in overrides["roofs"]:
+        entry["roof"], entry["rc"] = overrides["roofs"][str(osm)]
     if entry["nr"]:
-        entry.update(overrides["hlavna"].get(nr, {}))
+        entry.update({k: v for k, v in overrides["hlavna"].get(nr, {}).items() if k not in ("roof", "rc") or "rc" not in entry})
     signs = [(n, k) for n, k, p in shops if shapes[index].distance(p) < 1.5]
     if signs:
         entry["shops"] = signs[:5]

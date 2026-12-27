@@ -29,12 +29,12 @@ export class View {
     this.device = app.graphicsDevice
     const scene = app.scene
     scene.ambientLight = new pc.Color(0, 0, 0)
-    scene.exposure = 1
+    scene.exposure = 0.62
     this.camera = new pc.Entity("camera")
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 3.9, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, normalOffsetBias: 0.06, shadowBias: 0.12, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, normalOffsetBias: 0.06, shadowBias: 0.12, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -90,38 +90,44 @@ export class View {
     this.app.scene.skyboxIntensity = 1
     // The engine's own sky is replaced by the photograph below.
     source.destroy()
-    this.app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = true
+    this.app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = false
     const m = new pc.ShaderMaterial({
       uniqueName: "PhotoSky", attributes: { vertex_position: pc.SEMANTIC_POSITION },
       vertexGLSL: `
-        attribute vec3 vertex_position; uniform mat4 matrix_view, matrix_projection; varying vec3 vDir;
+        attribute vec3 vertex_position;
+        uniform mat4 matrix_view;
+        uniform mat4 matrix_projection;
+        varying vec3 vDir;
         void main() { vDir = vertex_position; vec4 p = matrix_projection * vec4(mat3(matrix_view) * vertex_position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.99999; }`,
       fragmentGLSL: `
-        precision highp float; varying vec3 vDir; uniform sampler2D uSky;
+        precision highp float; varying vec3 vDir; uniform sampler2D uSky; uniform vec4 uTone;
         ${AIR}
         void main() {
           vec3 d = normalize(vDir);
           float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963;
           vec2 uv = vec2(atan(-d.x, d.z) / 6.2831853 + 0.5, clamp(1.0 - e, 0.0005, 0.9995));
-          vec3 c = pow(textureLod(uSky, uv, 0.0).rgb, vec3(2.6)) * 8.0;
+          vec3 c = pow(textureLod(uSky, uv, 0.0).rgb, vec3(2.6)) * uTone.x;
+          c = max(mix(vec3(dot(c, vec3(0.25, 0.65, 0.1))), c, uTone.y), 0.0);
           float s = max(dot(d, uSun), 0.0);
           c += vec3(1.0, 0.72, 0.42) * (0.25 * pow(s, 24.0) + 1.2 * pow(s, 400.0) + 30.0 * smoothstep(0.99985, 0.99995, s));
-          c = mix(airColor(d), c, smoothstep(-0.005, 0.055, e) * 0.92 + 0.08 * step(0.0, e));
+          c = mix(c, airColor(d), (e < 0.0 ? 1.0 : uTone.z * exp(-e * 26.0)));
           gl_FragColor = vec4(c, 1.0);
         }`,
     })
     m.setParameter("uSky", sky)
+    m.setParameter("uTone", [5, 1.3, 0.4, 0])
+    this.skyMaterial = m
     m.cull = pc.CULLFACE_NONE
     m.depthWrite = false
     m.update()
     const dome = new pc.Entity("sky"), mi = new pc.MeshInstance(pc.Mesh.fromGeometry(this.device, new pc.SphereGeometry({ radius: 1, latitudeBands: 24, longitudeBands: 48 })), m)
     mi.cull = false
-    dome.addComponent("render", { meshInstances: [mi], castShadows: false, receiveShadows: false, layers: [pc.LAYERID_SKYBOX] })
+    dome.addComponent("render", { meshInstances: [mi], castShadows: false, receiveShadows: false })
     this.app.root.addChild(dome)
   }
 }
 
-const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "grass"])
+const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "grass", "water", "marks", "fallen"])
 export function toMesh(device, m) {
   const mesh = new pc.Mesh(device), n = m.position.length / 3, uv = new Float32Array(n * 2), col = new Uint8Array(n * 4)
   for (let i = 0; i < n; i++) {

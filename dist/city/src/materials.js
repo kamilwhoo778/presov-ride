@@ -93,11 +93,11 @@ export async function loadTexture(device, url, srgb = false, options = {}) {
 
 // name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
 const SETS = {
-  asphalt: ["asphalt", 4.2, 0.8, 0.8, [0.5, 0.5, 0, 0], [0.78, 0.77, 0.78]],
-  slabs: ["slabs", 1.9, 0.7, 0.8, [0.42, 0.6, 0, 0], [0.98, 0.86, 0.82]],
+  asphalt: ["asphalt", 5.5, 0.7, 0.85, [0.35, 0.4, 0, 0], [1.05, 1.08, 1.16]],
+  slabs: ["setts", 3.1, 0.8, 0.85, [0.4, 0.45, 0, 0], [1.42, 1.36, 1.5]],
   cobble: ["cobble", 3, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.97, 0.92]],
   setts: ["setts", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.96, 0.9]],
-  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [1.05, 1.02, 0.72]],
+  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [0.7, 0.9, 0.62]],
   tiles: ["tiles", 2.3, 1, 0.7, [0.6, 0.4, 0.2, 0], [1.05, 0.95, 0.9]],
   slate: ["slate", 2, 1, 0.8, [0.4, 0.4, 0, 0], [1, 1, 1]],
   plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.55, 0.32, 0], [1, 1, 1]],
@@ -132,6 +132,7 @@ export class Materials {
     this.map.set("paint", this.plain({ gloss: 0.55, weather: [0.1, 0.4, 0.25, 0] }))
     this.map.set("metal", this.plain({ gloss: 0.62, metalness: 0.25, weather: [0.25, 0.2, 0, 0] }))
     this.map.set("copper", this.plain({ gloss: 0.35, weather: [0.5, 0, 0.75, 0] }))
+    this.map.set("sheet", this.plain({ gloss: 0.45, metalness: 0.1, weather: [0.6, 0, 0.4, 0] }))
     this.map.set("gold", this.plain({ gloss: 0.8, metalness: 1, weather: [0.05, 0, 0, 0] }))
     this.map.set("bronze", this.plain({ gloss: 0.6, metalness: 0.7, weather: [0.5, 0, 0.3, 0] }))
     this.map.set("cloth", this.plain({ gloss: 0.12, weather: [0.1, 0, 0, 0] }))
@@ -140,6 +141,7 @@ export class Materials {
     this.map.set("window", this.windows())
     this.map.set("leaf", this.leaves(false))
     this.map.set("tree", this.leaves(true))
+    this.map.set("water", this.water())
   }
   base() {
     const m = new pc.StandardMaterial()
@@ -218,6 +220,29 @@ void getNormal() {
     this.weather(m, [0.1, 0, 0.2, 0])
     m.update()
     return m
+  }
+  water() {
+    const m = this.base()
+    m.diffuseVertexColor = false
+    m.diffuse.set(0.05, 0.075, 0.07)
+    m.gloss = 0.94
+    m.reflectivity = 1.2
+    this.chunk(m, "normalMapPS", `
+uniform float uTime;
+void getNormal() {
+  vec2 p = vPositionW.xz, n = vec2(0.0);
+  for (int i = 0; i < 5; i++) { float a = float(i) * 1.9 + 0.4, k = 3.0 + float(i) * 2.7; vec2 d = vec2(cos(a), sin(a)); n += d * cos(dot(p, d) * k + uTime * (1.4 + float(i) * 0.6)) * 0.035; }
+  dNormalW = normalize(vec3(n.x, 1.0, n.y));
+}`)
+    m.update()
+    return m
+  }
+  signs(canvas) {
+    const m = this.base()
+    m.diffuseMap = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true })
+    m.gloss = 0.6
+    m.update()
+    this.map.set("sign", m)
   }
   leaves(tree) {
     const m = this.base()

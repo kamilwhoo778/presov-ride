@@ -56,10 +56,12 @@ export function buttress(out, p, n, w, d, H, col) {
   }
 }
 // Roof over a roughly convex outline with a straight ridge.
-export function ridgeRoof(out, ring, r0, r1, eaves, top, tint, material = "tiles", over = 0.45) {
-  const m = out.get(material), dx = r1[0] - r0[0], dz = r1[1] - r0[1], l2 = dx * dx + dz * dz
+export function ridgeRoof(out, ring, r0, r1, eaves, top, tint, material = "tiles", over = 0.45, pick) {
+  let m = out.get(material)
+  const dx = r1[0] - r0[0], dz = r1[1] - r0[1], l2 = dx * dx + dz * dz
   const at = (p) => { const t = Math.max(0, Math.min(1, ((p[0] - r0[0]) * dx + (p[1] - r0[1]) * dz) / l2)); return [r0[0] + dx * t, top, r0[1] + dz * t] }
   ring.forEach((a, i) => {
+    if (pick) { const q = pick(i); m = out.get(q ? q[0] : material); if (q) tint = q[1] }
     const b = ring[(i + 1) % ring.length], f = new Frame(a, b), A = at(a), B = at(b), run = Math.hypot(A[0] - a[0], A[2] - a[1]), drop = ((top - eaves) / run) * over
     const p = f.p(-0.1, eaves - drop, over), q = f.p(f.w + 0.1, eaves - drop, over), v = Math.hypot(run, top - eaves), n = normalOf(p, q, B) || normalOf(p, B, A)
     if (Math.hypot(A[0] - B[0], A[2] - B[2]) < 0.05) m.tri(p, q, A, n, [[0, 0], [f.w, 0], [f.w / 2, v]], tint)
@@ -83,7 +85,7 @@ function cathedral(b, ring, faces, out) {
   const win = (c, w = 2.5, v0 = 4.6, v1 = 15.2) => ({ c, w, v0, v1, arch: "gothic", depth: 0.75 })
   const holes = [[], [], [win(6.6, 1.7), win(21.6), win(27.5), win(34.3)], [win(2.9, 2.2)], [win(3.6)], [], [win(2.8, 2.2)], [], [], [win(5.5), win(12.2), win(19.6), win(26.5)]]
   frames(body).forEach((f, i) => wall(f, out, H, holes[i], col, { base: 1.4, cornice: true }))
-  ridgeRoof(out, body, [1.6, 29.4], [38.8, 27.5], H, 27.6, [1, 0.94, 0.88])
+  ridgeRoof(out, body, [1.6, 29.4], [38.8, 27.5], H, 27.6, [1, 0.94, 0.88], "tiles", 0.45, (i) => (i > 7 ? ["sheet", COPPER] : ["tiles", [1, 0.94, 0.88]]))
   // West gable stands behind the tower.
   const west = new Frame([1.9, 16], [4.7, 43])
   west.fan(out.get("plaster"), [[0, H], [west.w, H], [west.w / 2, 27.4]], 0.05, col)
@@ -165,7 +167,9 @@ function lutheran(b, ring, faces, out) {
     wall(f, out, H, list, col, { base: 0.9, cornice: true })
     for (let i = 0; i <= n && n > 1; i++) { const u = Math.max(0, Math.min(f.w - 0.9, (i / n) * f.w - 0.45)); f.block(out.get("plaster"), u, u + 0.9, 0.9, H - 0.5, 0, 0.16, trim, false) }
   })
-  ridgeRoof(out, ring, [17.8, -31], [28.6, -8.6], H, 24, [0.95, 0.96, 1], "slate")
+  ridgeRoof(out, ring, [17.8, -31], [28.6, -8.6], H, 24, [1, 0.9, 0.8])
+  out.get("copper").lathe(26.6, 21.8, -13, [[1.5, 0], [1.5, 2.4], [1.75, 2.6], [1.5, 3.4], [0.8, 4.4], [0.5, 4.8], [0.5, 5.6], [0.1, 7]], 8, [0.3, 0.42, 0.36])
+  cross(out, 26.6, 28.6, -13, 0.7)
   return true
 }
 function stJohn(b, ring, faces, out) {
