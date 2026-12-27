@@ -44,6 +44,7 @@
 
 ### Task 4: Movement
 **Files:** `dist/city/src/player.js` (pure state), `bike.js` (pure state), `rig.js` (animation, foot and hand IK, blink, look); test `tests/city-movement.mjs`.
+**Look and feel (user reference: "Human in Motion", r/threejs):** foot locking with pelvis adjustment and leg IK, mocap start/stop/turn transitions, lean and follow-through springs on spine, head, arms and jacket, subsurface skin, cloth fuzz.
 **Produces:** `new Walker(world).step(dt,input) → {x,z,yaw,speed}`; `new Bike(world).step(dt,input) → {x,z,yaw,lean,steer,speed,phase}`; `dismount(world,bike) → {x,z}`.
 - [ ] Tests: same distance at 30/60/144 Hz within 1 %; a 300 s frame gap moves < 1 m; bike never enters a building; dismount beside a wall lands in free space.
 - [ ] Implement, pass, commit.

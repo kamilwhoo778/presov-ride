@@ -1,0 +1,28 @@
+{
+ "player": {
+  "idle": {
+   "speed": 0,
+   "duration": 10.0
+  },
+  "breathe": {
+   "speed": 0,
+   "duration": 2.7333
+  },
+  "look": {
+   "speed": 0,
+   "duration": 4.6333
+  },
+  "talk": {
+   "speed": 0,
+   "duration": 10.0
+  },
+  "walk": {
+   "speed": 1.0117,
+   "duration": 1.2
+  },
+  "run": {
+   "speed": 2.8797,
+   "duration": 0.7333
+  }
+ }
+}
