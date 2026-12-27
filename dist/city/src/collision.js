@@ -1,5 +1,6 @@
 // 2D collision against building outlines and round obstacles.
 import { inside } from "./geometry.js"
+import { raised } from "./terrain.js"
 
 const CELL = 6
 const key = (i, j) => i * 100003 + j
@@ -99,6 +100,6 @@ export class World {
   height(x, z) {
     for (const p of this.road)
       if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inside(p.r, x, z) && !p.h.some((h) => inside(h, x, z))) return -0.12
-    return 0
+    return raised(x, z)
   }
 }

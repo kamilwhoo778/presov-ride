@@ -127,7 +127,7 @@ export class View {
   }
 }
 
-const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "grass", "water", "marks", "fallen"])
+const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "gravel", "grass", "water", "marks", "fallen"])
 export function toMesh(device, m) {
   const mesh = new pc.Mesh(device), n = m.position.length / 3, uv = new Float32Array(n * 2), col = new Uint8Array(n * 4)
   for (let i = 0; i < n; i++) {

@@ -25,12 +25,12 @@ async function main() {
   const chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guessLevel()
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 52)})` }
-  const [city, info, buffer] = await Promise.all([json("./data/city.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const [city, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
-  const atlas = props.signAtlas(), mesh = buildCity(city, { sign: atlas.sign })
+  const atlas = props.signAtlas(), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
   addCollector(app, mesh, mats)
-  furnish(app, city, world, mats)
+  furnish(app, city, world, mats, bust)
   const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...NAMES].map((n) => cast.load(n, n === "player").then(step))])
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), riding: false, leaving: false, x: start.x, z: start.z }
@@ -125,13 +125,13 @@ async function main() {
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
-function furnish(app, city, world, mats) {
+function furnish(app, city, world, mats, bust) {
   const c = new Collector(4096), spots = props.place(city, world), trees = props.trees(), kit = props.furniture(), one = () => new Float32Array(props.matrix(0, 0, 0))
-  props.monuments(c, world)
+  props.monuments(c, world, bust)
   addCollector(app, c, mats)
   const shed = city.trees.filter((t) => !t[2]).map((t) => [t[0], t[1], 3.2, 22]).concat([[60, 100, 30, 420], [10, 60, 25, 260]])
   for (const [mat, m] of [["paint", props.markings(city)], ["metal", spots.wires], ["cloth", props.fallen(shed)]]) addInstances(app, m, mats.get(mat), one(), false)
-  const kinds = { ...trees, bench: kit.bench, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, cafe: kit.cafe }
+  const kinds = { ...trees, bench: kit.bench, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
   for (const [kind, list] of Object.entries(spots.items)) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(part === "leaf" ? "tree" : part === "wood" && trees[kind] ? "bark" : part), new Float32Array(list), part !== "lamp")
 }
 function fail(e) { console.error(e); $("start").disabled = true; $("start").textContent = "Could not start"; $("error").textContent = e.message || String(e); document.body.classList.remove("playing") }

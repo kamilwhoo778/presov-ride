@@ -1,14 +1,25 @@
 // City geometry from map data: walls, roofs, ground. Landmarks add their own models.
-import { Collector, triangulate, clipBand, counterClockwise, normalOf } from "./geometry.js"
+import { Collector, triangulate, clipBand, counterClockwise, normalOf, raise } from "./geometry.js"
 import { Frame, describe, eaves, streetFront, plainWall, cornice, shade, mix, rgb } from "./facade.js"
 import { landmarks } from "./landmarks.js"
+import { lift, inPark } from "./terrain.js"
+import { park } from "./park.js"
 
 const TILE = [[1, 1, 1], [0.92, 0.88, 0.86], [1.05, 0.98, 0.92], [0.82, 0.76, 0.74]].map((c) => c.map((v) => Math.min(1, v)))
 
 export function buildCity(city, options = {}) {
   const out = new Collector()
-  for (const b of city.buildings) building(b, out, options)
+  for (const b of city.buildings) {
+    let front = null, wide = 0
+    b.f.forEach((k, i) => { const p = b.r[i], q = b.r[(i + 1) % b.r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (k === 2 && l > wide) { wide = l; front = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] } })
+    const up = front ? lift(b.r, front) : 0
+    if (up > 0.02) { const r = counterClockwise(b.r), m = out.at(...b.r[0]).get("plaster"); r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05) m.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], up, q[1]], [p[0], up, p[1]], [0.5, 0.48, 0.44]) }) }
+    raise.y = up
+    building(b, out, options)
+    raise.y = 0
+  }
   ground(city, out)
+  if (options.world) park(out, options.world, options.sculpture)
   return out
 }
 function building(b, out, options) {
@@ -131,6 +142,7 @@ function ground(city, out) {
   for (const [kind, list] of Object.entries(city.ground || {})) {
     const [material, y] = SURFACE[kind]
     for (const p of list) for (const t of triangulate(p.r, p.h)) {
+      if ((kind === "grass" || kind === "gravel") && inPark((t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3)) continue
       // Split large triangles so cells cull well and vertex fog stays smooth.
       out.at((t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3)
       out.get(material).tri(...t.map((q) => [q[0], y, q[1]]), [0, 1, 0], t.map((q) => [q[0], -q[1]]), [1, 1, 1])
@@ -138,7 +150,7 @@ function ground(city, out) {
     const edge = kind === "road" ? [-0.12, 0.012, 0.16, [0.72, 0.7, 0.67]] : kind === "grass" ? [0, 0.09, 0.1, [0.6, 0.58, 0.54]] : null
     if (edge) for (const p of list) for (const ring of [p.r, ...p.h]) for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1])
-      if (l < 0.05) continue
+      if (l < 0.05 || (kind === "grass" && inPark((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))) continue
       out.at(a[0], a[1])
       kerb(out.get("stone"), a, b, l, edge, kind === "road")
     }

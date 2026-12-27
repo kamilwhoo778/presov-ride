@@ -1,4 +1,5 @@
 // Passers-by: they stroll along the street, step around each other, and some stand and talk.
+import { onBank } from "./terrain.js"
 import { wrap } from "./rig.js"
 import { Walker } from "./player.js"
 import { random } from "./geometry.js"
@@ -14,7 +15,7 @@ export class Crowd {
       const [a, b] = [line[i], line[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1])
       for (let d = 0; d < l; d += 6) for (const o of [-9, -3.5, 0, 3.5, 9]) {
         const x = a[0] + ((b[0] - a[0]) * d) / l - ((b[1] - a[1]) / l) * o, z = a[1] + ((b[1] - a[1]) * d) / l + ((b[0] - a[0]) / l) * o
-        if (world.height(x, z) === 0 && world.free(x, z, 0.7)) this.nodes.push([x, z])
+        if (world.height(x, z) >= 0 && !onBank(x, z) && world.free(x, z, 0.7)) this.nodes.push([x, z])
       }
     }
     for (let i = 0; i < count; i++) {

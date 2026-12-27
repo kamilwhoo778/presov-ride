@@ -1,6 +1,8 @@
 // Mesh building helpers. No engine dependency, so tests can run them in Node.
 import earcut from "../lib/earcut.js"
 
+// Raises everything built while it is set, for houses on higher ground.
+export const raise = { y: 0 }
 export class Mesh {
   constructor() {
     this.position = []
@@ -10,7 +12,7 @@ export class Mesh {
     this.index = []
   }
   vertex(p, n, u, v, c) {
-    this.position.push(p[0], p[1], p[2])
+    this.position.push(p[0], p[1] + raise.y, p[2])
     this.normal.push(n[0], n[1], n[2])
     this.uv.push(u, v)
     this.color.push(c[0], c[1], c[2])

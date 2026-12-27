@@ -1,5 +1,7 @@
 // Street furniture, trees, wires, markings and monuments. Pure geometry: returns meshes and instance lists.
 import { Mesh, random } from "./geometry.js"
+import { onBank, inPark, raised, point, level, STEPS, FENCE, LENGTH, FLAT, BANK, BASIN } from "./terrain.js"
+import { fenceBay, figures } from "./park.js"
 
 const GREEN = [0.05, 0.13, 0.1], IRON = [0.07, 0.07, 0.08], STONE = [0.72, 0.66, 0.55]
 
@@ -13,13 +15,13 @@ function card(m, p, size, n, cell, col, r, up, slim = 1) {
   m.vertex(P(0.5, -0.5), n, cell + 0.99, 0.01, col); m.vertex(P(0.5, 0.5), n, cell + 0.99, 0.99, col); m.vertex(P(-0.5, 0.5), n, cell + 0.01, 0.99, col)
   m.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
 }
-function crown(m, r, c, rad, count, size, tint) {
+function crown(m, r, c, rad, count, size, tint, cell = -1, slim = 1) {
   for (let i = 0; i < count; i++) {
     const y = 1 - (2 * (i + 0.5)) / count, a = i * 2.39996 + r() * 0.5, s = Math.sqrt(1 - y * y), k = 0.62 + 0.38 * Math.sqrt(r())
     const d = [Math.cos(a) * s, y, Math.sin(a) * s], p = d.map((v, j) => c[j] + v * rad[j] * k)
     const shade = (0.42 + 0.58 * ((k - 0.62) / 0.38)) * (0.72 + 0.28 * (y * 0.5 + 0.5)) * (0.86 + r() * 0.28)
     const n = [d[0], d[1] * 0.9 + 0.25, d[2]], l = Math.hypot(...n)
-    card(m, p, size * (0.8 + r() * 0.5), n.map((v) => v / l), i % 2, tint.map((v) => v * shade), r)
+    card(m, p, size * (0.8 + r() * 0.5), n.map((v) => v / l), cell < 0 ? i % 2 : cell, tint.map((v) => v * shade), r, slim < 1 ? [d[0] + (r() - 0.5) * 0.9, 0.35 + d[1] * 0.6 + (r() - 0.5) * 0.7, d[2] + (r() - 0.5) * 0.9] : undefined, slim)
   }
 }
 export function trees() {
@@ -39,6 +41,23 @@ export function trees() {
       crown(leaf, r, [x, y, z], [a, a * 0.85, a], n, 1.45, [0.8, 0.84, 0.5])
     }
     out.linden = { leaf, wood }
+  }
+  { // Old yew: broad dark cone. Column: slim fastigiate tree. Dome: clipped bush.
+    const r = random(31), inner = [0.1, 0.15, 0.07]
+    const make = (name, blobs, cell, size, tint, core, trunk, slim = 1) => {
+      const leaf = new Mesh(), wood = new Mesh()
+      if (trunk) wood.bar([0, -0.2, 0], [0, trunk[1], 0], trunk[0], trunk[0] * 0.5, 9, bark)
+      if (core) wood.lathe(0, 0, 0, core, 12, inner)
+      for (const [x, y, z, a, b, n] of blobs) {
+        if (slim < 1) crown(leaf, r, [x * 0.86, y - 0.1, z * 0.86], [a * 0.8, b * 0.85, a * 0.8], Math.round(n * 0.55), size * 1.25, tint.map((v) => v * 0.5), cell)
+        crown(leaf, r, [x, y, z], [a, b, a], n, size, tint, cell, slim)
+      }
+      out[name] = { leaf, wood }
+    }
+    const yew = []; for (let k = 0; k < 11; k++) { const t = k / 11, R = 4.6 * Math.pow(1 - t, 0.75), n = k ? Math.max(1, Math.round(6 * (1 - t))) : 6; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + k * 0.7; yew.push([Math.cos(a) * R * 0.62, 1.1 + t * 7.4, Math.sin(a) * R * 0.62, 0.9 + R * 0.42, 1.0, 84]) } }
+    make("yew", yew, 3, 0.85, [0.6, 0.74, 0.46], [[1.5, 1.2], [1.4, 2.5], [0.8, 5], [0.1, 7]], [0.35, 2], 0.6)
+    make("column", Array.from({ length: 13 }, (_, k) => [0, 1.6 + k * 0.92, 0, 1.25 * Math.pow(Math.sin(((k + 1.4) / 15) * Math.PI), 0.6), 0.95, 60]), 0, 0.72, [0.66, 0.74, 0.42], [[0.5, 1], [0.75, 5], [0.4, 11], [0, 12.8]], [0.16, 3])
+    make("dome", [[0, 1.05, 0, 1.75, 1.25, 900], [0, 0.55, 0, 1.8, 0.6, 320]], 3, 0.46, [0.72, 0.9, 0.52], [[1.2, 0], [1.3, 0.7], [1.0, 1.4], [0.4, 1.8], [0, 1.85]], null, 0.75)
   }
   { // Spruce: whorls of drooping boughs.
     const r = random(23), leaf = new Mesh(), wood = new Mesh(), H = 13
@@ -88,6 +107,7 @@ export function furniture() {
   const globe = { metal: new Mesh(), lamp: new Mesh() }
   globe.metal.lathe(0, 0, 0, [[0.11, 0], [0.11, 0.25], [0.05, 0.3], [0.045, 2.6], [0.1, 2.65]], 10, IRON)
   globe.lamp.lathe(0, 2.65, 0, [[0.08, 0], [0.16, 0.05], [0.22, 0.13], [0.24, 0.23], [0.22, 0.33], [0.15, 0.42], [0, 0.47]], 20, [1, 0.99, 0.95])
+  const fence = { metal: new Mesh() }; fenceBay(fence.metal)
   const bin = { metal: new Mesh() }; bin.metal.lathe(0, 0, 0, [[0.19, 0.12], [0.21, 0.8], [0.23, 0.82], [0.17, 0.84], [0.15, 0.6], [0, 0.6]], 14, GREEN); bin.metal.lathe(0, 0, 0, [[0.05, 0], [0.05, 0.14]], 6, IRON)
   const bollard = { metal: new Mesh() }; bollard.metal.lathe(0, 0, 0, [[0.09, 0], [0.07, 0.1], [0.06, 0.75], [0.08, 0.78], [0.05, 0.88], [0, 0.92]], 10, IRON)
   const cafe = { metal: new Mesh(), wood: new Mesh(), cloth: new Mesh() }
@@ -101,7 +121,7 @@ export function furniture() {
     cafe.wood.quad(T(-0.21, 0.46, 0.21), T(0.21, 0.46, 0.21), T(0.21, 0.46, -0.21), T(-0.21, 0.46, -0.21), slat)
     for (const y of [0.62, 0.74]) { cafe.wood.quad(T(0.21, y, -0.2), T(0.21, y, 0.2), T(0.22, y + 0.08, 0.2), T(0.22, y + 0.08, -0.2), slat); cafe.wood.quad(T(0.225, y, 0.2), T(0.225, y, -0.2), T(0.235, y + 0.08, -0.2), T(0.235, y + 0.08, 0.2), slat) }
   }
-  return { bench, lamp, globe, bin, bollard, cafe }
+  return { bench, lamp, globe, bin, fence, bollard, cafe }
 }
 
 // ---- Placement
@@ -120,11 +140,20 @@ const ROUND = [[96, 87], [100, 95], [102.6, 106], [105, 113], [108, 121.5], [110
   [-19, -217.6], [-7.7, -184.6], [-5.2, -177], [-2, -167], [0.9, -159], [4.6, -149.5], [5.3, -141.7], [8.7, -133.8], [11.9, -125], [14.4, -117.6], [20.5, -102.5], [23, -96], [26.6, -87.7], [30.3, -80.4], [32.7, -74], [-25.6, -70.6], [-24.9, -62],
   [151.7, 217], [160.3, 234], [165.2, 249], [171.3, 255], [174.2, 263.8], [180.4, 274.8], [182.3, 278.5], [214.2, 339.7], [219, 347], [222.7, 358], [226.4, 365.4], [233.8, 374], [242.3, 387.5], [246, 396], [251, 403], [159, 276], [164, 282], [230.8, 400.4], [235, 407], [246, 429]]
 export function place(city, world) {
-  const items = {}, add = (kind, x, z, yaw = 0, s = 1, radius = 0, sy = s) => { (items[kind] ||= []).push(...matrix(x, 0, z, yaw, s, sy)); if (radius) world.addCircle(x, z, radius) }
-  const clear = (x, z, r) => world.height(x, z) === 0 && world.free(x, z, r), r = random(77), taken = []
+  const items = {}, add = (kind, x, z, yaw = 0, s = 1, radius = 0, sy = s) => { (items[kind] ||= []).push(...matrix(x, raised(x, z), z, yaw, s, sy)); if (radius) world.addCircle(x, z, radius) }
+  const clear = (x, z, r) => world.height(x, z) >= 0 && !onBank(x, z) && world.free(x, z, r), r = random(77), taken = []
   const put = (kind, x, z, yaw, s, radius, need = 0.6, gap = 1.5) => { if (!clear(x, z, need) || near([x, z], taken, gap)) return false; taken.push([x, z]); add(kind, x, z, yaw, s, radius); return true }
+  // The fountain park: every tree and clipped bush seen on the aerial photograph.
+  for (const [kind, x, z, s, sy, radius] of [["yew", 70.4, 105, 1.08, 1.05, 0.7], ["column", 42.3, 93.6, 1, 1, 0.5], ["linden", 67.6, 79.6, 0.85, 0.9, 0.3], ["dome", 54.4, 91.0, 0.95, 1.15, 1.7], ["dome", 59.2, 87.4, 0.9, 1.05, 1.6], ["dome", 45.4, 99.8, 0.65, 0.6, 1.1], ["yew", 74.6, 135.3, 0.62, 0.72, 0.5], ["dome", 88, 135.2, 1.25, 1.3, 2.2], ["dome", 81.4, 142.2, 1.3, 1.45, 2.3], ["linden", 91.4, 143.2, 0.8, 0.72, 0.3], ["linden", 84.6, 147.4, 0.62, 0.55, 0.3], ["spruce", 60.7, 106.4, 0.24, 0.24, 0.3], ["spruce", 80.9, 101.6, 0.2, 0.22, 0.3], ["dome", 80.6, 123.4, 0.42, 0.5, 0.7], ["dome", 69, 126.6, 0.4, 0.42, 0.7], ["dome", 85.4, 128.3, 0.45, 0.5, 0.8]]) { taken.push([x, z]); add(kind, x, z, r() * 6, s, radius, sy) }
+  // Low shrubs between the fence and the outer paths.
+  for (const [a, b, o] of [[[42.6, 102.4], [73.8, 148.4], 0], [[77, 90.5], [100.6, 146], 0]]) along([a, b], 1.7, (x, z) => { const q = Math.sin(x * 0.9 + z * 0.4) + Math.sin(z * 0.31); if (q > -0.25) add("juniper", x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7, r() * 6, 0.75 + r() * 0.35, 0, 0.75 + r() * 0.45) })
+  for (const line of FENCE) along(line, 1.9, (x, z, dx, dz) => { add("fence", x, z, Math.atan2(-dz, dx)); for (const k of [-0.7, -0.35, 0, 0.35, 0.7]) world.addCircle(x + dx * k, z + dz * k, 0.17) })
+  // Juniper on the bank below the raised houses.
+  for (let s = 1; s < LENGTH; s += 0.95) if (level(s) > 0.25) for (const d of [FLAT + 0.75, FLAT + 1.75, BANK - 0.55]) if (!STEPS.some((q) => Math.abs(s - q.s) < q.w + 0.9)) { const [x, z] = point(s + (r() - 0.5) * 0.4, d); if (r() > 0.1) add("juniper", x, z, r() * 6, 0.85 + r() * 0.35, 0, 0.62 + r() * 0.3) }
+  for (const q of STEPS) for (const o of [-1, 1]) for (const d of [FLAT, FLAT + 1.6, BANK]) { const [x, z] = point(q.s + o * q.w, d); world.addCircle(x, z, 0.2) }
   // Surveyed trees: conifers where the map says needle-leaved, small round maples along the western pavement, lindens elsewhere.
   for (const [x, z, needle] of city.trees) {
+    if (inPark(x, z) || onBank(x, z)) continue
     const s = 0.88 + r() * 0.28
     taken.push([x, z])
     if (needle) add("spruce", x, z, r() * 6, x < 60 && x > 50 && z < 60 ? 1.12 : 0.5 + r() * 0.35, 0.3)
@@ -156,7 +185,7 @@ export function place(city, world) {
   for (const [x, z] of ROUND) put("globe", x, z, r() * 6, 0.92 + r() * 0.3, 0.16, 0.25, 2.2)
   const walk = city.axis.filter((l) => l.length > 9)
   for (const l of walk) along(l, 24, (x, z, dx, dz) => { for (const o of [5.2, -5.2]) if (put("globe-lamp", x - dz * o, z + dx * o, 0, 1, 0.12, 0.8, 3)) break })
-  for (const [x, z, yaw] of city.benches) if (world.height(x, z) === 0 && !world.contact(x, z, 0.35)) { add("bench", x, z, Math.PI / 2 - yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.sin(Math.PI / 2 - yaw + Math.PI / 2) * k, z + Math.cos(Math.PI / 2 - yaw + Math.PI / 2) * k, 0.28); taken.push([x, z]) }
+  for (const [x, z, yaw] of city.benches) if (world.height(x, z) >= 0 && !onBank(x, z) && !world.contact(x, z, 0.35)) { add("bench", x, z, Math.PI / 2 - yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.sin(Math.PI / 2 - yaw + Math.PI / 2) * k, z + Math.cos(Math.PI / 2 - yaw + Math.PI / 2) * k, 0.28); taken.push([x, z]) }
   for (const [x, z] of city.bins) add("bin", x, z, 0, 1, 0.22)
   for (const [x, z] of city.bollards) add("bollard", x, z, 0, 1, 0.1)
   // Flower towers around the church and the town hall.
@@ -167,7 +196,7 @@ export function place(city, world) {
     if (c[0] < -60 || c[0] > 140 || c[1] < -220 || c[1] > 230) continue
     let len = 0; for (let i = 0; i < g.r.length; i++) { const a = g.r[i], b = g.r[(i + 1) % g.r.length]; len += Math.hypot(b[0] - a[0], b[1] - a[1]) }
     if (len < 45) continue
-    along([...g.r, g.r[0]], 1.25, (x, z, dx, dz) => { const px = x + dz * 1.1, pz = z - dx * 1.1; if ((Math.sin(x * 0.11 + z * 0.17) > 0.1 || (x > 38 && z > 88 && x < 0.62 * z - 2)) && clear(px, pz, 0.3) && !near([px, pz], taken, 0.9)) add("juniper", px, pz, r() * 6, 0.75 + r() * 0.35, 0, 0.6 + r() * 0.3) })
+    along([...g.r, g.r[0]], 1.25, (x, z, dx, dz) => { const px = x + dz * 1.1, pz = z - dx * 1.1; if ((Math.sin(x * 0.11 + z * 0.17) > 0.1 || (x > 38 && z > 88 && x < 0.62 * z - 2)) && !inPark(px, pz) && clear(px, pz, 0.3) && !near([px, pz], taken, 0.9)) add("juniper", px, pz, r() * 6, 0.75 + r() * 0.35, 0, 0.6 + r() * 0.3) })
   }
   // The big terrace beside the park.
   for (let k = 0; k < 5; k++) for (const o of [0, 3]) put("cafe", 56.5 + k * 2.1 - o * 0.83, 129.5 + k * 3.1 + o * 0.55, r() * 6, 1, 1, 0.4, 2.4)
@@ -220,42 +249,8 @@ function figure(m, x, y, z, h, yaw, col, o = {}) {
 }
 function plinth(m, x, z, w, h, col) { const b = (a, y0, y1) => m.box(x - a, y0, z - a, x + a, y1, z + a, col); b(w * 0.75, 0, h * 0.12); b(w * 0.62, h * 0.12, h * 0.2); b(w * 0.5, h * 0.2, h * 0.88); b(w * 0.58, h * 0.88, h * 0.94); b(w * 0.64, h * 0.94, h) }
 
-export function monuments(out, world) {
-  const st = out.get("stone"), br = out.get("bronze"), wa = out.get("water")
-  // Neptune's fountain: lobed basin, rock mound, crowned sea god with a trident.
-  const [fx, fz] = [72.74, 118.25], pale = [0.7, 0.65, 0.57], N = 96, lobe = (a) => 4.0 + 0.62 * Math.pow(Math.abs(Math.cos(a * 4)), 0.7)
-  const wall = [[0.42, 0], [0.42, 0.12], [0.3, 0.16], [0.26, 0.52], [0.36, 0.58], [0.36, 0.68], [0.02, 0.68], [0, 0.6], [0, 0.1]]
-  for (let j = 0; j < wall.length - 1; j++) for (let i = 0; i < N; i++) { const p = (k, w) => { const a = (k / N) * 6.2832, r = lobe(a) + w[0]; return [fx + Math.cos(a) * r, w[1], fz - Math.sin(a) * r] }; st.quad(p(i, wall[j]), p(i + 1, wall[j]), p(i + 1, wall[j + 1]), p(i, wall[j + 1]), pale) }
-  for (let i = 0; i < N; i++) { const p = (k) => { const a = (k / N) * 6.2832; return [fx + Math.cos(a) * lobe(a), 0.5, fz - Math.sin(a) * lobe(a)] }; wa.tri([fx, 0.5, fz], p(i), p(i + 1), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], [1, 1, 1]) }
-  world.addCircle(fx, fz, 5.05)
-  const r = random(41), rock = [0.4, 0.36, 0.3], mound = out.get("plaster")
-  // Boulders: a mound pushed in and out by a few smooth bumps, shaded without facets.
-  const NJ = 26, NI = 64, bumps = Array.from({ length: 26 }, () => [r() * 6.2832, 0.05 + r() * 0.85, 0.22 + r() * 0.2, 0.12 + r() * 0.2])
-  const rp = (j, i) => {
-    const t = Math.min(1, j / NJ), a = (i / NI) * 6.2832
-    let q = 1.2 * Math.pow(1 - t, 0.62) + 0.3
-    for (const [ba, bt, bw, bh] of bumps) { const da = Math.atan2(Math.sin(a - ba), Math.cos(a - ba)) * (0.35 + 0.65 * (1 - t)), k = 1 - (da * da + (t - bt) * (t - bt)) / (bw * bw); if (k > 0) q += bh * Math.sqrt(k) * (1 - t * 0.6) }
-    return [fx + Math.cos(a) * q, 0.3 + t * 1.65, fz - Math.sin(a) * q]
-  }
-  const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]]
-  for (let j = 0; j <= NJ; j++) for (let i = 0; i <= NI; i++) {
-    const p = rp(j, i), u = sub(rp(j, i + 1), rp(j, i - 1)), v = sub(rp(Math.min(NJ, j + 1), i), rp(Math.max(0, j - 1), i)), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1
-    const wet = 0.62 + 0.38 * Math.min(1, j / 9), k = mound.vertex(p, n.map((x) => x / l), (i / NI) * 2.4, (j / NJ) * 0.6, rock.map((x) => x * wet))
-    if (j < NJ && i < NI) { const w = NI + 1; mound.index.push(k, k + 1, k + w + 1, k, k + w + 1, k + w) }
-  }
-  for (let i = 0; i < NI; i++) mound.tri([fx, 1.97, fz], rp(NJ, i), rp(NJ, i + 1), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], rock)
-  const nep = [0.66, 0.59, 0.48], P = figure(st, fx, 1.92, fz, 2.05, -0.62, nep, { beard: true, crown: true, right: [[0.25, 0.66, 0.04], [0.3, 0.9, 0.12]], left: [[-0.25, 0.63, -0.03], [-0.17, 0.5, 0.08]] })
-  st.bar(P(0.3, 0.02, 0.13), P(0.3, 1.22, 0.13), 0.028, 0.024, 8, nep); st.bar(P(0.2, 1.2, 0.13), P(0.4, 1.2, 0.13), 0.022, 0.022, 6, nep)
-  for (const k of [0.2, 0.3, 0.4]) st.bar(P(k, 1.19, 0.13), P(k, 1.4, 0.13), 0.022, 0.006, 6, nep)
-  // Small bronze animals around the basin.
-  const green = [0.3, 0.34, 0.24]
-  const [cx, cz] = [75.6, 123.6]
-  br.bar([cx - 0.75, 0.2, cz - 0.1], [cx + 0.15, 0.24, cz], 0.13, 0.17, 10, green); br.bar([cx + 0.15, 0.24, cz], [cx + 0.75, 0.2, cz + 0.12], 0.12, 0.045, 8, green); br.bar([cx - 0.7, 0.2, cz - 0.1], [cx - 1.5, 0.08, cz - 0.42], 0.12, 0.02, 8, green)
-  for (const [a, b] of [[-0.45, 1], [-0.45, -1], [0.1, 1], [0.1, -1]]) br.bar([cx + a, 0.2, cz + b * 0.1], [cx + a + 0.05, 0, cz + b * 0.32], 0.05, 0.035, 6, green)
-  const [tx, tz] = [66.9, 119.9]; br.lathe(tx, 0.08, tz, [[0.4, 0], [0.43, 0.06], [0.36, 0.2], [0.2, 0.31], [0, 0.35]], 14, green); br.bar([tx + 0.35, 0.16, tz], [tx + 0.62, 0.26, tz], 0.07, 0.075, 8, green)
-  const [gx, gz] = [77.9, 114.9]; br.lathe(gx, 0.02, gz, [[0.22, 0], [0.26, 0.1], [0.2, 0.26], [0.1, 0.34], [0, 0.36]], 12, green); for (const e of [-1, 1]) br.lathe(gx - 0.1, 0.32, gz + e * 0.08, [[0, 0], [0.045, 0.03], [0, 0.08]], 8, green)
-  const [sx, sz] = [70, 112.7]; for (let i = 0; i < 22; i++) { const q = (k) => { const a = k * 0.55, R = 0.42 - k * 0.012; return [sx + Math.cos(a) * R, 0.07 + k * 0.012 + (k > 17 ? (k - 17) * 0.09 : 0), sz + Math.sin(a) * R] }; br.bar(q(i), q(i + 1), 0.06, 0.06, 8, green) }
-  for (const [x, z, q] of [[cx, cz, 0.6], [tx, tz, 0.45], [gx, gz, 0.3], [sx, sz, 0.5]]) world.addCircle(x, z, q)
+export function monuments(out, world, bust) {
+  const st = out.get("stone"), br = out.get("bronze")
   // Marian column.
   const [mx, mz] = [-14.53, -122.95], grey = [0.66, 0.62, 0.55]
   for (const [a, y0, y1] of [[2.6, 0, 0.2], [2.2, 0.2, 0.4], [1.8, 0.4, 0.6]]) st.box(mx - a, y0, mz - a, mx + a, y1, mz + a, grey)
@@ -273,7 +268,13 @@ export function monuments(out, world) {
   const dark = [0.27, 0.22, 0.17]
   plinth(st, -3.5, 8.97, 1.1, 1.1, grey); const J = figure(br, -3.5, 1.1, 8.97, 2.5, -1.2, dark, { right: [[0.22, 0.68, 0.05], [0.24, 0.86, 0.14]] }); br.bar(J(-0.17, 0, 0.14), J(-0.17, 1.02, 0.14), 0.025, 0.02, 8, dark); world.addCircle(-3.5, 8.97, 0.9)
   plinth(st, -21.26, -173.96, 1.1, 1.2, grey); figure(st, -21.26, 1.2, -173.96, 2.1, 0, grey, { right: [[0.24, 0.66, 0.04], [0.34, 0.6, 0.16]], left: [[-0.24, 0.66, 0.04], [-0.34, 0.6, 0.16]] }); world.addCircle(-21.26, -173.96, 0.9)
-  for (const [x, z] of [[67.64, 105.2], [79.59, 131.73], [81.46, 52.03]]) { plinth(st, x, z, 0.62, 1.55, grey); br.lathe(x, 1.55, z, [[0.13, 0], [0.24, 0.12], [0.26, 0.24], [0.08, 0.34], [0.075, 0.4], [0.11, 0.48], [0.115, 0.6], [0.07, 0.7], [0, 0.73]], 14, dark); world.addCircle(x, z, 0.5) }
+  // Busts on marble pedestals: Masaryk faces the cathedral side, two more on the lawns.
+  for (const [x, z, yaw] of [[63.4, 101.2, 0.5], [79.59, 131.73, -0.35], [81.46, 52.03, -2]]) {
+    const m = out.at(x, z).get("plaster"), white = [0.9, 0.89, 0.86]
+    for (const [a, y0, y1] of [[0.55, 0, 0.14], [0.36, 0.14, 0.24], [0.3, 0.24, 1.72], [0.35, 1.72, 1.8]]) m.box(x - a, y0, z - a, x + a, y1, z + a, white)
+    if (bust) figures(out.get("sculpt"), bust, x, 1.8, z, yaw, [0.36, 0.33, 0.27])
+    world.addCircle(x, z, 0.6)
+  }
 }
 
 // ---- Signs: one canvas for all shop names on the street.
