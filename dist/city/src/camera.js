@@ -1,5 +1,5 @@
 // Third-person camera for walking and riding, and the handlebar view.
-import { wrap, qrot } from "./rig.js"
+import { wrap, qrot, qmul, qaxis } from "./rig.js"
 const damp = (dt, k) => 1 - Math.exp(-dt * k), mix = (a, b, t) => a + (b - a) * t
 
 export class Eye {
@@ -42,5 +42,5 @@ export class Eye {
     this.entity.setPosition(x, y + Math.sin(this.time * 0.9) * sway, z)
     this.aim(yaw, this.pitch, s.riding ? -s.lean * 0.12 : 0)
   }
-  aim(yaw, pitch, roll) { this.entity.setEulerAngles((-pitch * 180) / Math.PI, (yaw * 180) / Math.PI + 180, (roll * 180) / Math.PI) }
+  aim(yaw, pitch, roll) { this.entity.setRotation(...qmul(qaxis(0, 1, 0, yaw + Math.PI), qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll)))) }
 }
