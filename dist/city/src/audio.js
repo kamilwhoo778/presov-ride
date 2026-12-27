@@ -1,31 +1,137 @@
-// Small synthesised soundscape: air, footsteps, freewheel and bell. Starts with the first key or touch.
+// Sound of the street: recorded loops placed in space, footsteps on stone, the bicycle, and spoken Slovak lines.
+const LOOPS = ["murmur", "fountain", "birds", "coo", "leaves", "traffic", "freewheel", "chain"], SHOTS = ["steps", "bell", "wings", "creak", "church"]
+
+// A spoken line. It runs on game time, so subtitles and lips also work with the sound off.
+class Line {
+  constructor(text, near) { this.text = text; this.near = near; this.t = 0; this.length = 0.7 + text.length * 0.062; this.loaded = false }
+  get done() { return this.t > this.length + 0.12 }
+  // How the mouth looks right now, read from the loudness and brightness of the recording.
+  get mouth() {
+    if (this.t > this.length) return { open: 0, wide: 0, round: 0 }
+    if (!this.shape) { const a = Math.max(0, Math.sin(this.t * 17) * Math.sin(this.t * 7.3) + 0.25); return { open: a * 0.7, wide: 0.2, round: Math.max(0, Math.sin(this.t * 5)) * 0.4 } }
+    const i = Math.min(this.shape.length / 2 - 1, Math.floor((this.t + 0.03) * 50)) * 2, open = this.shape[i], hiss = this.shape[i + 1]
+    return { open, wide: Math.min(1, hiss * 1.6) * Math.min(1, open * 3), round: Math.max(0, 0.5 - hiss * 2) * Math.min(1, open * 2.5) }
+  }
+}
+
 export class Sound {
+  constructor() { this.buffers = new Map(); this.lines = []; this.level = 0.8; this.quiet = 1; this.off = false; this.at = [0, 0, 0]; this.nextBell = 45 }
   start() {
     if (this.ctx) return this.ctx.resume()
-    const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)()), n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0)
-    let b = 0
-    for (let i = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 6 }
+    const C = window.AudioContext || window.webkitAudioContext
+    if (!C) return
+    const c = (this.ctx = new C()), n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0)
+    for (let i = 0, b = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 6 }
     this.noise = n
-    this.out = c.createGain(); this.out.gain.value = 0.55; this.out.connect(c.destination)
+    this.out = c.createGain(); this.out.gain.value = this.off ? 0 : this.level
+    const soft = c.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 5; this.out.connect(soft).connect(c.destination)
+    this.street = c.createGain(); this.street.connect(this.out) // everything that ducks under speech
+    // The street answers with a short reverberation between the house fronts.
+    const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate)
+    for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.2)) * (i < 900 ? i / 900 : 1) }
+    this.room = c.createConvolver(); this.room.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.16; this.room.connect(wet).connect(this.out)
+    // Air rushing past on the bicycle.
     const s = c.createBufferSource(); s.buffer = n; s.loop = true
     this.filter = c.createBiquadFilter(); this.filter.type = "bandpass"; this.filter.frequency.value = 320; this.filter.Q.value = 0.4
-    this.wind = c.createGain(); this.wind.gain.value = 0.05
-    s.connect(this.filter).connect(this.wind).connect(this.out); s.start()
+    this.wind = c.createGain(); this.wind.gain.value = 0.03
+    s.connect(this.filter).connect(this.wind).connect(this.street); s.start()
+    this.beds = {}
+    for (const name of LOOPS) this.load(name).then((b) => b && this.place(name, b))
+    for (const name of SHOTS) this.load(name)
   }
-  set muted(v) { this.off = v; if (this.out) this.out.gain.value = v ? 0 : 0.55 }
+  async load(name, folder = "sounds") {
+    const key = `${folder}/${name}`
+    if (!this.ctx) return null
+    if (!this.buffers.has(key)) this.buffers.set(key, fetch(`./assets/${key}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.buffers.get(key).ready = b; return b }).catch(() => null))
+    return this.buffers.get(key)
+  }
+  ready(name) { return this.buffers.get(`sounds/${name}`)?.ready }
+  panner([x, y, z], ref, rolloff = 1.2, model = "equalpower") {
+    const p = this.ctx.createPanner(); p.panningModel = model; p.distanceModel = "inverse"; p.refDistance = ref; p.rolloffFactor = rolloff
+    p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z
+    return p
+  }
+  // Where the loops come from; places: { name: [[x, y, z, loudness, reference distance], ...] }
+  set places(v) { this.map = v; if (this.beds) for (const n of LOOPS) if (this.ready(n)) this.place(n, this.ready(n)) }
+  place(name, buffer) {
+    if (this.beds[name]) return
+    const c = this.ctx, bed = (this.beds[name] = c.createGain()), spots = this.map?.[name]
+    bed.gain.value = spots ? 1 : 0; bed.connect(this.street)
+    for (const [k, spot] of (spots || [null]).entries()) {
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = 1 + (k % 5) * 0.03 - 0.05 * (spots?.length > 1)
+      if (spot) { g.gain.value = spot[3]; s.connect(g).connect(this.panner(spot, spot[4], 1.5)).connect(bed) } else s.connect(g).connect(bed)
+      s.start(0, (k * 3.7) % buffer.duration)
+      if (!spot) (this.rates ??= {})[name] = s
+    }
+  }
+  set muted(v) { this.off = v; if (this.out) this.out.gain.setTargetAtTime(v ? 0 : this.level, this.ctx.currentTime, 0.05) }
+  get muted() { return this.off }
+  shot(name, { gain = 1, rate = 1, at = null, ref = 3, from = 0, length, room = 0.5 } = {}) {
+    const b = this.ready(name); if (!b) return
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g)
+    const end = at ? g.connect(this.panner(at, ref, 1.6)) : g
+    end.connect(this.street); if (room) { const w = c.createGain(); w.gain.value = room; end.connect(w).connect(this.room) }
+    s.start(0, from, length)
+  }
   burst(freq, q, gain, time, rate = 1) {
     if (!this.ctx) return
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime
     s.buffer = this.noise; s.playbackRate.value = rate; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + time)
-    s.connect(f).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + time + 0.02)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + time * 0.3); g.gain.exponentialRampToValueAtTime(0.0005, t + time)
+    s.connect(f).connect(g).connect(this.street); s.start(t, Math.random()); s.stop(t + time + 0.02)
   }
-  step(speed) { const v = 0.8 + Math.random() * 0.4; this.burst(170 * v, 0.9, 0.34 + speed * 0.09, 0.09); this.burst(1500 * v, 0.7, 0.07 + speed * 0.02, 0.05, 1.4) }
-  click() { this.burst(3600, 5, 0.16, 0.018, 2) }
-  bell() {
-    if (!this.ctx) return
-    const c = this.ctx
-    for (const at of [0, 0.17]) for (const [f, g, l] of [[2140, 0.16, 1.3], [4480, 0.08, 0.8], [6890, 0.04, 0.45]]) { const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + at; o.frequency.value = f; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.003); a.gain.exponentialRampToValueAtTime(0.0004, t + l); o.connect(a).connect(this.out); o.start(t); o.stop(t + l) }
+  // Never the same recording twice in a row; softer for other people and with distance.
+  step(speed, at = null) {
+    let k = Math.floor(Math.random() * 4); if (k === this.lastStep) k = (k + 1) % 4; this.lastStep = k
+    this.shot("steps", { gain: (at ? 0.4 : 0.3) * Math.min(1.7, 0.6 + speed * 0.22) * (0.85 + Math.random() * 0.3), rate: 0.92 + Math.random() * 0.16, from: k * 0.4, length: 0.39, at, ref: 2, room: 0.35 })
   }
-  update(speed) { if (this.wind) { const t = this.ctx.currentTime; this.wind.gain.setTargetAtTime(0.045 + Math.min(0.5, speed * speed * 0.005), t, 0.3); this.filter.frequency.setTargetAtTime(300 + speed * 60, t, 0.3) } }
+  cloth(gain = 0.16) { this.burst(900, 0.5, gain, 0.32, 1.3) }
+  creak() { this.shot("creak", { gain: 0.28, rate: 0.9 + Math.random() * 0.2 }) }
+  tick() { this.burst(3600, 5, 0.1, 0.018, 2) }
+  bell(at = null) { this.shot("bell", { gain: at ? 0.8 : 0.45, at, ref: 4, rate: 1 + Math.random() * 0.03 }); setTimeout(() => this.shot("bell", { gain: at ? 0.7 : 0.38, at, ref: 4, rate: 1.01 }), 190) }
+  wings(at) { this.shot("wings", { gain: 0.8, at, ref: 5 }) }
+  church() { this.shot("church", { gain: 1, at: this.tower || [25, 40, 29], ref: 34, room: 1 }) }
+  // Speak a line. at: a function giving the speaker's position, or null for the player.
+  say([key, text], at = null) {
+    const line = new Line(text, at); this.lines.push(line)
+    if (!this.ctx) return line
+    this.load(key, "voices").then((b) => {
+      if (!b || line.t > line.length || line.cut) return
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain()
+      line.length = b.duration; line.t = 0; line.shape = this.shape(key, b)
+      s.buffer = b; g.gain.value = at ? 1.15 : 0.85; s.connect(g); let end = g
+      if (at) { line.panner = this.panner(at(), 2.4, 1.5, "HRTF"); end = g.connect(line.panner) }
+      end.connect(this.out); const w = c.createGain(); w.gain.value = 0.5; end.connect(w).connect(this.room)
+      s.start(); line.source = s
+    })
+    return line
+  }
+  stop(line) { if (line && !line.done) { line.cut = true; line.t = 1e9; try { line.source?.stop() } catch { /* not started */ } } }
+  preload(lines) { for (const [key] of lines) this.load(key, "voices") }
+  shape(key, b) {
+    this.shapes ??= new Map(); if (this.shapes.has(key)) return this.shapes.get(key)
+    const d = b.getChannelData(0), n = Math.floor(b.sampleRate / 50), m = Math.floor(d.length / n), out = new Float32Array(m * 2); let top = 0.01
+    for (let i = 0; i < m; i++) { let e = 0, h = 0; for (let j = i * n + 1; j < (i + 1) * n; j++) { e += d[j] * d[j]; h += (d[j] - d[j - 1]) ** 2 } out[i * 2] = Math.sqrt(e / n); out[i * 2 + 1] = e > 1e-6 ? Math.min(1, Math.sqrt(h / e)) : 0; top = Math.max(top, out[i * 2]) }
+    for (let i = 0; i < m; i++) out[i * 2] = Math.min(1, (out[i * 2] / top) * 1.25) * (1 - Math.min(0.7, out[i * 2 + 1] * 0.8))
+    for (let i = 1; i < m; i++) out[i * 2] = out[i * 2] * 0.6 + out[i * 2 - 2] * 0.4
+    this.shapes.set(key, out); return out
+  }
+  // ear: { p, f, u }, ride: { speed, effort, on }, crowd: number of people nearby
+  update(dt, ear, ride, crowd = 0) {
+    for (const l of this.lines) { l.t += dt; if (l.panner && l.near) { const p = l.near(); l.panner.positionX.value = p[0]; l.panner.positionY.value = p[1]; l.panner.positionZ.value = p[2] } }
+    this.lines = this.lines.filter((l) => !l.done)
+    if (!this.ctx || !this.beds) return
+    const t = this.ctx.currentTime, L = this.ctx.listener, set = (g, v, k = 0.25) => g?.gain.setTargetAtTime(v, t, k)
+    if (L.positionX) { [L.positionX.value, L.positionY.value, L.positionZ.value] = ear.p;[L.forwardX.value, L.forwardY.value, L.forwardZ.value] = ear.f;[L.upX.value, L.upY.value, L.upZ.value] = ear.u } else { L.setPosition(...ear.p); L.setOrientation(...ear.f, ...ear.u) }
+    const talking = this.lines.some((l) => !l.near || Math.hypot(l.near()[0] - ear.p[0], l.near()[2] - ear.p[2]) < 6)
+    set(this.street, talking ? 0.5 : 1, 0.3)
+    const v = ride.on ? ride.speed : 0
+    set(this.wind, 0.03 + Math.min(0.42, v * v * 0.0045)); this.filter.frequency.setTargetAtTime(300 + v * 60, t, 0.3)
+    const b = this.beds; set(b.murmur, 0.1 + Math.min(0.22, crowd * 0.035), 1); set(b.leaves, 0.12 + 0.07 * Math.sin(t * 0.21), 1); set(b.birds, 0.2, 1); set(b.traffic, 0.09, 1)
+    set(b.freewheel, ride.on && ride.effort < 0.06 && v > 0.8 ? Math.min(0.32, v * 0.06) : 0, 0.05); set(b.chain, ride.on && ride.effort > 0.06 ? Math.min(0.16, 0.04 + v * 0.014) : 0, 0.08)
+    if (this.rates?.freewheel) this.rates.freewheel.playbackRate.setTargetAtTime(0.45 + Math.min(1.1, v * 0.13), t, 0.1)
+    if (this.rates?.chain) this.rates.chain.playbackRate.setTargetAtTime(0.7 + Math.min(0.8, v * 0.08), t, 0.1)
+    // The church clock strikes now and then.
+    this.nextBell -= dt; if (this.nextBell < 0 && this.ready("church")) { this.nextBell = 240; this.church() }
+  }
 }

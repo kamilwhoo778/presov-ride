@@ -5,10 +5,11 @@ import { Rig, qaxis, qmul, qrot, qnlerp, wrap } from "./rig.js"
 const load = (app, url) => new Promise((ok, no) => app.assets.loadFromUrl(url, "container", (e, a) => (e ? no(new Error(`${url}: ${e}`)) : ok(a.resource))))
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 
+const BALD = new Set(["m14", "m17"]) // no separate hair mesh
 export class Cast {
   constructor(app, materials, clips, height) { Object.assign(this, { app, materials, clips, height, models: new Map() }) }
   async load(name, hero = false) {
-    const [model, mats] = await Promise.all([load(this.app, `./assets/people/${name}.glb`), this.materials.person("./assets/people", name, hero)])
+    const model = await load(this.app, `./assets/people/${name}.glb`), mats = await this.materials.person("./assets/people", name, hero, !BALD.has(name))
     this.models.set(name, { model, mats })
   }
   create(name, options = {}) { return new Avatar(this, name, options) }
@@ -72,13 +73,17 @@ export class Avatar {
     const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), smile = 0.16 + 0.1 * Math.sin(this.time * 0.23)
     this.morph("squintL", 0.12 + effort * 0.18); this.morph("squintR", 0.12 + effort * 0.18)
     this.morph("smileL", smile); this.morph("smileR", smile * 0.9)
-    this.morph("jaw", body.talking ? Math.max(0, Math.sin(this.time * 9.1) * Math.sin(this.time * 5.3) + 0.1) * 0.3 : effort * 0.1 * (0.6 + 0.4 * Math.sin(this.time * 2.4)))
+    const m = this.mouth
+    this.morph("funnel", m ? m.round * 0.6 : 0); this.morph("pucker", m ? m.round * 0.45 : 0)
+    if (m) { this.morph("smileL", smile + m.wide * 0.3); this.morph("smileR", smile * 0.9 + m.wide * 0.3) }
+    this.morph("jaw", m ? m.open * 0.62 : effort * 0.1 * (0.6 + 0.4 * Math.sin(this.time * 2.4)))
     this.morph("browUp", 0.12 + 0.12 * Math.sin(this.time * 0.41))
   }
   bone(name) { const p = this.bones[name].getPosition(); return [p.x, p.y, p.z] }
 }
 
 // ---- Bicycle. Model space: forward +X, up +Y, right +Z; the frame node carries everything else.
+export const PARKED = -0.13
 const AXIS = (() => { const l = Math.hypot(0.34, 0.94); return [-0.34 / l, 0.94 / l, 0] })()
 const SEAT = [-0.335, 1.005, 0], GRIP = [0.295, 0.985, 0.251], SOLE = [-0.05, 0.105, 0]
 export class BikeModel {
@@ -95,8 +100,8 @@ export class BikeModel {
   }
   update(s, parked = false) {
     // Yaw first, then slope, then lean about the ground line.
-    this.q = qmul(qmul(qaxis(0, 1, 0, s.yaw - Math.PI / 2), qaxis(0, 0, 1, s.pitch || 0)), qaxis(1, 0, 0, parked ? 0.13 : s.lean))
-    this.p = [s.x, s.y, s.z]
+    this.q = qmul(qmul(qaxis(0, 1, 0, s.yaw - Math.PI / 2), qaxis(0, 0, 1, s.pitch || 0)), qaxis(1, 0, 0, parked ? PARKED : s.lean))
+    this.p = [s.x, s.y, s.z]; this.yaw = s.yaw
     this.root.setLocalPosition(...this.p); this.root.setLocalRotation(...this.q)
     const set = (n, q) => this.node[n].setLocalRotation(...q)
     this.fork = qaxis(...AXIS, parked ? 0.35 : -s.steer)
@@ -106,12 +111,17 @@ export class BikeModel {
   }
   world(p) { const f = this.node.frame.home, v = qrot(this.q, [p[0] + f[0], p[1] + f[1], p[2] + f[2]]); return v.map((x, i) => x + this.p[i]) }
   raw(p) { return qrot(this.q, p).map((x, i) => x + this.p[i]) }
+  // Points on the ground plane beside the bicycle: forward, up, right.
+  flat(p) { const q = qaxis(0, 1, 0, this.yaw - Math.PI / 2), v = qrot(q, p); return [v[0] + this.p[0], v[1] + this.p[1], v[2] + this.p[2]] }
+  boarding(r, u) {
+    return Object.assign(r, { mount: u, beside: this.flat([-0.02, 0.93, -0.44]), astride: this.flat([-0.16, 0.95, -0.12]), start: this.flat([-0.02, 0.085, -0.36]), over: [this.flat([-0.6, 0.42, -0.42]), this.flat([-0.92, 1.02, -0.12]), this.flat([-0.66, 0.92, 0.32]), this.flat([-0.2, 0.42, 0.3])] })
+  }
   // Contact points for the rider.
   ride(s, look) {
     const F = this.node.fork.home, C = this.node.crank.home, spin = qaxis(0, 0, 1, -s.crank)
     const grips = [-1, 1].map((side) => { const g = qrot(this.fork, [GRIP[0] - F[0], GRIP[1] - F[1], GRIP[2] * side - F[2]]); return this.world([g[0] + F[0] - 0.07, g[1] + F[1] - 0.05, g[2] + F[2]]) })
     const pedals = ["left", "right"].map((n, k) => { const h = qrot(spin, this.node[n].home), a = qrot(qaxis(0, 0, 1, -this.tilt[k]), SOLE); return this.world([C[0] + h[0] + a[0], C[1] + h[1] + a[1], C[2] + h[2] + (k ? 0.035 : -0.035)]) })
     const face = qmul(this.q, qaxis(0, 1, 0, Math.PI / 2)), bob = 0.006 * s.effort * Math.sin(s.crank * 2)
-    return { seat: this.raw([SEAT[0], SEAT[1] + bob, SEAT[2]]), q: face, bend: 0.17 + 0.09 * s.effort, steer: -s.steer, look, lean: s.lean, pedals, grips, foot: this.tilt, hands: qmul(face, qaxis(0, 1, 0, -s.steer)) }
+    return { seat: this.raw([SEAT[0], SEAT[1] + bob, SEAT[2]]), q: face, bend: 0.17 + 0.09 * s.effort, steer: -s.steer, look, lean: s.lean, pedals, grips, foot: this.tilt, down: s.down || 0, ground: this.flat([-0.14, 0.085, -0.34]), hands: qmul(face, qaxis(0, 1, 0, -s.steer)) }
   }
 }

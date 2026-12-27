@@ -330,9 +330,9 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
   }
   get(name) { const m = this.map.get(name); if (!m) throw new Error("No material " + name); return m }
   // The parts of the character and pedestrians.
-  async person(base, name, hero) {
+  async person(base, name, hero, hair = true) {
     const d = this.device, t = {}, clamp = { addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }
-    await Promise.all(["body", "head"].flatMap((p) => [["", true], ["_n", false], ["_g", false]].map(async ([s, srgb]) => { t[p + s] = await loadTexture(d, `${base}/${name}_${p}${s}.webp`, srgb) })).concat([loadTexture(d, `${base}/${name}_hair.webp`, true, clamp).then((x) => (t.hair = x))]))
+    await Promise.all(["body", "head"].flatMap((p) => [["", true], ["_n", false], ["_g", false]].map(async ([s, srgb]) => { t[p + s] = await loadTexture(d, `${base}/${name}_${p}${s}.webp`, srgb) })).concat(!hair ? [] : [loadTexture(d, `${base}/${name}_hair.webp`, true, clamp).then((x) => (t.hair = x))]))
     const make = (part) => {
       const m = this.base()
       m.diffuseVertexColor = false

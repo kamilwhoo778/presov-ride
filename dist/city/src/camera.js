@@ -12,7 +12,7 @@ export class Eye {
   update(dt, s, glance) {
     this.time += dt; this.idle += dt
     this.back = mix(this.back, glance ? 1 : 0, damp(dt, 9))
-    const cam = this.entity.camera, first = s.riding && this.first, wide = Math.min(1, s.speed / 9)
+    const cam = this.entity.camera, first = s.riding && this.first && !s.still, wide = Math.min(1, s.speed / 9)
     let fov = first ? 66 + wide * 7 : 52 + wide * 7
     if (innerWidth < innerHeight) fov += 12
     cam.nearClip = first ? 0.36 : 0.08
@@ -30,7 +30,7 @@ export class Eye {
       return
     }
     if (s.speed > 0.4 && this.idle > (s.riding ? 0.9 : 2.2)) { this.yaw = wrap(this.yaw + wrap(s.yaw - this.yaw) * damp(dt, s.riding ? 2.6 : 0.9)); this.pitch = mix(this.pitch, 0.09, damp(dt, 0.9)) }
-    const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.7 + Math.min(1, s.speed / 3.5) * 0.6) * this.zoom, high = s.riding ? 1.3 : 1.22
+    const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.7 + Math.min(1, s.speed / 3.5) * 0.6) * this.zoom, high = s.riding ? 1.3 : s.seated ? 0.95 : 1.22
     if (!this.target) this.target = [s.x, s.y + high, s.z]
     const k = damp(dt, 14); this.target[0] = mix(this.target[0], s.x, k); this.target[1] = mix(this.target[1], s.y + high, damp(dt, 8)); this.target[2] = mix(this.target[2], s.z, k)
     const cp = Math.cos(this.pitch), sx = Math.sin(yaw), sz = Math.cos(yaw), shoulder = s.riding ? 0.2 : 0.42

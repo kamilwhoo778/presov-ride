@@ -2,9 +2,9 @@
 import { inside } from "./geometry.js"
 const $ = (id) => document.getElementById(id)
 const PLACES = [
-  [72.7, 118.3, 15, "Neptúnova fontána", "Neptune's Fountain"], [25, 29, 34, "Konkatedrála sv. Mikuláša", "Co-Cathedral of St Nicholas"], [71, 20, 11, "Rákócziho palác", "Rákóczi Palace"],
-  [22, 122, 13, "Mestská radnica", "Town Hall"], [24, -20, 20, "Evanjelický kostol", "Lutheran Church"], [-14.5, -123, 16, "Mariánske súsošie", "Marian Column"],
-  [97, 163, 13, "Obelisk", "Hlavná ulica"], [238, 464, 34, "Katedrála sv. Jána Krstiteľa", "Greek Catholic Cathedral of St John the Baptist"],
+  [72.7, 118.3, 15, "Neptúnova fontána", "park na Hlavnej"], [25, 29, 34, "Konkatedrála sv. Mikuláša", "prvá zmienka v roku 1347"], [71, 20, 11, "Rákócziho palác", "Krajské múzeum"],
+  [22, 122, 13, "Mestská radnica", "radnica s balkónom"], [24, -20, 20, "Evanjelický kostol", "kostol Svätej Trojice"], [-14.5, -123, 16, "Mariánske súsošie", "horná časť Hlavnej"],
+  [97, 163, 13, "Obelisk", "Hlavná ulica"], [238, 464, 34, "Katedrála sv. Jána Krstiteľa", "gréckokatolícka katedrála"],
 ]
 const SCALE = 2, X0 = -200, Z0 = -340, W = 540, H = 920
 
@@ -45,7 +45,10 @@ export class UI {
   }
   title(a, b) { this.text("title-a", a); this.text("title-b", b); $("title").classList.add("on"); this.titleUntil = performance.now() + 4200 }
   text(id, v) { const e = $(id); if (e.textContent !== v) e.textContent = v }
-  prompt(key, label) { const e = $("prompt"); e.classList.toggle("on", !!label); if (label) { this.text("prompt-key", key); this.text("prompt-text", label) } }
+  // Subtitle: [who, what] or null.
+  say(line) { const e = $("say"); e.classList.toggle("on", !!line); if (line) { this.text("say-who", line[0]); this.text("say-what", line[1]) } }
+  prompt(key, label, riding) { this.text("do", riding ? "Dolu" : label ? label.split(" ")[0] : "Akcia"); this.show(key, label) }
+  show(key, label) { const e = $("prompt"); e.classList.toggle("on", !!label); if (label) { this.text("prompt-key", key); this.text("prompt-text", label) } }
   progress(v) { $("bar").style.transform = `scaleX(${v})` }
 }
 

@@ -1,7 +1,7 @@
 // Walking controller. Pure state at a fixed 120 Hz step, so it behaves the same at any frame rate.
 import { wrap } from "./rig.js"
 export const STEP = 1 / 120
-export const SPEED = { walk: 1.38, run: 3.5, sprint: 4.3 }
+export const SPEED = { walk: 1.38, run: 3.4, sprint: 5.2 }
 const RADIUS = 0.3
 
 export class Walker {
@@ -17,8 +17,10 @@ export class Walker {
     return { x: this.px + (this.x - this.px) * a, z: this.pz + (this.z - this.pz) * a, yaw: this.pyaw + wrap(this.yaw - this.pyaw) * a, speed: this.speed, turn: this.turn }
   }
   tick(input) {
+    // Keep running and it builds up into a sprint.
+    this.push = input.run && this.speed > 3 ? Math.min(1, (this.push || 0) + STEP / 1.6) : Math.max(0, (this.push || 0) - STEP * 2)
     const m = Math.min(1, Math.hypot(input.x, input.z)), want = m > 0.08 ? Math.atan2(input.x, input.z) : this.yaw, off = wrap(want - this.yaw)
-    let target = m > 0.08 ? (input.run ? SPEED.run : SPEED.walk) * (0.45 + 0.55 * m) : 0
+    let target = m > 0.08 ? (input.run ? SPEED.run + (SPEED.sprint - SPEED.run) * this.push : SPEED.walk) * (0.45 + 0.55 * m) : 0
     // Turn on the spot first when asked to go backwards, slow down for sharp corners.
     const sharp = Math.abs(off)
     if (this.speed < 0.5 && sharp > 1.2) target *= 0.12

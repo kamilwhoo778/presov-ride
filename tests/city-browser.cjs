@@ -1,7 +1,7 @@
 // Plays the city in a real browser: load, walk, run into a wall, ride, get off, and the touch layout.
 const assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs"), path = require("node:path")
 const { chromium } = require("playwright")
-const root = path.join(__dirname, "../dist"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".txt": "text/plain" }
+const root = path.join(__dirname, "../dist"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".txt": "text/plain" }
 const server = http.createServer((q, s) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (f.endsWith("/")) f += "index.html"
   fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); s.end(d) })
@@ -30,15 +30,36 @@ async function open(browser, options, query) {
       out.inside = !lab.world.free(h.x, h.z, 0.2)
       const n = lab.world.nearestFree(46, 84, 0.6); Object.assign(h.walker, { x: n.x, z: n.z }); lab.run(0.1)
       const b = lab.world.nearestFree(47, 82.5, 0.6); Object.assign(h.bike, { x: b.x, z: b.z, yaw: -2.6, speed: 0 }); lab.run(0.1)
-      lab.input.hit.add("KeyE"); lab.run(0.1); out.on = h.riding
+      lab.input.hit.add("KeyE"); lab.run(5); out.on = h.riding && !h.boarding; out.foot = h.down
       p = at(); lab.run(4, "KeyW"); out.ride = gone(p); out.kmh = h.speed * 3.6
-      lab.input.hit.add("KeyE"); lab.run(4); out.off = !h.riding; out.stand = lab.world.free(h.x, h.z, 0.2)
+      lab.input.hit.add("KeyE"); lab.run(6); out.off = !h.riding; out.stand = lab.world.free(h.x, h.z, 0.2)
+      // Sit down on a bench and get up again.
+      const bench = lab.crowd.benches.find((b) => !b.taken[0] && !b.taken[1] && lab.world.free(b.x + Math.sin(b.yaw) * 1.5, b.z + Math.cos(b.yaw) * 1.5, 0.4) && Math.hypot(b.x - h.bike.x, b.z - h.bike.z) > 6 && !lab.crowd.list.some((q) => Math.hypot(q.walker.x - b.x, q.walker.z - b.z) < 7))
+      const put = (x, z, yaw) => Object.assign(h.walker, { x, z, px: x, pz: z, yaw, pyaw: yaw, speed: 0 })
+      put(bench.x + Math.sin(bench.yaw) * 1.5, bench.z + Math.cos(bench.yaw) * 1.5, bench.yaw + 3); lab.run(0.2)
+      out.offer = lab.offer()?.label; lab.input.hit.add("KeyE"); lab.run(7); out.seated = !!h.sitting?.seated
+      out.hips = lab.avatar.bone("Bip01 Pelvis")[1] - lab.world.height(h.x, h.z)
+      lab.run(3, "KeyW"); out.up = !h.sitting; out.stand2 = lab.world.free(h.x, h.z, 0.25)
+      // Speak to somebody.
+      const q = lab.crowd.list.find((p) => p.role === "chat"), g = lab.world.nearestFree(q.walker.x + 0.9, q.walker.z + 0.9, 0.35)
+      put(g.x, g.z, Math.atan2(q.walker.x - g.x, q.walker.z - g.z)); lab.run(0.1); out.talk = lab.offer()?.label; lab.input.hit.add("KeyE"); lab.run(1.2)
+      out.said = document.querySelector("#say").classList.contains("on") && document.querySelector("#say-what").textContent; lab.run(40); out.quiet = !document.querySelector("#say").classList.contains("on")
       out.finite = [h.x, h.z, h.yaw].every(Number.isFinite); out.street = document.querySelector("#street").textContent
       return out
     })
     console.log(JSON.stringify(r))
     assert(r.walk > 3 && r.walk < 6, "walking pace"); assert(r.run > 5, "running pace"); assert(!r.inside, "stopped by walls")
     assert(r.on && r.ride > 8 && r.kmh > 12, "gets on and rides"); assert(r.off && r.stand && r.finite, "gets off onto free ground"); assert(r.street, "street name")
+    assert(r.offer === "Sadnúť si" && r.seated && r.hips > 0.45 && r.hips < 0.7 && r.up && r.stand2, "sits on a bench and gets up")
+    assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.foot === 1, "foot on the ground when standing still")
+    // Every sound and every spoken line decodes.
+    const heard = await page.evaluate(async () => {
+      lab.sound.start(); const s = lab.sound, book = await (await fetch("./data/voices.json")).json(), keys = new Set(JSON.stringify(book).match(/[MF]\d{3}/g))
+      const v = await Promise.all([...keys].map((k) => s.load(k, "voices"))), n = await Promise.all(["murmur", "fountain", "birds", "coo", "leaves", "traffic", "freewheel", "chain", "steps", "bell", "wings", "creak", "church"].map((k) => s.load(k)))
+      for (let i = 0; i < 30; i++) lab.run(0.02)
+      return { lines: v.filter(Boolean).length, of: keys.size, seconds: v.reduce((a, b) => a + (b?.duration || 0), 0), sounds: n.filter(Boolean).length, beds: Object.keys(s.beds).length }
+    })
+    console.log(JSON.stringify(heard)); assert(heard.lines === heard.of && heard.lines > 100 && heard.sounds === 13 && heard.beds === 8, "sounds decode")
     assert.deepEqual(errors, [])
     await page.context().close()
     const phone = await open(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, "q=low")

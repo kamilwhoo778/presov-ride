@@ -3,9 +3,9 @@ import * as pc from "../lib/playcanvas.min.mjs"
 import { AIR, SUN, loadTexture } from "./materials.js"
 
 export const LEVELS = {
-  low: { ratio: 1, samples: 1, shadow: 1024, cascades: 2, distance: 60, far: 260, ssao: false, bloom: true, fog: false, scale: 0.8, people: 5 },
-  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 100, far: 420, ssao: false, bloom: true, fog: false, scale: 1, people: 9 },
-  high: { ratio: 1.75, samples: 4, shadow: 2048, cascades: 4, distance: 170, far: 700, ssao: true, bloom: true, fog: false, scale: 1, people: 14 },
+  low: { ratio: 1, samples: 1, shadow: 1024, cascades: 2, distance: 60, far: 260, ssao: false, bloom: true, fog: false, scale: 0.8, people: 7 },
+  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 100, far: 420, ssao: false, bloom: true, fog: false, scale: 1, people: 11 },
+  high: { ratio: 1.75, samples: 4, shadow: 2048, cascades: 4, distance: 170, far: 700, ssao: true, bloom: true, fog: false, scale: 1, people: 16 },
 }
 export function guessLevel() {
   const touch = matchMedia("(pointer: coarse)").matches

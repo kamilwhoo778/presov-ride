@@ -1,35 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="sk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="description" content="Walk and ride through the historic centre of Prešov, Slovakia.">
+<meta name="description" content="Prejdite sa pešo alebo na bicykli historickým centrom Prešova.">
 <meta name="theme-color" content="#1c1d1f">
-<title>Prešov on foot and by bike</title>
+<title>Prešov pešo a na bicykli</title>
 <link rel="stylesheet" href="./city.css">
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="3D view of Prešov"></canvas>
+<canvas id="view" tabindex="0" aria-label="3D pohľad na Prešov"></canvas>
 <div id="hud">
   <div id="where"><canvas id="map" aria-hidden="true"></canvas><div><b id="street"></b><span id="nearby"></span></div></div>
   <div id="speed"><b id="kmh">0</b><span>km/h</span></div>
   <div id="title" role="status"><h2 id="title-a"></h2><p id="title-b"></p></div>
+  <div id="say" role="status"><b id="say-who"></b><span id="say-what"></span></div>
   <div id="prompt"><kbd id="prompt-key">E</kbd><span id="prompt-text"></span></div>
   <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div id="stick"><i id="knob"></i></div>
-  <div id="pads"><button data-key="KeyV">View</button><button data-key="KeyB">Bell</button><button data-key="ShiftLeft" class="walk">Run</button><button data-key="KeyE" class="main">Bike</button></div>
+  <div id="pads"><button data-key="KeyV">Pohľad</button><button data-key="KeyB">Zvonec</button><button data-key="ShiftLeft" class="walk">Beh</button><button data-key="KeyE" class="main" id="do">Akcia</button></div>
 </div>
 <section id="menu" aria-label="Menu">
   <h3>Prešov</h3>
-  <label>Graphics<select id="quality"><option value="low">Light</option><option value="medium">Balanced</option><option value="high">Best</option></select></label>
-  <label>Sound<input id="sound" type="checkbox" checked></label>
-  <dl><dt>W A S D</dt><dd>move, steer</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift</dt><dd>run</dd><dt>E</dt><dd>get on or off the bike</dd><dt>V</dt><dd>handlebar or outside view</dd><dt>Q</dt><dd>glance back</dd><dt>Space</dt><dd>brake</dd><dt>B</dt><dd>bell</dd><dt>H</dt><dd>hide map and labels</dd><dt>R</dt><dd>back to the street, with the bike</dd></dl>
-  <p><a href="./CREDITS.txt">Credits</a> · Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
-  <button id="close">Back to the street</button>
+  <label>Grafika<select id="quality"><option value="low">Ľahká</option><option value="medium">Vyvážená</option><option value="high">Najlepšia</option></select></label>
+  <label>Zvuk<input id="sound" type="checkbox" checked></label>
+  <dl><dt>W A S D</dt><dd>chôdza, riadenie</dd><dt>Myš</dt><dd>rozhliadanie</dd><dt>Shift</dt><dd>beh</dd><dt>E</dt><dd>akcia: prihovoriť sa, sadnúť si, bicykel</dd><dt>B</dt><dd>zamávať, na bicykli zazvoniť</dd><dt>V</dt><dd>pohľad od riadidiel alebo zvonka</dd><dt>Q</dt><dd>pohľad dozadu</dd><dt>Medzerník</dt><dd>brzda</dd><dt>R</dt><dd>návrat na ulicu</dd><dt>H</dt><dd>skryť údaje</dd><dt>M</dt><dd>zvuk</dd></dl>
+  <p><a href="./CREDITS.txt">Poďakovanie</a> · Mapové dáta © <a href="https://www.openstreetmap.org/copyright">prispievatelia OpenStreetMap</a></p>
+  <button id="close">Späť na ulicu</button>
 </section>
 <main id="cover">
-  <div><h1>Prešov</h1><p>Walk down Hlavná ulica, or take the bike.</p><button id="start" disabled>Loading the city</button><div id="track"><i id="bar"></i></div><p id="error" role="alert"></p></div>
-  <small>Map data © OpenStreetMap contributors</small>
+  <div><h1>Prešov</h1><p>Prejdite sa po Hlavnej, sadnite si na lavičku alebo nasadnite na bicykel.</p><button id="start" disabled>Načítavam mesto</button><div id="track"><i id="bar"></i></div><p id="error" role="alert"></p></div>
+  <small>Mapové dáta © prispievatelia OpenStreetMap</small>
 </main>
 <script type="module" src="./src/main.js"></script>
 </body>

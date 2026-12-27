@@ -1,6 +1,8 @@
 """Convert Microsoft Rocketbox avatars and motion capture (MIT) for the browser.
 
 Usage: python character.py <Microsoft-Rocketbox checkout> <dist/city> [clips] [avatar ...]
+Sitting down and getting up come from the CMU motion capture database (free to use), trials 13_04 and 13_06
+as BVH, expected in <Microsoft-Rocketbox checkout>/../cmu/.
 Needs bpy, numpy and pillow.
 Avatars become assets/people/<name>.glb (skin and face shapes, no animation) plus WebP textures.
 "clips" writes data/clips.bin and data/clips.json: local joint rotations shared by every avatar.
@@ -14,6 +16,7 @@ from PIL import Image
 SRC, OUT, WANT = sys.argv[1], sys.argv[2], sys.argv[3:]
 PEOPLE = {
     "Male_Adult_07": ("player", 2048), "Male_Adult_02": ("m02", 1024), "Male_Adult_08": ("m08", 1024),
+    "Male_Adult_14": ("m14", 1024), "Male_Adult_17": ("m17", 1024), "Female_Adult_13": ("f13", 1024), "Female_Adult_15": ("f15", 1024),
     "Female_Adult_01": ("f01", 1024), "Female_Adult_07": ("f07", 1024), "Female_Adult_14": ("f14", 1024),
 }
 # name: (folder, file, kind). loop: cyclic gait. idle: long loop. once: one-shot with root motion.
@@ -29,10 +32,21 @@ CLIPS = {
     "turnL2": ("xyz", "m_turn_left_180", "once"), "turnR2": ("xyz", "m_turn_right_180", "once"),
     "fidle": ("static", "f_idle_neutral_01", "idle"), "fwalk": ("xy", "f_walk_neutral_01", "loop"),
     "ftalk": ("static", "f_gestic_talk_neutral_01", "idle"),
+    "talk2": ("static", "m_gestic_talk_relaxed_01", "idle"), "ftalk2": ("static", "f_gestic_talk_excited_01", "idle"),
+    "listen": ("static", "m_gestic_listen_accept_01", "idle"), "flisten": ("static", "f_gestic_listen_accept_01", "idle"),
+    "laugh": ("static", "m_gestic_laugh_low", "idle"), "flaugh": ("static", "f_gestic_laugh_low", "idle"),
+    "phone": ("static", "m_cell_phone_talk_01", "idle"), "text": ("static", "m_cell_phone_textmessage", "idle"), "ftext": ("static", "f_cell_phone_textmessage", "idle"),
+    "wave": ("static", "m_wave_01", "act"), "fwave": ("static", "f_wave_01", "act"),
+    "sprint": ("xy", "m_run_fast_01", "loop"), "fjog": ("xy", "f_run_slow_01", "loop"), "frun": ("xy", "f_run_neutral_01", "loop"),
+    "fstroll": ("xy", "f_walk_stroll_01", "loop"),
+    "sitdown": ("cmu", "13_06", "sit", 412, 482), "standup": ("cmu", "13_04", "sit", 1132, 1190),
+    "seat": ("static", "m_sit_chair_idle_relaxed_01", "seat"), "seatlook": ("static", "m_sit_chair_idle_look_around", "seat"),
+    "fseat": ("static", "f_sit_chair_idle_neutral_01", "seat"), "fseatlook": ("static", "f_sit_chair_idle_look_around", "seat"),
 }
 SHAPES = {
     "AK_09_EyeBlinkLeft": "blinkL", "AK_10_EyeBlinkRight": "blinkR", "AK_44_MouthSmileLeft": "smileL",
     "AK_45_MouthSmileRight": "smileR", "AK_03_BrowInnerUp": "browUp", "AK_25_JawOpen": "jaw",
+    "AK_29_MouthFunnel": "funnel", "AK_38_MouthPucker": "pucker",
     "AK_19_EyeSquintLeft": "squintL", "AK_20_EyeSquintRight": "squintR",
 }
 FACE = ("Jaw", "Lip", "Mouth", "Masseter", "Caninus", "lip", "Cheek", "Eye", "Nose", "Tongue")
@@ -74,7 +88,7 @@ def convert(avatar):
     reset()
     arm, mesh = open_avatar(avatar)
     for k in list(mesh.data.shape_keys.key_blocks)[1:]:
-        if k.name in SHAPES and (name == "player" or "Blink" in k.name):
+        if k.name in SHAPES:
             k.name = SHAPES[k.name]
         else:
             mesh.shape_key_remove(k)
@@ -98,7 +112,60 @@ def textures(folder, name, size):
         spec = np.asarray(Image.open(files[part + "_specular"]).convert("L").resize((size // 2,) * 2, Image.LANCZOS)).astype(float) / 255
         gloss = (0.3 + 0.42 * np.sqrt(spec)) if part == "head" else (0.1 + 0.5 * spec)
         Image.fromarray((np.clip(gloss, 0, 1) * 255).astype("uint8")).save(f"{out}{part}_g.webp", quality=80, method=6)
-    Image.open(files["opacity_color"]).convert("RGBA").resize((size // 2,) * 2, Image.LANCZOS).save(f"{out}hair.webp", quality=88, method=6)
+    if "opacity_color" in files:
+        Image.open(files["opacity_color"]).convert("RGBA").resize((size // 2,) * 2, Image.LANCZOS).save(f"{out}hair.webp", quality=88, method=6)
+
+
+# CMU skeleton joint for every Biped bone, and the pair of joints that gives a limb its rest direction.
+CMU = {"Bip01 Pelvis": "Hips", "Bip01 Spine": "LowerBack", "Bip01 Spine1": "Spine", "Bip01 Spine2": "Spine1", "Bip01 Neck": "Neck", "Bip01 Head": "Head"}
+LIMB = {}
+for side, full in (("L", "Left"), ("R", "Right")):
+    CMU |= {f"Bip01 {side} {a}": full + b for a, b in (("Clavicle", "Shoulder"), ("UpperArm", "Arm"), ("Forearm", "ForeArm"), ("Hand", "Hand"), ("Thigh", "UpLeg"), ("Calf", "Leg"), ("Foot", "Foot"), ("Toe0", "ToeBase"))}
+    LIMB |= {f"Bip01 {side} UpperArm": f"Bip01 {side} Forearm", f"Bip01 {side} Forearm": f"Bip01 {side} Hand", f"Bip01 {side} Thigh": f"Bip01 {side} Calf", f"Bip01 {side} Calf": f"Bip01 {side} Foot"}
+
+
+def cmu_rows(file, first, last, bones, parent, rest, hip_height):
+    """World rotations of our bones for a CMU trial, by carrying over each joint's change from its rest pose."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bvh
+    names, _, off, _, W, P = bvh.solve(f"{SRC}/../cmu/{file}.bvh", 4)
+    C = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)  # Y-up to Blender's Z-up, both facing the viewer
+    at = names.index
+    fix = {}
+    for bone, joint in CMU.items():
+        m = rest[bone].to_quaternion()
+        if bone in LIMB:
+            a = (rest[LIMB[bone]].translation - rest[bone].translation).normalized()
+            b = Vector(C @ off[at(CMU[LIMB[bone]])]).normalized()
+            m = a.rotation_difference(b) @ m
+        fix[bone] = m
+    hands = {b: rest[parent[b]].to_quaternion().inverted() @ rest[b].to_quaternion() for b in bones if b not in CMU}
+    leg = np.linalg.norm(off[at("LeftLeg")]) + np.linalg.norm(off[at("LeftFoot")])
+    ours = (rest["Bip01 L Calf"].translation - rest["Bip01 L Thigh"].translation).length + (rest["Bip01 L Foot"].translation - rest["Bip01 L Calf"].translation).length
+    k = ours / leg
+    stand = np.median(P[10:30, at("Hips"), 1])
+    rows, pel = [], []
+    for f in range(first, last + 1):
+        row = {}
+        for bone in bones:
+            if bone in CMU:
+                row[bone] = Matrix((C @ W[f, at(CMU[bone])] @ C.T).tolist()).to_quaternion() @ fix[bone]
+            else:
+                row[bone] = row[parent[bone]] @ hands[bone]
+        # The stool in the recording is lower than a park bench: take away a third of the forward bend.
+        v = C @ (P[f, at("Neck")] - P[f, at("Hips")])
+        across = Vector((0, 0, 1)).cross(Vector(v))
+        if across.length > 1e-3:
+            angle = Vector((0, 0, 1)).angle(Vector(v))
+            for bone in bones:
+                if not any(w in bone for w in ("Thigh", "Calf", "Foot", "Toe")):
+                    share = 0.18 if bone == "Bip01 Pelvis" else 0.5 if "Head" in bone else 0.36
+                    row[bone] = Quaternion(across.normalized(), -angle * share) @ row[bone]
+        p = C @ P[f, at("Hips")] * k
+        p[2] = hip_height + (P[f, at("Hips"), 1] - stand) * k
+        rows.append(row)
+        pel.append(Vector(p))
+    return rows, pel
 
 
 def heading(q):
@@ -117,27 +184,31 @@ def capture():
     hip_height = rest["Bip01 Pelvis"].translation.z
     info, blob = {"bones": bones, "fps": 30, "hip": hip_height, "clips": {}}, []
     cursor = 0
-    for clip, (folder, file, kind) in CLIPS.items():
-        objects = load(f"{SRC}/Assets/Animations/all_animations_max_motextr_{folder}/{file}.max.fbx")
-        src = next(o for o in objects if o.type == "ARMATURE")
-        a, b = (int(v) for v in src.animation_data.action.frame_range)
-        b = min(b, a + 330)
-        rows, pel = [], []
-        for f in range(a, b + 1):
-            bpy.context.scene.frame_set(f)
-            w = src.matrix_world
-            rows.append({n: (w @ src.pose.bones[n].matrix).to_quaternion() for n in bones})
-            pel.append((w @ src.pose.bones["Bip01 Pelvis"].matrix).translation.copy())
-        src_hip = max(p.z for p in pel)
-        for o in objects:
-            bpy.data.objects.remove(o, do_unlink=True)
+    for clip, (folder, file, kind, *cut) in CLIPS.items():
+        if folder == "cmu":
+            rows, pel = cmu_rows(file, *cut, bones, parent, rest, hip_height)
+            src_hip = hip_height
+        else:
+            objects = load(f"{SRC}/Assets/Animations/all_animations_max_motextr_{folder}/{file}.max.fbx")
+            src = next(o for o in objects if o.type == "ARMATURE")
+            a, b = (int(v) for v in src.animation_data.action.frame_range)
+            b = min(b, a + (330 if clip in ("idle", "idle2", "wait", "talk", "sit", "fidle", "ftalk") else 260))
+            rows, pel = [], []
+            for f in range(a, b + 1):
+                bpy.context.scene.frame_set(f)
+                w = src.matrix_world
+                rows.append({n: (w @ src.pose.bones[n].matrix).to_quaternion() for n in bones})
+                pel.append((w @ src.pose.bones["Bip01 Pelvis"].matrix).translation.copy())
+            src_hip = hip_height if kind == "seat" else max(p.z for p in pel)
+            for o in objects:
+                bpy.data.objects.remove(o, do_unlink=True)
         n, P = len(rows), np.array([tuple(p) for p in pel])
         yaw = np.unwrap([heading(r["Bip01 Pelvis"]) for r in rows])
         if kind == "loop":
             d = P[-1] - P[0]
             face = math.atan2(d[1], d[0]) + math.pi / 2  # rotate travel onto -Y (forward)
         else:
-            face = yaw[: 3].mean()  # facing -Y has the left side along +X
+            face = yaw[-3:].mean() if clip == "standup" else yaw[: 3].mean()  # facing -Y has the left side along +X
         turn = np.zeros(n)
         if clip.startswith("turn"):
             raw = yaw - yaw[0]
@@ -152,8 +223,12 @@ def capture():
             rel[:, 0] -= line * rel[-1, 0]
             rel[:, 1] -= line * rel[-1, 1]
             rel[:, :2] -= rel[:-1, :2].mean(0)
-        elif kind == "idle":
+        elif kind in ("idle", "seat"):
             rel[:, :2] -= rel[:, :2].mean(0)
+        elif kind == "act":
+            pass
+        elif kind == "sit":  # measured from where the person stands
+            rel[:, :2] -= rel[-1 if clip == "standup" else 0, :2]
         else:
             rel[:, 1] = 0
             rel[:, 0] *= 0.3
@@ -184,7 +259,7 @@ def capture():
             shift = int(np.argmin(feet[:m, 0, 1]))
             order = (np.arange(m) + shift) % m
             local, pos, feet = local[order], pos[order], feet[order]
-        elif kind == "idle":
+        elif kind in ("idle", "seat"):
             tail = min(20, n // 4)
             m = n - tail
             for i in range(tail):  # blend the tail into the head so the loop has no jump
@@ -205,7 +280,9 @@ def capture():
             low = np.minimum(feet[:, 1, 2], feet[:, 0, 2] - 0.07), np.minimum(feet[:, 3, 2], feet[:, 2, 2] - 0.07)
             stance = [np.where(l < l.min() + 0.02)[0] for l in low]
             speed = float(np.median(np.concatenate([v[stance[0], 1], v[stance[1], 3]])))
-        entry = {"start": cursor, "frames": m, "kind": kind, "speed": round(speed, 3), "low": round(float(feet[:, :, 2].min()), 4)}
+        entry = {"start": cursor, "frames": m, "kind": {"seat": "idle", "act": "once", "sit": "once"}.get(kind, kind), "speed": round(speed, 3), "low": round(float(feet[:, :, 2].min()), 4)}
+        if kind in ("sit", "seat"):
+            entry["hips"] = [[round(float(v), 3) for v in pos[i]] for i in (0, m - 1)]
         if kind == "once":
             entry["travel"] = [round(float(t) * scale, 3) for t in travel]
             entry["turn"] = [round(float(t), 4) for t in turn]

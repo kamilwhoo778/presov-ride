@@ -70,7 +70,8 @@ export class Spring {
   }
 }
 
-const GAITS = { m: ["stroll", "walk", "jog", "run"], f: ["fwalk"] }
+const GAITS = { m: ["stroll", "walk", "jog", "run", "sprint"], f: ["fstroll", "fwalk", "fjog", "frun"] }
+const UPPER = /Spine1|Spine2|Neck|Head|Clavicle|Arm|Hand|Finger/, RIGHT = /R (Clavicle|UpperArm|Forearm|Hand|Finger)/, HEADS = /Neck|Head/
 const LEGS = [["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0"], ["Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0"]]
 const ARMS = [["Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand"], ["Bip01 R UpperArm", "Bip01 R Forearm", "Bip01 R Hand"]]
 
@@ -107,7 +108,8 @@ export class Rig {
     this.head = [new Spring(1.5), new Spring(1.5)]
     this.last = { yaw: 0, speed: 0, turn: 0 }
     this.world = clips.bones.map(() => ({ q: [0, 0, 0, 1], p: [0, 0, 0] }))
-    this.ride = 0
+    this.over = null
+    this.masks = { upper: clips.bones.map((b) => (UPPER.test(b) ? 1 : 0)), right: clips.bones.map((b) => (RIGHT.test(b) ? 1 : HEADS.test(b) ? 0.6 : 0)) }
   }
   // Keep the visible pose continuous: remember how far the old pose is from the new one and let that fade.
   transition(seconds) { this.pending = seconds }
@@ -116,6 +118,12 @@ export class Rig {
     this.action = { name, frame: frame ?? c.from ?? 0, end: c.to ?? c.frames - 1, speed }
     this.transition(0.22)
   }
+  // Lay a clip over part of the body: waving while walking, talking with the hands while seated.
+  gesture(name, { mask = "upper", loop = false, weight = 1 } = {}) {
+    if (this.over?.name === name && loop) { this.over.stop = false; return }
+    this.over = { name, mask, loop, weight, frame: this.over ? (this.time * 37) % 60 : 0, w: 0, stop: false }
+  }
+  rest() { if (this.over?.loop) this.over.stop = true }
   gait(speed) {
     const list = GAITS[this.set], c = this.clips.clips
     let i = 0
@@ -142,6 +150,7 @@ export class Rig {
     if (this.action) {
       this.action.frame += dt * 30 * this.action.speed
       if (this.action.frame >= this.action.end) {
+        this.up = this.action.name === "standup"
         this.action = null
         this.transition(0.25)
       }
@@ -151,8 +160,21 @@ export class Rig {
       if (walking) { this.phase = this.feet[0].locked && !this.feet[1].locked ? 0.1 : 0.6; this.transition(0.24) }
       else { this.transition(this.last.speed > 2.4 ? 0.5 : 0.42); this.idleUntil = this.time + 7 }
     }
-    if (body.ride) this.clips.sample("sit", this.time * 30, this.a)
-    else if (this.action) this.clips.sample(this.action.name, this.action.frame, this.a)
+    if (!body.sit) this.up = false
+    if (body.ride) {
+      this.clips.sample("sit", this.time * 30, this.a)
+      const m = body.ride.mount
+      if (m !== undefined && m < 1) blend(this.clips.sample("idle", this.time * 30, this.b), this.a, smooth((m - 0.25) / 0.6), this.a)
+    } else if (this.action) {
+      this.clips.sample(this.action.name, this.action.frame, this.a)
+      if (body.sit) this.lower(body.sit, this.action.name)
+    } else if (body.sit && !this.up) {
+      const f = this.set === "f" ? "f" : ""
+      if (this.time > (this.seatUntil ?? 0)) { this.seat = this.seat === `${f}seat` && !body.talking ? `${f}seatlook` : `${f}seat`; this.seatUntil = this.time + 6 + ((this.time * 13) % 5); this.transition(0.7) }
+      this.clips.sample(this.seat, this.time * 30, this.a)
+      const h = c[this.seat].hips[0]
+      for (let i = 0; i < 3; i++) this.a.p[i] += body.sit.hip[i] / (i === 1 ? 1 : this.hipScale) - h[i]
+    }
     else if (walking) {
       const g = this.gait(body.speed)
       this.phase = (this.phase + (dt * body.speed) / g.stride) % 1
@@ -160,16 +182,37 @@ export class Rig {
       if (g.t > 0) blend(this.a, this.clips.sample(g.b, this.phase * c[g.b].frames, this.b), g.t, this.a)
     } else {
       if (this.time > this.idleUntil && this.set === "m" && !body.talking) {
-        const next = this.idle === "idle" ? ["look", "wait", "idle2"][Math.floor(this.time * 7) % 3] : "idle"
+        const next = body.still || this.idle === "idle" ? ["look", "wait", "idle2"][Math.floor(this.time * 7) % 3] : "idle"
         this.idle = next
         this.idleUntil = this.time + (next === "look" ? 3.9 : 9 + ((this.time * 13) % 7))
         this.idleStart = this.time
         this.transition(0.6)
       }
-      const name = body.talking ? (this.set === "f" ? "ftalk" : "talk") : this.idle
+      const f = this.set === "f" ? "f" : "", name = body.pose || (body.talking ? (body.talking === 2 ? f + "talk2" : f + "talk") : body.listening ? f + "listen" : this.idle)
+      if (name !== this.shown) { if (this.shown) this.transition(0.45); this.shown = name }
       this.clips.sample(name, (this.time - (this.idleStart || 0)) * 30, this.a)
     }
     this.last.speed = body.speed
+    const o = this.over
+    if (o) {
+      const n = c[o.name].frames
+      o.frame += dt * 30
+      const ending = o.loop ? o.stop : o.frame > n - 12
+      o.w = clamp(o.w + (ending ? -dt / 0.4 : dt / 0.35), 0, 1)
+      if (ending && o.w === 0) this.over = null
+      else {
+        this.clips.sample(o.name, o.loop ? o.frame : min(o.frame, n - 1), this.b)
+        const mask = this.masks[o.mask], w = smooth(o.w) * o.weight
+        for (let i = 0; i < mask.length; i++) if (mask[i]) this.a.q[i] = qnlerp(this.a.q[i], this.b.q[i], w * mask[i])
+      }
+    }
+  }
+  // Bend a captured sit-down or stand-up so that it meets this particular seat.
+  lower({ hip }, name) {
+    const c = this.clips.clips[name], [s, e] = name === "standup" ? [c.hips[1], c.hips[0]] : c.hips
+    if (!c.hips) return
+    const w = smooth((s[1] - this.a.p[1]) / (s[1] - e[1]))
+    for (let i = 0; i < 3; i++) this.a.p[i] += w * (hip[i] / (i === 1 ? 1 : this.hipScale) - e[i])
   }
   inertia(dt) {
     const target = this.a, n = target.q.length
@@ -308,6 +351,9 @@ export class Rig {
   }
   // Seat, pedals and handlebar as contact points. ride: { seat, tilt, pedals: [p, p], grips: [p, p], q, lean }
   riding(r) {
+    const m = r.mount ?? 1, over = smooth((m - 0.22) / 0.5), sit = smooth((m - 0.7) / 0.3), swing = clamp((m - 0.18) / 0.62, 0, 1), arc = sin(swing * PI)
+    const seat = m < 1 ? r.beside.map((v, i) => { const a = lerp(v, r.astride[i], over); return lerp(a, r.seat[i], sit) + (i === 1 ? arc * 0.05 : 0) }) : r.seat
+    if (m < 1) r = { ...r, seat, bend: lerp(0.06, r.bend, over) + arc * 0.42, look: r.look * sit }
     this.root.q = r.q
     this.pose.p = [0, 0, 0]
     this.additive = [["Bip01 Spine", 0, r.bend, 0], ["Bip01 Spine1", 0, r.bend * 0.55, 0], ["Bip01 Spine2", r.steer * 0.12, r.bend * 0.4, 0], ["Bip01 Neck", r.look * 0.3, -r.bend * 0.7, 0], ["Bip01 Head", r.look * 0.5, -r.bend * 0.75, -r.lean * 0.4]]
@@ -316,15 +362,34 @@ export class Rig {
     this.root.p = r.seat
     for (let i = 0; i < this.parent.length; i++) this.bone(i)
     const forward = qrot(r.q, [0, 0, 1]), up = qrot(r.q, [0, 1, 0]), side = qrot(r.q, [1, 0, 0])
+    const down = r.down || 0, foot = r.pedals.map((p) => p)
+    let toe = 0
+    if (down > 0) foot[0] = foot[0].map((v, i) => lerp(v, r.ground[i], smooth(down)) + (i === 1 ? sin(smooth(down) * PI) * 0.05 : 0))
+    if (m < 1) {
+      // Right foot: off the ground, back and up behind the saddle, then down onto its pedal.
+      const P = [r.start, ...r.over, r.pedals[1]], n = P.length - 1, x = smooth(swing) * n, i = min(n - 1, Math.floor(x)), t = x - i, g = (j) => P[clamp(j, 0, n)]
+      foot[1] = [0, 1, 2].map((a) => { const p0 = g(i - 1)[a], p1 = g(i)[a], p2 = g(i + 1)[a], p3 = g(i + 2)[a]; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t) })
+      toe = arc
+    }
+    // Slide the hips towards a foot that has to reach the ground.
+    if (down > 0 || m < 1) for (let pass = 0; pass < 2; pass++) LEGS.forEach((leg, k) => {
+      if (k && m >= 1) return
+      const hip = this.world[this.at[leg[0]]].p, d = sub(foot[k], hip), l = hypot(...d), most = (hypot(...this.offset[this.at[leg[1]]]) + hypot(...this.offset[this.at[leg[2]]])) * 0.985
+      if (l > most) { const by = mul(d, ((l - most) / l) * (k ? 0.5 : 1)); for (const w of this.world) w.p = add(w.p, by) }
+    })
     LEGS.forEach((leg, k) => {
+      const flat = k ? 0 : smooth(down), tilt = lerp(r.foot[k], 0, flat) + (k ? toe * 0.9 : 0)
+      if (flat || toe) r.foot = r.foot.map((v, i) => (i === k ? tilt : v))
       const s = k ? -1 : 1, rest = qmul(qmul(r.q, qaxis(1, 0, 0, r.foot[k])), this.footRest(k))
-      this.reach(leg, r.pedals[k], add(forward, add(mul(up, 0.35), mul(side, 0.12 * s))), rest)
+      this.reach(leg, foot[k], add(forward, add(mul(up, 0.35), mul(side, 0.12 * s))), rest)
     })
     ARMS.forEach((arm, k) => {
       const s = k ? -1 : 1
-      this.reach(arm, r.grips[k], add(mul(up, -0.55), add(mul(side, 0.75 * s), mul(forward, -0.35))), qmul(r.hands, this.handRest(k)))
+      const hand = this.world[this.at[arm[2]]], free = k && this.over ? 1 - smooth(this.over.w) : 1, w = free * (m < 1 ? smooth(k ? (m - 0.06) / 0.3 : m / 0.2) : 1), q = qmul(r.hands, this.handRest(k))
+      if (w < 0.001) return
+      this.reach(arm, r.grips[k].map((v, i) => lerp(hand.p[i], v, w)), add(mul(up, -0.55), add(mul(side, 0.75 * s), mul(forward, -0.35))), w > 0.999 ? q : qnlerp(hand.q, q, w))
+      this.curl(k ? "R" : "L", w)
     })
-    this.curl(r)
   }
   // Foot orientation of a relaxed standing pose, in body space.
   footRest(k) {
@@ -340,12 +405,12 @@ export class Rig {
     const s = k ? -1 : 1
     return qmul(qaxis(1, 0, 0, 0.22), qaxis(0, 1, 0, -PI / 2 + 0.25 * s))
   }
-  curl() {
-    for (const side of ["L", "R"]) for (let f = 1; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {
+  curl(side, w = 1) {
+    for (let f = 1; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {
       const i = this.at[`Bip01 ${side} Finger${f}${suffix}`]
       if (i === undefined) continue
       const p = this.world[this.parent[i]]
-      this.world[i].q = qmul(p.q, qaxis(0, 0, 1, side === "L" ? -a : -a))
+      this.world[i].q = qmul(p.q, w > 0.999 ? qaxis(0, 0, 1, -a) : qnlerp(this.pose.q[i], qaxis(0, 0, 1, -a), w))
       this.world[i].p = add(p.p, qrot(p.q, this.offset[i]))
     }
   }

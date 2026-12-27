@@ -9,46 +9,78 @@ import * as props from "./props.js"
 import { Clips, wrap } from "./rig.js"
 import { Walker } from "./player.js"
 import { Bike, dismount } from "./bike.js"
-import { Cast, BikeModel } from "./avatar.js"
-import { Crowd } from "./people.js"
+import { Sitting, Boarding } from "./moves.js"
+import { BASIN } from "./terrain.js"
+import { Cast, BikeModel, PARKED } from "./avatar.js"
+import { Crowd, Talk, SEATS } from "./people.js"
 import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
-const START = { x: 46, z: 84, yaw: -2.78 }, NAMES = ["m02", "f01", "f07", "m08", "f14"]
+const START = { x: 46, z: 84, yaw: -2.78 }
 
 async function main() {
   const canvas = $("view")
-  if (!document.createElement("canvas").getContext("webgl2")) throw new Error("This needs a browser with WebGL 2.")
+  if (!document.createElement("canvas").getContext("webgl2")) throw new Error("Hra potrebuje prehliadač s podporou WebGL 2.")
   const chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guessLevel()
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 52)})` }
-  const [city, brands, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const [city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
   const atlas = props.signAtlas(brands), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
   addCollector(app, mesh, mats)
-  furnish(app, city, world, mats, bust)
-  const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...NAMES].map((n) => cast.load(n, n === "player").then(step))])
+  const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].slice(0, level === "low" ? 6 : 9)
+  for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
+  const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
-  const crowd = new Crowd(cast, NAMES, world, city, LEVELS[level].people)
+  const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound)
+  sound.places = spots.sounds
+  let talk = null, ear = null
   eye.snap(START.yaw)
   const locked = [false, false], scope = app.graphicsDevice.scope
   let labels = true, playing = params.has("lab"), hold = false, slow = 0, frames = 0
 
-  function mount() {
-    hero.riding = true; hero.leaving = false
-    avatar.crossfade(0.85); eye.snap(hero.bike.yaw); eye.pitch = 0.1
+  // Getting on and off, sitting down: scripts that own the body until they are finished.
+  function mount(now = false) {
+    stopTalk(); hero.leaving = false
+    if (now) { hero.riding = true; avatar.crossfade(0.6); eye.snap(hero.bike.yaw); eye.pitch = 0.1; return }
+    hero.boarding = new Boarding(hero.bike, avatar.rig, hero.walker, world)
   }
   function getOff() {
-    const p = dismount(world, hero.bike)
-    hero.walker = new Walker(world, p.x, p.z, hero.bike.yaw); hero.riding = hero.leaving = false; hero.bike.speed = 0
-    avatar.crossfade(0.8); avatar.rig.transition(0.01); for (const f of avatar.rig.feet) f.locked = false
-    avatar.hideHead(false); eye.snap(hero.bike.yaw)
+    const b = hero.bike, s = Math.sin(b.yaw), c = Math.cos(b.yaw), spot = { x: b.x + c * 0.44 - s * 0.02, z: b.z - s * 0.44 - c * 0.02 }
+    b.speed = 0; avatar.hideHead(false)
+    if (world.free(spot.x, spot.z, 0.3)) { hero.alight = { u: 1, spot }; hero.leaving = false; sound.cloth(0.1); return }
+    const p = dismount(world, b); land(p, 0.8); eye.snap(b.yaw)
+  }
+  function land(p, fade) {
+    hero.walker = new Walker(world, p.x, p.z, hero.bike.yaw); hero.riding = hero.leaving = false; hero.alight = null
+    avatar.crossfade(fade); avatar.rig.transition(0.01); for (const f of avatar.rig.feet) f.locked = false
+  }
+  function sit(bench, slot) { stopTalk(); bench.taken[slot] = hero; hero.bench = bench; hero.slot = slot; hero.sitting = new Sitting(bench, SEATS[slot], avatar.rig, hero.walker) }
+  function rise() { hero.sitting?.rise() }
+  function stopTalk(bye = false) { if (talk) { talk.end(bye); talk = null; ui.say(null); avatar.rig.rest() } }
+  // The one thing the action key would do right now.
+  function offer() {
+    if (hero.boarding || hero.alight) return null
+    if (hero.riding) return hero.speed < 1.5 && !hero.leaving ? { label: "Zosadnúť", run: () => { hero.leaving = true } } : hero.leaving ? null : { label: "", run: () => { hero.leaving = true } }
+    if (talk) return { label: "Ukončiť rozhovor", run: () => stopTalk(true) }
+    const list = [], person = crowd.nearest(hero.x, hero.z, hero.yaw, hero.sitting ? 1.9 : 2.4)
+    if (person) list.push({ d: person.d - 0.5, label: `Prihovoriť sa (${person.p.me.name})`, run: () => { talk = new Talk(person.p, crowd, hero) } })
+    if (hero.sitting) { if (hero.sitting.seated) list.push({ d: 1.7, label: "Vstať", run: rise }) }
+    else {
+      const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z); if (away < 2.4) list.push({ d: away - 0.6, label: "Nasadnúť na bicykel", run: () => mount() })
+      for (const b of crowd.benches) {
+        if (Math.hypot(b.x - hero.x, b.z - hero.z) > 2.6) continue
+        const free = [0, 1].filter((k) => !b.taken[k]).map((k) => [Math.hypot(b.x + Math.cos(b.yaw) * SEATS[k] - hero.x, b.z - Math.sin(b.yaw) * SEATS[k] - hero.z), k]).sort((p, q) => p[0] - q[0])[0]
+        if (free && free[0] < 2 && world.free(b.x + Math.sin(b.yaw) * 0.95, b.z + Math.cos(b.yaw) * 0.95, 0.25)) list.push({ d: free[0], label: "Sadnúť si", run: () => sit(b, free[1]) })
+      }
+    }
+    return list.sort((a, b) => a.d - b.d)[0] || null
   }
   function rescue() {
     const p = world.nearestFree(START.x, START.z, 0.6)
@@ -65,63 +97,103 @@ async function main() {
     eye.look(input.look[0], input.look[1])
     if (input.look[0] === 0 && input.look[1] === 0) eye.idle = Math.max(eye.idle, dt)
     eye.zoom = Math.max(0.55, Math.min(1.9, eye.zoom * (1 + input.wheel * 0.08)))
-    const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z)
+    const act = playing ? offer() : null
     if (playing) {
-      if (input.pressed("KeyE")) { if (hero.riding) hero.leaving = !hero.leaving; else if (away < 2.2) mount() }
+      if (input.pressed("KeyE")) act?.run()
       if (input.pressed("KeyV")) { eye.first = !eye.first; eye.pos = null }
       if (input.pressed("KeyH")) { labels = !labels; document.body.classList.toggle("bare", !labels) }
       if (input.pressed("KeyR")) rescue()
-      if (input.pressed("KeyB")) sound.bell()
-      if (input.pressed("KeyM")) setSound(sound.off)
+      if (input.pressed("KeyB")) { if (hero.riding) { sound.bell(); crowd.bell(hero) } else avatar.rig.gesture("wave", { mask: "right" }) }
+      if (input.pressed("KeyM")) setSound(sound.muted)
     }
     let subject, body
-    if (hero.riding) {
-      const s = hero.bike.step(dt, { gas: hero.leaving ? 0 : Math.max(0, ay), brake: hero.leaving || input.on("Space") ? 1 : Math.max(0, -ay), steer: ax })
-      if (hero.leaving && s.speed < 0.15) { getOff(); return frame(0) }
-      const first = eye.first
-      bikeModel.update(s)
-      const look = Math.max(-0.9, Math.min(0.9, wrap(eye.yaw - s.yaw))) + s.turn * 0.25
-      body = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, speed: s.speed, turn: s.turn, effort: s.effort, ride: bikeModel.ride(s, look) }
-      subject = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, speed: s.speed, turn: s.turn, lean: s.lean, riding: true, quat: bikeModel.q }
-      avatar.hideHead(first && avatar.mix >= 0.6)
-      const notch = Math.floor(s.spin * 3.2); if (notch !== hero.notch) { hero.notch = notch; if (s.effort < 0.05 && s.speed > 0.6) sound.click() }
-    } else {
-      // Directions are relative to the camera.
-      const sx = Math.sin(eye.yaw), sz = Math.cos(eye.yaw), s = hero.walker.step(dt, { x: sx * ay - sz * ax, z: sz * ay + sx * ax, run: input.on("ShiftLeft", "ShiftRight") })
-      hero.gy = (hero.gy ?? 0) + (height(s.x, s.z) - (hero.gy ?? 0)) * (1 - Math.exp(-dt * 11))
-      const glance = wrap(eye.yaw - s.yaw)
-      body = { ...s, y: hero.gy, lookYaw: Math.abs(glance) < 1.9 ? glance * 0.75 : 0, lookPitch: eye.pitch * 0.5 }
-      subject = { ...s, y: hero.gy, riding: false, lean: 0 }
-      hero.bike.step(0, { gas: 0, brake: 1, steer: 0 })
-      const b = hero.bike; bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true)
+    const go = Math.hypot(ax, ay) > 0.3
+    if (talk) {
+      const line = talk.step(dt), q = talk.p.walker
+      ui.say(line)
+      if (talk.over || Math.hypot(q.x - hero.x, q.z - hero.z) > 4.5 || (go && !hero.sitting)) stopTalk(talk.over)
     }
+    if (hero.boarding && !hero.riding) {
+      const m = hero.boarding
+      if (go && m.stage === "walk") { hero.boarding = null; hero.walker = new Walker(world, hero.walker.x, hero.walker.z, hero.walker.yaw) }
+      else {
+        body = m.step(dt)
+        if (body) { body.y = hero.gy ?? 0; subject = { ...body, riding: false, lean: 0 } }
+        else { hero.riding = true; avatar.crossfade(0.4); sound.tick(); sound.cloth(0.12); hero.bike.lean = hero.bike.leanV = 0; hero.bike.old = hero.bike.snap() }
+      }
+    }
+    if (body) { const b = hero.bike; bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true) }
+    else if (hero.riding) {
+      if (hero.boarding) { hero.boarding.step(dt); if (hero.boarding.u >= 1) { hero.boarding = null; eye.free = 0 } }
+      if (hero.alight) { hero.alight.u -= dt / 1.45; if (hero.alight.u <= 0) { land(hero.alight.spot, 0.35); return frame(0) } }
+      const u = hero.boarding ? hero.boarding.u : hero.alight ? hero.alight.u : 1, still = u < 1
+      const s = hero.bike.step(dt, { gas: hero.leaving || still ? 0 : Math.max(0, ay), brake: hero.leaving || still || input.on("Space") ? 1 : Math.max(0, -ay), steer: still ? 0 : ax })
+      if (hero.leaving && s.speed < 0.15) { getOff(); return frame(0) }
+      const first = eye.first && !still
+      // A foot goes down when the bicycle stands still, and the frame leans onto it.
+      const want = still || (s.speed < 0.45 && s.effort < 0.2) ? 1 : 0; hero.down = Math.max(0, Math.min(1, (hero.down ?? 0) + (want ? dt / 0.35 : -dt / 0.4)))
+      if (still) hero.down = 1
+      const k = Math.min(1, u / 0.25), settle = Math.max(0, (u - 0.7) / 0.3)
+      s.down = hero.down; s.lean = s.lean - (0.1 * hero.down) * k + (1 - k) * PARKED; s.steer += (1 - k) * -0.35
+      bikeModel.update(s)
+      const look = Math.max(-0.9, Math.min(0.9, wrap(eye.yaw - s.yaw))) * settle ** 0.5 + s.turn * 0.25, ride = bikeModel.ride(s, look)
+      if (still) bikeModel.boarding(ride, u)
+      body = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, speed: s.speed, turn: s.turn, effort: s.effort, ride }
+      subject = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, speed: s.speed, turn: s.turn, lean: s.lean, riding: true, still, quat: bikeModel.q }
+      avatar.hideHead(first && avatar.mix >= 0.6)
+    } else {
+      if (hero.sitting) {
+        if (go && hero.sitting.stage === "walk") { hero.sitting.stage = "done" } else if (go && hero.sitting.seated) rise()
+        const was = hero.sitting.stage
+        body = hero.sitting.step(dt)
+        if (was !== hero.sitting.stage) { if (hero.sitting.stage === "down") hero.creak = 0.75; if (hero.sitting.stage === "up") sound.cloth() }
+        if (hero.creak > 0 && (hero.creak -= dt) <= 0) { sound.cloth(); sound.creak() }
+        if (hero.sitting.stage === "done") { hero.bench.taken[hero.slot] = null; hero.sitting = hero.bench = null; const p = hero.walker, n = world.free(p.x, p.z, 0.3) ? p : world.nearestFree(p.x, p.z, 0.3), v = p.speed; hero.walker = new Walker(world, n.x, n.z, p.yaw); hero.walker.speed = v }
+      } else {
+        // Directions are relative to the camera.
+        const sx = Math.sin(eye.yaw), sz = Math.cos(eye.yaw), w = hero.walker
+        body = w.step(dt, { x: sx * ay - sz * ax, z: sz * ay + sx * ax, run: input.on("ShiftLeft", "ShiftRight") })
+        if (talk && !go) { const off = wrap(Math.atan2(talk.p.walker.x - w.x, talk.p.walker.z - w.z) - w.yaw); if (Math.abs(off) > 0.2) { w.yaw = w.pyaw = wrap(w.yaw + Math.max(-3 * dt, Math.min(3 * dt, off * 5 * dt))) } }
+      }
+      const glance = talk ? wrap(Math.atan2(talk.p.walker.x - body.x, talk.p.walker.z - body.z) - body.yaw) : wrap(eye.yaw - body.yaw)
+      hero.gy = (hero.gy ?? 0) + (height(body.x, body.z) - (hero.gy ?? 0)) * (1 - Math.exp(-dt * 11))
+      const line = talk?.heroLine
+      body = { ...body, y: hero.gy, lookYaw: Math.abs(glance) < 1.9 ? glance * 0.75 : 0, lookPitch: talk ? 0 : eye.pitch * 0.5, still: !!hero.sitting }
+      if (talk && !body.sit && body.speed < 0.1) { body.talking = line ? 1 : 0; body.listening = !line }
+      else if (talk && body.sit) { if (line) avatar.rig.gesture("talk", { mask: "right", loop: true, weight: 0.8 }); else avatar.rig.rest() }
+      subject = { ...body, riding: false, lean: 0, seated: !!body.sit, talking: !!talk }
+      const b = hero.bike; b.step(0, { gas: 0, brake: 1, steer: 0 })
+      bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true)
+    }
+    avatar.mouth = talk?.heroLine ? talk.heroLine.mouth : null
     hero.x = subject.x; hero.z = subject.z; hero.yaw = subject.yaw; hero.speed = subject.speed
     avatar.update(dt, body)
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
-    crowd.update(dt, hero, view.camera)
-    sound.update(hero.riding ? subject.speed : 0)
+    crowd.update(dt, hero, talk?.p)
+    const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
+    sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
-    if (playing) ui.prompt("E", hero.riding ? (subject.speed < 1.5 && !hero.leaving ? "Get off the bike" : "") : away < 2.2 ? "Get on the bike" : "")
+    if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
     // Step down once or twice if the device cannot keep up and nobody chose a level.
     if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
     input.flush()
   }
   const setSound = (on) => { sound.muted = !on; store.set("sound", on ? "1" : "0"); $("sound").checked = on }
   const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
-  $("start").disabled = false; $("start").textContent = "Start exploring"; document.body.classList.add("loaded")
+  $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   $("start").addEventListener("click", begin)
   addEventListener("keydown", (e) => { if (e.code === "Enter" && !playing) begin(); if (e.code === "Escape") $("menu").classList.toggle("on") })
   $("gear").addEventListener("click", () => $("menu").classList.toggle("on")); $("close").addEventListener("click", () => $("menu").classList.remove("on"))
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })
   addEventListener("resize", () => view.resize())
-  canvas.addEventListener("webglcontextlost", () => fail(new Error("The graphics card stopped responding. Please reload the page.")))
+  canvas.addEventListener("webglcontextlost", () => fail(new Error("Grafická karta prestala odpovedať. Obnovte stránku.")))
   let frozen = false
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
-  window.game = { hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, input, frame }
+  window.game = { hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
@@ -131,8 +203,15 @@ function furnish(app, city, world, mats, bust) {
   addCollector(app, c, mats)
   const shed = city.trees.filter((t) => !t[2]).map((t) => [t[0], t[1], 3.2, 22]).concat([[60, 100, 30, 420], [10, 60, 25, 260]])
   for (const [mat, m] of [["paint", props.markings(city)], ["metal", spots.wires], ["cloth", props.fallen(shed)]]) addInstances(app, m, mats.get(mat), one(), false)
+  const benches = []; for (let i = 0; i < (spots.items.bench || []).length; i += 16) { const m = spots.items.bench; benches.push({ x: m[i + 12], y: m[i + 13], z: m[i + 14], yaw: Math.atan2(m[i + 8], m[i + 10]) }) }
+  const pick = (k) => city.trees.filter((t, i) => i % 7 === k && t[0] > -60 && t[0] < 160 && t[1] > -200 && t[1] < 300).slice(0, 4)
+  const sounds = {
+    fountain: [[BASIN.x, 1.2, BASIN.z, 1.5, 4.5]], birds: pick(1).map(([x, z]) => [x, 6, z, 1, 9]), coo: [[31, 17, 44, 0.9, 10], [18, 14, 122, 0.8, 8]],
+    traffic: [[-60, 2, -330, 1.4, 45], [330, 2, 560, 1.4, 45], [150, 2, 60, 0.8, 35]],
+  }
   const kinds = { ...trees, bench: kit.bench, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
   for (const [kind, list] of Object.entries(spots.items)) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(part === "leaf" ? "tree" : part === "wood" && trees[kind] ? "bark" : part), new Float32Array(list), part !== "lamp")
+  return { benches, sounds }
 }
-function fail(e) { console.error(e); $("start").disabled = true; $("start").textContent = "Could not start"; $("error").textContent = e.message || String(e); document.body.classList.remove("playing") }
+function fail(e) { console.error(e); $("start").disabled = true; $("start").textContent = "Hru sa nepodarilo spustiť"; $("error").textContent = e.message || String(e); document.body.classList.remove("playing") }
 main().catch(fail)
