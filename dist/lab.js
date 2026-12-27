@@ -377,7 +377,10 @@ let skating = false,
   mode = 0,
   az = 0.42,
   el = 0.145,
-  dist = 4.25
+  dist = 4.25,
+  faceAz = -1.05,
+  faceEl = 0.06,
+  faceDist = 0.89
 const moveLinkage = linkage(),
   simulator = newDynamics((data) =>
     window.dispatchEvent(new CustomEvent("ridecontact", { detail: data })),
@@ -560,6 +563,18 @@ function pose() {
     e = mode === 3 ? 1.569 : mode === 1 ? 0.21 : mode === 2 ? 0.055 : el
   let r = dist * max(1, 0.83 / camera.aspect),
     center = V(x, 0.91 + S.height + 0.019 * S.impact * sin(57 * clock), z)
+  if (mode === 4) {
+    head.getWorldPosition(center)
+    center.y -= 0.054
+    angle = yaw + faceAz
+    e = faceEl
+    r = faceDist * max(1, 0.63 / camera.aspect)
+  } else if (mode === 1) {
+    r = dist * max(1, 0.57 / camera.aspect) * 1.21
+    center.y += camera.aspect < 1 ? -0.22 : -0.035
+    center.x += 0.43 * cos(yaw)
+    center.z += 0.43 * sin(yaw)
+  }
   camera.position
     .copy(center)
     .add(V(-sin(angle) * cos(e), sin(e), cos(angle) * cos(e)).multiplyScalar(r))
@@ -567,9 +582,10 @@ function pose() {
 }
 function changeCam(n) {
   mode = n
-  $("cam").textContent = ["Orbit", "Chase", "Side", "Top"][mode]
+  $("portrait").classList.toggle("on", n === 4)
+  $("cam").textContent = ["Orbit", "Chase", "Side", "Top", "Rider"][mode]
 }
-$("view").onclick = () => changeCam((mode + 1) % 4)
+$("view").onclick = () => changeCam(mode === 4 ? 1 : (mode + 1) % 4)
 $("bike").onclick = () => {
   skating = false
   reset()
@@ -615,17 +631,6 @@ onblur = () => {
   keys = {}
   document.querySelectorAll(".down").forEach((b) => b.classList.remove("down"))
 }
-for (let b of document.querySelectorAll("[data-k]")) {
-  b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId)
-    keys[b.dataset.k] = true
-    b.classList.add("down")
-  }
-  b.onlostpointercapture = () => {
-    keys[b.dataset.k] = false
-    b.classList.remove("down")
-  }
-}
 let canvas = renderer.domElement,
   ptr = new Map()
 function pinch() {
@@ -642,7 +647,16 @@ canvas.onpointermove = (e) => {
   let d = ptr.size === 2 ? pinch() : 0
   ptr.set(e.pointerId, e)
   if (d) {
+    if (mode === 4) {
+      faceDist = clamp((faceDist * d) / max(1, pinch()), 0.44, 1.8)
+      return
+    }
     dist = clamp((dist * d) / max(1, pinch()), 1.35, 10)
+    return
+  }
+  if (mode === 4) {
+    faceAz -= (e.clientX - old.clientX) * 0.009
+    faceEl = clamp(faceEl + (e.clientY - old.clientY) * 0.007, -0.48, 1.2)
     return
   }
   if (mode) {
@@ -654,8 +668,12 @@ canvas.onpointermove = (e) => {
   el = clamp(el + (e.clientY - old.clientY) * 0.007, -0.06, 1.55)
 }
 canvas.onlostpointercapture = (e) => ptr.delete(e.pointerId)
-canvas.onwheel = (e) =>
-  (dist = clamp(dist * Math.exp(e.deltaY * 0.001), 1.35, 10))
+canvas.onwheel = (e) => {
+  if (mode === 4)
+    faceDist = clamp(faceDist * Math.exp(e.deltaY * 0.001), 0.44, 1.8)
+  else dist = clamp(dist * Math.exp(e.deltaY * 0.001), 1.35, 10)
+}
+mountRideControls()
 let lightAngle = 0.64
 $("light").onclick = () => {
   lightAngle += pi / 2

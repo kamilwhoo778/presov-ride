@@ -227,7 +227,7 @@ function atmosphericMaterials() {
  float haze=heightDensity*distanceM*exp(-.073*max(0.,(cameraPosition.y+worldY)*.5));
  outgoingLight=mix(outgoingLight,vec3(.69,.78,.88),1.-exp(-haze*haze));
  #include <opaque_fragment>
- gl_FragColor.a=${mask};
+ gl_FragColor.a=${m.transparent ? "diffuseColor.a" : mask};
  `,
         )
     }

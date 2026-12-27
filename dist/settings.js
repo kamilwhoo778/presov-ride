@@ -49,6 +49,30 @@ function controls() {
     ["Max substeps", "maxSubsteps", 4, 16, 1],
   ])
     input(a[0], physics, ...a.slice(1))
+  const heading = document.createElement("h3")
+  heading.textContent = "Rider"
+  $("sliders").prepend(heading)
+  const first = $("sliders").children[1]
+  for (const [name, key] of [
+    ["Skin diffusion", "sssIntensity"],
+    ["Pore detail", "microNormalStrength"],
+    ["Sweat", "sweatAmount"],
+    ["Dust", "dirtFactor"],
+    ["Rain on rider", "wetnessFactor"],
+    ["Hair motion", "hairWindStrength"],
+    ["Expression", "expressionIntensity"],
+    ["Jaw open", "speech"],
+  ]) {
+    input(
+      name,
+      characterConfig,
+      key,
+      0,
+      key === "hairWindStrength" ? 2 : 1,
+      0.01,
+    )
+    $("sliders").insertBefore($("sliders").lastElementChild, first)
+  }
   $("tune").onclick = () => panel.showModal()
   $("lamps").checked = tuning.headlights
   $("lamps").onchange = (e) => (tuning.headlights = e.target.checked)

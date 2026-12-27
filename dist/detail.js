@@ -19,16 +19,39 @@ function installAthlete() {
     finish(white),
     finish(black),
   ]
+  riderMaterials(materials)
+  const rest = new T.Float32BufferAttribute(
+    points.flatMap((p) => p.slice(0, 3)),
+    3,
+  )
+  const deformFace = facialDeformation(points)
+  const noise = characterShaders(materials)
+  const skinUV = new T.Float32BufferAttribute(athlete[3], 2)
+  function clampJersey(x) {
+    return x > 0.018 ? -1 : 1
+  }
+  const jerseyUV = new T.Float32BufferAttribute(
+    points.flatMap(([x, y, z]) => [
+      0.5 + (z / 0.38) * clampJersey(x),
+      (y - 0.18) / 0.5,
+    ]),
+    2,
+  )
+  const meshes = []
   faces.forEach((f, i) => {
     let g = new T.BufferGeometry()
     g.setAttribute("position", pos)
     g.setAttribute("normal", all.attributes.normal)
+    g.setAttribute("uv", i === 1 ? jerseyUV : skinUV)
+    g.setAttribute("restPosition", rest)
     g.setIndex(f)
     let m = mesh(body, g, materials[i])
+    meshes.push(m)
     m.frustumCulled = false
   })
   for (let m of torso.children) m.visible = m === head
   head.clear()
+  apparel(noise)
   for (let o of sides)
     for (let k of [
       "thigh",
@@ -53,15 +76,33 @@ function installAthlete() {
     h.rotation.x = a
     ball(h, black, -0.015, 0.072, 0, 0.077, 0.009, 0.009)
   }
+  for (let i = -3; i <= 3; i++) {
+    let pts = []
+    for (let j = 0; j <= 12; j++) {
+      let q = -1.24 + j * 0.181,
+        angle = i * 0.32
+      pts.push(
+        V(
+          -0.018 + 0.139 * sin(q),
+          0.099 + 0.076 * cos(q) * cos(angle),
+          0.105 * cos(q) * sin(angle),
+        ),
+      )
+    }
+    const rib = new T.CatmullRomCurve3(pts)
+    mesh(helmet, new T.TubeGeometry(rib, 20, 0.005, 7), black)
+  }
+  const glasses = riderFace()
+  makeGroom(points, faces)
   for (let s of [-1, 1]) {
-    let lens = ball(head, blue, 0.082, 0.036, s * 0.04, 0.018, 0.026, 0.049)
+    let lens = ball(glasses, blue, 0.11, 0.036, s * 0.04, 0.018, 0.026, 0.049)
     lens.rotation.y = s * 0.37
-    rod(head, black, V(0.103, 0.058, 0), V(0.068, 0.056, s * 0.087), 0.004)
-    rod(head, black, V(0.103, 0.041, 0), V(0.101, 0.041, s * 0.016), 0.004)
+    rod(glasses, black, V(0.103, 0.058, 0), V(0.068, 0.056, s * 0.087), 0.004)
+    rod(glasses, black, V(0.103, 0.041, 0), V(0.101, 0.041, s * 0.016), 0.004)
   }
   for (let s of [-1, 1]) {
     rod(
-      head,
+      glasses,
       black,
       V(0.09, 0.043, s * 0.097),
       V(-0.043, 0.038, s * 0.085),
@@ -99,6 +140,8 @@ function installAthlete() {
   let temp = V(),
     sum = V()
   return function (hip) {
+    advanceHuman()
+    glasses.visible = mode !== 4
     let neck = V(0, 0.558, 0).applyQuaternion(torso.quaternion).add(hip)
     bind[0].makeTranslation(hip.x + 0.004, hip.y - 0.115, hip.z)
     bind[1]
@@ -141,6 +184,16 @@ function installAthlete() {
         hand.clone().sub(elbow).normalize(),
       )
     }
+    for (let o of meshes) o.visible = !localRider
+    torso.visible = !localRider
+    for (let o of sides) {
+      o.hand.visible = !localRider
+      o.shoe.visible = !skating && !localRider
+    }
+    if (localRider) {
+      localRider.animate(hip)
+      return
+    }
     for (let i = 0; i < points.length; i++) {
       let a = points[i]
       sum.set(0, 0, 0)
@@ -151,6 +204,7 @@ function installAthlete() {
         )
       pos.setXYZ(i, sum.x, sum.y, sum.z)
     }
+    deformFace(pos.array)
     pos.needsUpdate = true
     all.computeVertexNormals()
   }

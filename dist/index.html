@@ -372,6 +372,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="mobile.css" />
   <header>
     <div class="row">
       <i class="mark"></i>
@@ -433,6 +434,11 @@
           <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
           <circle cx="12" cy="13" r="4" /></svg
         ><span id="cam">Orbit</span></button
+      ><button id="portrait" title="Rider close-up" aria-label="Rider close-up">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 7 0 0 1 16 0" />
+        </svg></button
       ><button id="rig">Rig</button>
     </div>
     <div class="dock middle">
@@ -446,16 +452,36 @@
     </div>
   </footer>
   <div id="touch">
-    <div class="row">
-      <button data-k="a">←</button><button data-k="d">→</button>
-    </div>
-    <div class="row">
-      <button data-k="s">↓</button><button data-k="w">↑</button>
+    <button id="stick" aria-label="Steer">
+      <span id="knob"
+        ><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5m8-10 5 5-5 5" /></svg
+      ></span>
+    </button>
+    <div id="pedals">
+      <button id="cruise" aria-pressed="false">AUTO</button>
+      <button id="brake" aria-label="Brake">
+        <svg viewBox="0 0 24 24"><path d="M5 8l7 7 7-7" /></svg>
+      </button>
+      <button id="gas" aria-label="Accelerate">
+        <svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M5 19l7-7 7 7" /></svg>
+      </button>
     </div>
   </div>
   <div class="middle" id="note"></div>
   <dialog id="settings">
     <h2>Ride tuning</h2>
+    <label
+      >Show rig and playback tools<input type="checkbox" id="advanced" /></label
+    ><label class="localImport"
+      >Import local rider · FBX / ZIP<input
+        type="file"
+        id="localFile"
+        accept=".fbx,.zip,.png,.jpg,.jpeg,.webp"
+        multiple
+        hidden
+    /></label>
+    <p id="importStatus" role="status"></p>
+    <button id="stock" hidden>Restore default rider</button>
     <p id="profile"></p>
     <label>Bike lights<input type="checkbox" id="lamps" /></label
     ><label>Wet reflections<input type="checkbox" id="planar" /></label>
@@ -466,6 +492,11 @@
   </dialog>
   <dialog id="info">
     <h2>Practice road</h2>
+    <p>
+      Steer with the left thumb. Hold orange to accelerate, or tap AUTO for
+      continuous drive. Brake to disengage. Tap the rider icon for a close-up
+      and drag to rotate.
+    </p>
     <p>
       Hold ↑ or W to pedal or push. Release to coast. Steer with ← → or A D.
       Hold ↓ or S to brake. Use R to reset.
@@ -491,6 +522,11 @@
   <script src="three.js"></script>
   <script src="render.js"></script>
   <script src="athlete.js"></script>
+  <script src="character.js"></script>
+  <script src="facial.js"></script>
+  <script src="groom.js"></script>
+  <script src="apparel.js"></script>
+  <script src="rider.js"></script>
   <script src="detail.js"></script>
   <script src="temporal.js"></script>
   <script src="ktx.js"></script>
@@ -501,6 +537,8 @@
   <script src="effects.js"></script>
   <script src="settings.js"></script>
   <script src="batching.js"></script>
+  <script src="mobile.js"></script>
+  <script src="import.js"></script>
   <script src="lab.js"></script>
   <script src="inspect.js"></script>
 </html>

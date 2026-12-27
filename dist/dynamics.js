@@ -150,10 +150,15 @@ function newDynamics(onEvent = () => {}) {
       M = physics.mass
     s.clock += dt
     s.impact *= exp(-dt * 7)
-    s.drive += ((keys.w && !keys.s ? 1 : 0) - s.drive) * (1 - exp(-dt * 9))
-    s.brake += ((keys.s ? 1 : 0) - s.brake) * (1 - exp(-dt * 15))
+    s.drive +=
+      (((keys.w || keys.gas || keys.cruise) && !keys.s && !keys.brake ? 1 : 0) -
+        s.drive) *
+      (1 - exp(-dt * 9))
+    s.brake += ((keys.s || keys.brake ? 1 : 0) - s.brake) * (1 - exp(-dt * 15))
     s.steer +=
-      ((keys.d ? 1 : 0) - (keys.a ? 1 : 0) - s.steer) * (1 - exp(-dt * 10))
+      (clip((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + (keys.axis || 0), -1, 1) -
+        s.steer) *
+      (1 - exp(-dt * 10))
     let front = contact("front", 0.525, dt),
       rear = contact("rear", -0.525, dt)
     let load = front.load + rear.load,

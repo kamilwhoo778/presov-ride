@@ -29,3 +29,17 @@ The initial renderer used a fixed 36° perspective view, fixed pixel ratio cap, 
 ## Limitations
 
 This is a custom reduced-order simulation. The tyre model, skate push, head and hand poses, suspension, and grass are approximations. It does not simulate full-body collisions, falls or deformation of individual tyres. The browser athlete uses MakeHuman data. No MetaHuman assets are included. See dist/CREDITS.txt, dist/LICENSE and dist/basis/LICENSE for third-party credits.
+
+## Touch and character update
+
+The left thumb controls steering with a progressive response curve. The right thumb controls thrust and braking. AUTO holds thrust until braking or cancelling it. Tap the portrait icon for a close view, then orbit and pinch. Enable rig and playback controls in settings. Run `node tests/touch.cjs` to check simultaneous steering, drive and cancellation.
+
+The original rider had a weighted body, an unarticulated face and solid colour materials. The current model uses the original MakeHuman UVs and a 2048² skin texture. The WebGL path uses pre-integrated skin diffusion, two specular lobes, procedural fine detail and expression-dependent creases. The custom facial weights approximate action units and muscle responses. The groom uses seeded ribbon groups with wind response, with detail reduced outside the close-up. The pocket flap uses fixed-step constrained motion. Tune `window.characterConfig` through the Rider sliders. The software renderer and still-frame tracer use simpler shading.
+
+The rig is not ARKit calibrated. The optical materials approximate refraction. Facial expressions and speech are procedural controls, with no lip sync. The helmet, gloves, mouth and eyes are simplified game meshes. Apparel simulation only covers selected elements. The hardware frame rate depends on device, viewport and thermal state.
+
+### Local scans (experimental)
+
+In settings, choose **Import local rider**. Pick a skinned humanoid FBX with its matching diffuse PNG/JPEG, or a ZIP containing both. The optional loader reads files on this device. Nothing is uploaded or saved in browser storage. Reload to clear the imported rider. No Renderpeople scan is distributed with the project.
+
+The importer targets one full-body mesh in A/T pose. It chooses the first FBX and largest skinned mesh and maps common bone names. Multiple outfits, unusual orientations, missing bone names, facial animation and model-specific accessories need individual adaptation. Original rider settings apply to the stock athlete. Verify rights before distributing any model.

@@ -1,6 +1,8 @@
 // Progressive triangle ray tracing worker. Positions and normals arrive in world space.
 const { min, max, sqrt, random, abs, floor } = Math
-let v,
+let images,
+  texcoords,
+  v,
   n,
   ids,
   materials,
@@ -160,6 +162,26 @@ function trace(x, y, z, dx, dy, dz, depth) {
       nz = -nz
     }
     ;[r, g, b, rough, metal] = materials[ids[face]]
+    let img = images[materials[ids[face]][5]]
+    if (img) {
+      let j = face * 6,
+        uv = texcoords
+      const ix = min(
+        img.w - 1,
+        max(0, floor((h * uv[j] + u * uv[j + 2] + vv * uv[j + 4]) * img.w)),
+      )
+      const iy = min(
+        img.h - 1,
+        max(
+          0,
+          floor((1 - h * uv[j + 1] - u * uv[j + 3] - vv * uv[j + 5]) * img.h),
+        ),
+      )
+      let k = 4 * (iy * img.w + ix)
+      r = (img.pixels[k] / 255) ** 2.2
+      g = (img.pixels[k + 1] / 255) ** 2.2
+      b = (img.pixels[k + 2] / 255) ** 2.2
+    }
   } else {
     let az = abs(z)
     r = 0.087 + random() * 0.014
@@ -221,6 +243,8 @@ onmessage = ({ data }) => {
   v = data.v
   n = data.n
   ids = data.ids
+  images = data.images
+  texcoords = data.texcoords
   materials = data.materials
   lx = 0.65 * Math.cos(angle)
   lz = 0.65 * Math.sin(angle)

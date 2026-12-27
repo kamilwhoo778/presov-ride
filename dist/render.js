@@ -28,7 +28,7 @@ function cpu(canvas) {
     px = new Uint32Array(buf.data.buffer)
     depth = new Float32Array(W * H)
   }
-  function tri(a, b, d, col, overlay) {
+  function tri(a, b, d, col, overlay, image) {
     let ax = a[0],
       ay = a[1],
       bx = b[0] - ax,
@@ -51,6 +51,28 @@ function cpu(canvas) {
         if (z >= depth[i] && !overlay) continue
         depth[i] = z
         let s = a[3] + (b[3] - a[3]) * u + (d[3] - a[3]) * v
+        if (image) {
+          const tx = clamp(
+            Math.floor((a[4] * (1 - u - v) + b[4] * u + d[4] * v) * image.w),
+            0,
+            image.w - 1,
+          )
+          const ty = clamp(
+            Math.floor(
+              (1 - a[5] * (1 - u - v) - b[5] * u - d[5] * v) * image.h,
+            ),
+            0,
+            image.h - 1,
+          )
+          const t = 4 * (ty * image.w + tx),
+            rgb = image.pixels
+          px[i] =
+            0xff000000 |
+            min(255, rgb[t] * s) |
+            (min(255, rgb[t + 1] * s) << 8) |
+            (min(255, rgb[t + 2] * s) << 16)
+          continue
+        }
         px[i] =
           0xff000000 |
           min(255, col.r * s * 255) |
@@ -113,6 +135,7 @@ function cpu(canvas) {
       let g = o.geometry,
         mat = o.material,
         col = mat.color.clone().convertLinearToSRGB(),
+        atlas = riderImages[mat.userData.surface],
         P = g.attributes.position,
         N = g.attributes.normal,
         M = new T.Matrix4().multiplyMatrices(vp, o.matrixWorld),
@@ -133,14 +156,28 @@ function cpu(canvas) {
                 0.64 * sin(lightAngle) * n.z,
             ) +
           0.1 * n.y
-        arr.push([((p.x + 1) * W) / 2, ((1 - p.y) * H) / 2, p.z, light])
+        arr.push([
+          ((p.x + 1) * W) / 2,
+          ((1 - p.y) * H) / 2,
+          p.z,
+          light,
+          atlas ? g.attributes.uv.getX(i) : 0,
+          atlas ? g.attributes.uv.getY(i) : 0,
+        ])
       }
       let idx = g.index.array
       for (let i = 0; i < idx.length; i += 3) {
         let a = arr[idx[i]],
           b = arr[idx[i + 1]],
           d = arr[idx[i + 2]]
-        if (max(a[2], b[2], d[2]) < 1) tri(a, b, d, col, !mat.depthTest)
+        if (max(a[2], b[2], d[2]) < 1) {
+          if (
+            mat.side === T.DoubleSide &&
+            (b[0] - a[0]) * (d[1] - a[1]) > (b[1] - a[1]) * (d[0] - a[0])
+          )
+            tri(a, d, b, col, !mat.depthTest, atlas)
+          else tri(a, b, d, col, !mat.depthTest, atlas)
+        }
       }
     })
     c.putImageData(buf, 0, 0)

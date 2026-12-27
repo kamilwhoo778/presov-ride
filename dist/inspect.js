@@ -20,7 +20,8 @@ function inspect() {
   pose()
   root.updateMatrixWorld(true)
   camera.updateMatrixWorld()
-  let v = [],
+  let uv = [],
+    v = [],
     n = [],
     ids = [],
     materials = [],
@@ -32,8 +33,12 @@ function inspect() {
     let g = o.geometry,
       mat = o.material,
       mi =
-        materials.push([...mat.color.toArray(), mat.roughness, mat.metalness]) -
-        1,
+        materials.push([
+          ...mat.color.toArray(),
+          mat.roughness,
+          mat.metalness,
+          mat.userData.surface,
+        ]) - 1,
       N = new T.Matrix3().getNormalMatrix(o.matrixWorld)
     for (let i = 0; i < g.index.count; i++) {
       let k = g.index.array[i]
@@ -42,6 +47,7 @@ function inspect() {
       )
       normal.fromBufferAttribute(g.attributes.normal, k).applyNormalMatrix(N)
       v.push(p.x, p.y - roadHeight(x, z), p.z)
+      uv.push(g.attributes.uv?.getX(k) || 0, g.attributes.uv?.getY(k) || 0)
       n.push(normal.x, normal.y, normal.z)
       if (i % 3 === 0) ids.push(mi)
     }
@@ -78,6 +84,8 @@ function inspect() {
   let m = camera.matrixWorld.elements.slice()
   m[13] -= roadHeight(x, z)
   job.postMessage({
+    texcoords: new Float32Array(uv),
+    images: riderImages,
     v: new Float32Array(v),
     n: new Float32Array(n),
     ids: new Uint16Array(ids),

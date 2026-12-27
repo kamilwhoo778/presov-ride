@@ -3,3 +3,5 @@ https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
 Three.js MIT licence included in LICENSE.
 Basis Universal transcoder from the Three.js example distribution, Apache 2.0. See basis/LICENSE.
 KTX2Loader and WorkerPool from Three.js r160. ktx-parse is distributed under the MIT license by Don McCurdy.
+Skin albedo from MakeHuman Community system assets young_caucasian_male/young_lightskinned_male_diffuse.png, CC0, Data Collection AB, Joel Palmius and Jonas Hauquier.
+Local FBX parser from Three.js r160 and fflate (MIT), see LICENSE and fflate-LICENSE.txt.
