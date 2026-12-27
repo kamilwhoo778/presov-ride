@@ -1,0 +1,31 @@
+# Prešov Ride · Motion Lab
+
+A browser prototype for bicycle and inline-skate motion. The straight test road repeats after 160 m. The Prešov street map is outside this build.
+
+## Run locally
+
+Run `python3 -m http.server 8080 --directory dist` and open http://localhost:8080. No npm install or build step is needed. Run `node tests/physics.cjs` for the deterministic simulation tests.
+
+## Deploy on Cloudflare Pages
+
+Connect the GitHub repository, select branch `main`, choose no framework, set the build command to `exit 0` and the output directory to `dist`. The app uses relative paths and self-hosted scripts, workers, textures and WASM. Serve over HTTPS. No environment variables or API keys are needed.
+
+## Ride
+
+Hold W or up to accelerate, S or down to brake, A/D or left/right to steer. R resets. C cycles cameras. Space pauses. Touch controls support steering and acceleration together. Drag to orbit and pinch to zoom. The sliders icon opens live tuning. The right lane includes two low bumps and a ramp at 43 m. The left lane bypasses them. Ray trace freezes the current pose for inspection.
+
+## Audit and implementation
+
+The initial renderer used a fixed 36° perspective view, fixed pixel ratio cap, a studio PMREM, a single 2048² directional shadow, one repeating diffuse/bump road texture, and an HDR temporal pass. The original integrator stepped at 120 Hz but displayed the last step. Both wheels used total distance and a rigid frame. The rider used weighted deformation and a two-link joint solver.
+
+- `dynamics.js` advances the simulation at 120 Hz with interpolation, five vertical ground samples per wheel, load-limited friction, suspension, pitch, roll, slip, air control, and damped rider and cable responses. Inputs and constants use SI units. `window.bikePhysics` contains the solver settings. The `ridecontact` window event carries surface, speed, slip, brake, ground, wetness and impact values for sound and particle integrations.
+- `lab.js`, `linkage.js` and `detail.js` apply interpolated state to the vehicle hierarchy, pedals, hands, dynamic cables and MakeHuman mesh. `batching.js` builds the road and combines static parts.
+- `pipeline.js` exposes `window.rideConfig` and generates a half-float equirectangular sky for PMREM. The sun uses one fitted soft PCF map. Shadow distances select three coverage spans according to camera distance. Only one span renders at once.
+- `terrain.js` loads KTX2 textures with PNG fallback, using sRGB albedo and linear normals, packed occlusion/roughness/metalness and macro masks. Wet planar reflections are optional. Distant trees use simplified instanced geometry.
+- `temporal.js` and `effects.js` resolve HDR history, meter exposure, isolate luminous and metallic highlights, blur bloom, soften particles against scene depth and apply ACES output. The FOV changes with speed. The HUD shows actual rendered FPS. Test on hardware before treating 60 FPS as achieved.
+- `inspect.js` and `rays.js` implement an independent CPU triangle tracer for paused close-ups. The inspection ground is a local flat approximation. It excludes distant scenery, transient particles and the HDR post effects. Without WebGL, the interactive software preview also simplifies lighting and terrain.
+- `disposeLab()` stops animation, terminates inspection, releases GPU targets and textures, and resets the solver. Reload the page to restart after disposal.
+
+## Limitations
+
+This is a custom reduced-order simulation. The tyre model, skate push, head and hand poses, suspension, and grass are approximations. It does not simulate full-body collisions, falls or deformation of individual tyres. The browser athlete uses MakeHuman data. No MetaHuman assets are included. See dist/CREDITS.txt, dist/LICENSE and dist/basis/LICENSE for third-party credits.
