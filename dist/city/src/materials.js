@@ -1,0 +1,307 @@
+// Materials, atmosphere and shader hooks. Everything the light touches is defined here.
+import * as pc from "../lib/playcanvas.min.mjs"
+
+export const SUN = (() => { const a = (235 * Math.PI) / 180, e = (23 * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] })()
+
+// Air: haze that is warm towards the sun and cool away from it, thicker near the ground.
+export const AIR = `
+#ifndef AIR_GLSL
+#define AIR_GLSL
+uniform vec3 uSun;
+uniform float uHaze;
+vec3 airColor(vec3 dir) {
+  float s = max(dot(normalize(vec3(dir.x, dir.y * 0.6, dir.z)), uSun), 0.0);
+  vec3 c = mix(vec3(0.52, 0.64, 0.86), vec3(0.98, 0.86, 0.74), smoothstep(0.0, 1.0, s * 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz)) + 0.1));
+  return c + vec3(1.5, 0.98, 0.5) * (0.35 * pow(s, 6.0) + 0.7 * pow(s, 40.0));
+}
+float airAmount(vec3 from, vec3 to) {
+  vec3 d = to - from;
+  float len = length(d), k = 0.022, y0 = max(from.y, 0.0) * k, dy = d.y * k;
+  float h = exp(-y0) * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy);
+  return 1.0 - exp(-pow(max(len - 6.0, 0.0) * uHaze * h, 1.12));
+}
+#endif
+`
+const FOG = `
+${AIR}
+#ifndef VIEW_POSITION_FOG
+uniform vec3 view_position;
+#endif
+float dBlendModeFogFactor = 1.0;
+vec3 addFog(vec3 color) {
+  vec3 dir = vPositionW - view_position;
+  return mix(color, airColor(normalize(dir)) * dBlendModeFogFactor, airAmount(view_position, vPositionW));
+}
+`
+// Large-scale variation hides tiling; walls pick up grime near the pavement and rain streaks below ledges.
+const WEATHER = `
+uniform sampler2D uNoise;
+uniform vec4 uWeather; // variation, grime, streaks, wetness
+void getAlbedo() {
+  dAlbedo = material_diffuse.rgb;
+  #ifdef STD_DIFFUSE_TEXTURE
+    vec3 albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL};
+    dAlbedo *= albedoTexture;
+  #endif
+  #ifdef STD_DIFFUSE_VERTEX
+    dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
+  #endif
+  vec3 wn = abs(dVertexNormalW);
+  vec2 flat_ = wn.y > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
+  float a = texture2D(uNoise, flat_ * 0.021).r, b = texture2D(uNoise, flat_ * 0.137).g;
+  dAlbedo *= 1.0 + uWeather.x * ((a - 0.5) * 1.1 + (b - 0.5) * 0.6);
+  if (wn.y < 0.4) {
+    float streak = texture2D(uNoise, vec2((vPositionW.x + vPositionW.z) * 0.33, vPositionW.y * 0.018)).b;
+    float low = exp(-max(vPositionW.y, 0.0) * 1.7) * (0.55 + 0.9 * b);
+    dAlbedo *= mix(vec3(1.0), vec3(0.50, 0.45, 0.39), clamp(low * uWeather.y + smoothstep(0.56, 0.85, streak) * uWeather.z, 0.0, 0.85));
+  } else {
+    float worn = texture2D(uNoise, flat_ * 0.06).b;
+    dAlbedo *= mix(vec3(1.0), vec3(0.80, 0.77, 0.73), smoothstep(0.55, 0.8, worn) * uWeather.y);
+  }
+}
+`
+const uniformsFirst = (body) => "uniform vec3 material_diffuse;\n" + body
+
+function noiseTexture(device) {
+  const n = 256, data = new Uint8Array(n * n * 4)
+  let seed = 7
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const layer = (cells) => {
+    const g = Array.from({ length: cells * cells }, rnd), s = (t) => t * t * (3 - 2 * t)
+    return (x, y) => {
+      const fx = (x / n) * cells, fy = (y / n) * cells, i = Math.floor(fx), j = Math.floor(fy), u = s(fx - i), v = s(fy - j), at = (a, b) => g[(b % cells) * cells + (a % cells)]
+      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+    }
+  }
+  for (let c = 0; c < 3; c++) {
+    const o = [4, 9, 19, 41, 83].map((k) => layer(k + c))
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) data[(y * n + x) * 4 + c] = 255 * Math.min(1, Math.max(0, (o[0](x, y) * 0.4 + o[1](x, y) * 0.27 + o[2](x, y) * 0.17 + o[3](x, y) * 0.1 + o[4](x, y) * 0.06 - 0.5) * 1.7 + 0.5))
+  }
+  return texture(device, n, n, data)
+}
+export function texture(device, width, height, data, options = {}) {
+  const t = new pc.Texture(device, { width, height, format: options.srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 8, flipY: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, ...options })
+  if (data instanceof Uint8Array) { const p = t.lock(); p.set(data); t.unlock() } else t.setSource(data)
+  return t
+}
+export async function loadTexture(device, url, srgb = false, options = {}) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`${url}: ${r.status}`)
+  const bitmap = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
+  return texture(device, bitmap.width, bitmap.height, bitmap, { srgb, ...options })
+}
+
+// name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
+const SETS = {
+  asphalt: ["asphalt", 4.2, 0.8, 0.8, [0.5, 0.5, 0, 0], [0.78, 0.77, 0.78]],
+  slabs: ["slabs", 1.9, 0.7, 0.8, [0.42, 0.6, 0, 0], [0.98, 0.86, 0.82]],
+  cobble: ["cobble", 3, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.97, 0.92]],
+  setts: ["setts", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.96, 0.9]],
+  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [1.05, 1.02, 0.72]],
+  tiles: ["tiles", 2.3, 1, 0.7, [0.6, 0.4, 0.2, 0], [1.05, 0.95, 0.9]],
+  slate: ["slate", 2, 1, 0.8, [0.4, 0.4, 0, 0], [1, 1, 1]],
+  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.55, 0.32, 0], [1, 1, 1]],
+  stone: ["granite", 1.8, 0.5, 0.8, [0.4, 0.6, 0.35, 0], [1, 1, 1]],
+  masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [1, 1, 1]],
+  wood: ["wood", 1.6, 0.6, 0.9, [0.2, 0.4, 0, 0], [1, 1, 1]],
+  bark: ["bark", 1.2, 1, 0.5, [0.2, 0.2, 0, 0], [1, 1, 1]],
+}
+// Average brightness of the source textures, so façade colours come out as specified.
+const LEVEL = { plaster: 0.86, granite: 0.5, wood: 0.42, stone: 0.5 }
+
+export class Materials {
+  constructor(app, quality) {
+    this.app = app
+    this.device = app.graphicsDevice
+    this.quality = quality
+    this.map = new Map()
+    const scope = this.device.scope
+    scope.resolve("uSun").setValue(SUN)
+    scope.resolve("uHaze").setValue(0.0014)
+    scope.resolve("uTime").setValue(0)
+    scope.resolve("uNoise").setValue(noiseTexture(this.device))
+    pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).set("fogPS", FOG)
+  }
+  async load(base, progress = () => {}) {
+    const names = [...new Set(Object.values(SETS).map((s) => s[0]))], d = this.device
+    this.tex = {}
+    const jobs = names.flatMap((n) => [["diff", true], ["nor", false], ["arm", false]].map(async ([k, srgb]) => { this.tex[`${n}_${k}`] = await loadTexture(d, `${base}/${n}_${k}.webp`, srgb); progress() }))
+    jobs.push(loadTexture(d, `${base}/leaf.webp`, true).then((t) => { this.tex.leaf = t; progress() }))
+    await Promise.all(jobs)
+    for (const [name, s] of Object.entries(SETS)) this.map.set(name, this.surface(name, ...s))
+    this.map.set("paint", this.plain({ gloss: 0.55, weather: [0.1, 0.4, 0.25, 0] }))
+    this.map.set("metal", this.plain({ gloss: 0.62, metalness: 0.25, weather: [0.25, 0.2, 0, 0] }))
+    this.map.set("copper", this.plain({ gloss: 0.35, weather: [0.5, 0, 0.75, 0] }))
+    this.map.set("gold", this.plain({ gloss: 0.8, metalness: 1, weather: [0.05, 0, 0, 0] }))
+    this.map.set("bronze", this.plain({ gloss: 0.6, metalness: 0.7, weather: [0.5, 0, 0.3, 0] }))
+    this.map.set("cloth", this.plain({ gloss: 0.12, weather: [0.1, 0, 0, 0] }))
+    this.map.set("lamp", this.plain({ gloss: 0.7, emissive: [0.9, 0.72, 0.42] }))
+    this.map.set("glass", this.glass())
+    this.map.set("window", this.windows())
+    this.map.set("leaf", this.leaves(false))
+    this.map.set("tree", this.leaves(true))
+  }
+  base() {
+    const m = new pc.StandardMaterial()
+    m.useMetalness = true
+    m.metalness = 0
+    m.diffuseVertexColor = true
+    m.vertexColorGamma = true
+    m.diffuse.set(1, 1, 1)
+    m.occludeSpecular = pc.SPECOCC_GLOSSDEPENDENT
+    m.enableGGXSpecular = false
+    m.useFog = true
+    return m
+  }
+  chunk(m, name, code) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set(name, code); m.shaderChunksVersion = pc.CHUNKAPI_2_8 ?? "2.8" }
+  weather(m, w) { this.chunk(m, "diffusePS", uniformsFirst(WEATHER)); m.setParameter("uWeather", w) }
+  surface(name, set, metres, bump, gloss, weather, tint) {
+    const m = this.base(), k = 1 / metres, g = 1 / (LEVEL[set] || 1)
+    m.name = name
+    m.diffuse.set(...tint.map((v) => Math.min(2.4, Math.pow(g, 1) * v)))
+    for (const [slot, key] of [["diffuseMap", "diff"], ["normalMap", "nor"], ["glossMap", "arm"], ["aoMap", "arm"]]) { m[slot] = this.tex[`${set}_${key}`]; m[slot + "Tiling"] = new pc.Vec2(k, k) }
+    m.glossMapChannel = "g"
+    m.aoMapChannel = "r"
+    m.bumpiness = bump
+    m.gloss = gloss
+    this.weather(m, weather)
+    m.update()
+    return m
+  }
+  plain({ gloss = 0.5, metalness = 0, weather, emissive }) {
+    const m = this.base()
+    m.gloss = gloss
+    m.metalness = metalness
+    if (emissive) m.emissive.set(...emissive)
+    if (weather) this.weather(m, weather)
+    m.update()
+    return m
+  }
+  // Panes: dark rooms with curtains behind a mirror of the sky; every pane is tilted slightly so reflections break up.
+  glass() {
+    const m = this.base()
+    m.gloss = 0.97
+    m.metalness = 0
+    m.reflectivity = 1.35
+    this.chunk(m, "diffusePS", uniformsFirst(`
+void getAlbedo() {
+  vec3 c = saturate(vVertexColor.rgb);
+  float curtain = smoothstep(0.18, 0.55, c.r);
+  vec2 q = vec2(vPositionW.x * 0.7 + vPositionW.z * 0.7, vPositionW.y);
+  float fold = 0.82 + 0.18 * sin(q.x * 42.0 + sin(q.y * 1.3) * 1.5);
+  dAlbedo = mix(vec3(0.035, 0.034, 0.036) + 0.05 * fract(sin(dot(floor(q * 1.1), vec2(12.98, 78.2))) * 437.0), c * fold * 0.55, curtain * step(0.32, fract(q.x * 0.31 + c.g * 7.0)));
+}`))
+    this.chunk(m, "normalMapPS", `
+void getNormal() {
+  vec2 cell = floor(vec2((vPositionW.x + vPositionW.z) * 1.15, vPositionW.y * 0.8));
+  vec3 r = fract(sin(vec3(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)), dot(cell, vec2(73.1, 52.2)))) * 43758.5) - 0.5;
+  dNormalW = normalize(dVertexNormalW + r * 0.035);
+}`)
+    m.update()
+    return m
+  }
+  // Distant and side windows in one quad.
+  windows() {
+    const c = document.createElement("canvas")
+    c.width = 128; c.height = 192
+    const g = c.getContext("2d")
+    g.fillStyle = "#d8d2c4"; g.fillRect(0, 0, 128, 192)
+    g.fillStyle = "#e9e5da"; g.fillRect(8, 8, 112, 172)
+    const sky = g.createLinearGradient(0, 0, 60, 192)
+    sky.addColorStop(0, "#66727d"); sky.addColorStop(0.5, "#2c3238"); sky.addColorStop(1, "#1d2023")
+    g.fillStyle = sky
+    for (const [x, y, w, h] of [[16, 16, 44, 44], [68, 16, 44, 44], [16, 68, 44, 104], [68, 68, 44, 104]]) g.fillRect(x, y, w, h)
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(8, 8, 112, 7); g.fillRect(0, 180, 128, 3)
+    const m = this.base()
+    m.diffuseMap = texture(this.device, 128, 192, c, { srgb: true })
+    m.gloss = 0.8
+    this.weather(m, [0.1, 0, 0.2, 0])
+    m.update()
+    return m
+  }
+  leaves(tree) {
+    const m = this.base()
+    m.name = "leaves"
+    m.diffuseMap = this.tex.leaf
+    m.opacityMap = this.tex.leaf
+    m.opacityMapChannel = "a"
+    m.diffuseMapTiling = m.opacityMapTiling = new pc.Vec2(0.25, 1)
+    m.alphaTest = 0.42
+    m.alphaToCoverage = true
+    m.cull = pc.CULLFACE_NONE
+    m.gloss = 0.32
+    m.twoSidedLighting = false
+    // Light shines through leaves when they hang between the viewer and the sun.
+    this.chunk(m, "lightDiffuseLambertPS", `
+float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
+  float d = dot(worldNormal, -lightDirNorm);
+  float through = pow(max(dot(viewDir, lightDirNorm), 0.0), 3.0);
+  return max(d * 0.72 + 0.28, 0.0) * 0.85 + through * 0.9;
+}`)
+    if (tree) this.sway(m)
+    m.update()
+    return m
+  }
+  sway(m) {
+    this.chunk(m, "transformVS", pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("transformVS").replace("return posW;", `
+      vec3 root = modelMatrix[3].xyz;
+      float lift = max(posW.y - root.y - 1.5, 0.0), t = uTime + dot(root.xz, vec2(0.13, 0.07));
+      posW.x += (sin(t * 0.9) * 0.012 + sin(t * 2.3 + posW.z * 1.7 + posW.y) * 0.010) * lift;
+      posW.z += (cos(t * 0.7) * 0.010 + sin(t * 2.9 + posW.x * 1.9 + posW.y * 1.3) * 0.010) * lift;
+      return posW;`).replace("vec4 evalWorldPosition", "uniform float uTime;\nvec4 evalWorldPosition"))
+  }
+  get(name) { const m = this.map.get(name); if (!m) throw new Error("No material " + name); return m }
+  // The parts of the character and pedestrians.
+  async person(base, name, hero) {
+    const d = this.device, t = {}, clamp = { addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }
+    await Promise.all(["body", "head"].flatMap((p) => [["", true], ["_n", false], ["_g", false]].map(async ([s, srgb]) => { t[p + s] = await loadTexture(d, `${base}/${name}_${p}${s}.webp`, srgb) })).concat([loadTexture(d, `${base}/${name}_hair.webp`, true, clamp).then((x) => (t.hair = x))]))
+    const make = (part) => {
+      const m = this.base()
+      m.diffuseVertexColor = false
+      m.name = part
+      m.diffuseMap = t[part]
+      if (part === "hair") {
+        m.opacityMap = t.hair
+        m.opacityMapChannel = "a"
+        m.alphaTest = 0.35
+        m.alphaToCoverage = true
+        m.cull = pc.CULLFACE_NONE
+        m.gloss = 0.45
+        // Two shifted highlights along the strands, as light does on real hair.
+        this.chunk(m, "lightDiffuseLambertPS", `
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
+  vec3 strand = normalize(cross(n, cross(vec3(0.0, 1.0, 0.0), n)) + n * 0.1);
+  vec3 h = normalize(v - l);
+  float s = sqrt(max(0.0, 1.0 - pow(dot(strand, h), 2.0)));
+  return max(dot(n, -l) * 0.75 + 0.25, 0.0) * 0.9 + 1.4 * pow(s, 60.0) + 1.0 * pow(s, 14.0) * 0.35 + 0.8 * pow(max(dot(v, l), 0.0), 4.0);
+}`)
+      } else {
+        m.normalMap = t[part + "_n"]
+        m.glossMap = t[part + "_g"]
+        m.glossMapChannel = "r"
+        m.gloss = 1
+        m.bumpiness = part === "head" ? 0.85 : 1.1
+      }
+      if (part === "head") {
+        // Skin: light bleeds past the terminator, red furthest.
+        this.chunk(m, "lightDiffuseLambertPS", `
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
+        this.chunk(m, "combinePS", pc.ShaderChunks.get(d, pc.SHADERLANGUAGE_GLSL).get("combinePS").replace("ret += albedo * dDiffuseLight;", `
+  float lum = dot(dDiffuseLight, vec3(0.33));
+  float band = exp(-pow((lum - 0.75) * 1.5, 2.0));
+  ret += albedo * dDiffuseLight * mix(vec3(1.0), vec3(1.16, 0.97, 0.92), band);
+  float rim = pow(1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0), 3.0);
+  ret += albedo * vec3(0.9, 0.42, 0.28) * rim * lum * 0.35;`))
+      }
+      if (part === "body" && hero) {
+        // Woven cloth catches light at grazing angles.
+        m.useSheen = true
+        m.sheen.set(0.055, 0.055, 0.06)
+        m.sheenGloss = 0.35
+      }
+      m.update()
+      return m
+    }
+    return { body: make("body"), head: make("head"), opacity: make("hair") }
+  }
+}

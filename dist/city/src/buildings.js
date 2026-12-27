@@ -25,6 +25,7 @@ function building(b, out, options) {
   const s = describe(b), edges = ring.map((a, i) => ({ f: new Frame(a, ring[(i + 1) % ring.length]), kind: faces[i] })).filter((e) => e.f.w > 0.05)
   if (b.small) { s.levels = 1; s.gh = 2.7 }
   const H = eaves(s) - (b.small ? 0.3 : 0)
+  s.width = Math.max(...edges.map((e) => (e.kind === 2 ? e.f.w : 0)))
   // The roof ridge runs parallel to the street front.
   const fronts = edges.filter((e) => e.kind === 2), pool = fronts.length ? fronts : edges
   const front = pool.reduce((a, e) => (e.f.w > a.f.w ? e : a)).f

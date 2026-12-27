@@ -91,7 +91,7 @@ for e in nodes.values():
 buildings = []
 for index, (osm, t, poly) in enumerate(sources):
     poly = Polygon(poly.exterior.simplify(0.04).coords, [h.coords for h in poly.interiors if Polygon(h).area > 6])
-    main = t.get("addr:street") == "Hlavná" or osm in overrides["ids"]
+    main = t.get("addr:street") == "Hlavná" or str(osm) in overrides["ids"]
     outline = ring(poly.exterior.coords)
     faces = []
     for a, b in zip(outline, outline[1:] + outline[:1]):

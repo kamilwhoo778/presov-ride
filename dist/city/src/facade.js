@@ -47,8 +47,15 @@ export class Frame {
 }
 
 // Top outline of an opening from left to right. arch: 0 flat, 1 full semicircle, between = segmental.
-function outline(u0, u1, top, arch) {
+export function outline(u0, u1, top, arch) {
   if (!arch) return [[u0, top], [u1, top]]
+  if (arch === "gothic") {
+    const w = u1 - u0, spring = top - w * 0.86, out = []
+    for (let i = 0; i <= 6; i++) { const a = Math.PI - (i / 6) * (Math.PI / 3); out.push([u1 + Math.cos(a) * w, spring + Math.sin(a) * w * 0.993]) }
+    for (let i = 5; i >= 0; i--) { const a = (i / 6) * (Math.PI / 3); out.push([u0 + Math.cos(a) * w, spring + Math.sin(a) * w * 0.993]) }
+    out[0] = [u0, spring]; out[out.length - 1] = [u1, spring]
+    return out
+  }
   const w = (u1 - u0) / 2, rise = w * arch, r = (w * w + rise * rise) / (2 * rise), n = arch > 0.7 ? 10 : 6, a0 = Math.asin(Math.min(1, w / r)), out = []
   for (let i = 0; i <= n; i++) {
     const a = -a0 + (2 * a0 * i) / n
@@ -76,7 +83,7 @@ export function pierced(f, m, u0, u1, v0, v1, o, depth, col, reveal = col, d = 0
   m.quad(f.p(o.u0, o.v0, d), f.p(o.u1, o.v0, d), f.p(o.u1, o.v0, d - depth), f.p(o.u0, o.v0, d - depth), reveal)
   return top
 }
-function glazing(f, out, o, top, d, col, r, opt = {}) {
+export function glazing(f, out, o, top, d, col, r, opt = {}) {
   const glass = out.get("glass"), paint = out.get("paint")
   // Tint varies per window: dark rooms, pale curtains.
   const k = r(), tint = opt.shop ? [0.32, 0.3, 0.27] : k < 0.3 ? [0.75, 0.72, 0.66] : k < 0.5 ? [0.5, 0.46, 0.4] : [0.2, 0.22, 0.24]
@@ -94,7 +101,7 @@ function glazing(f, out, o, top, d, col, r, opt = {}) {
   const cross = opt.cross ?? (o.v1 - o.v0 > 1.3 ? 0.68 : 0)
   if (cross) f.block(paint, o.u0 + t, o.u1 - t, o.v0 + (o.v1 - o.v0) * cross - t * 0.45, o.v0 + (o.v1 - o.v0) * cross + t * 0.45, d, z + 0.006, col)
 }
-function door(f, out, o, top, d, col, r) {
+export function door(f, out, o, top, d, col, r) {
   const wood = out.get("wood"), lo = Math.min(top[0][1], o.v0 + 2.7), w = o.u1 - o.u0
   if (lo < o.v1 - 0.3 || top.length > 2) {
     // Fanlight above the door leaves.
@@ -102,6 +109,7 @@ function door(f, out, o, top, d, col, r) {
     f.block(out.get("paint"), o.u0, o.u1, lo - 0.06, lo + 0.05, d, d + 0.06, col)
     for (let i = 1; i < 5; i++) f.block(out.get("paint"), o.u0 + (w * i) / 5 - 0.02, o.u0 + (w * i) / 5 + 0.02, lo, lo + (o.v1 - lo) * (i === 1 || i === 4 ? 0.62 : 0.95), d, d + 0.03, col)
   }
+  col = shade(col, 0.62)
   f.rect(wood, o.u0, o.u1, o.v0, lo, d, col, [[0, 0], [w, 0], [w, lo], [0, lo]])
   for (const side of [0, 1]) {
     const a = o.u0 + (w / 2) * side
@@ -111,7 +119,7 @@ function door(f, out, o, top, d, col, r) {
   f.block(out.get("paint"), (o.u0 + o.u1) / 2 - 0.025, (o.u0 + o.u1) / 2 + 0.025, o.v0, lo, d, d + 0.05, shade(col, 0.8))
   f.block(out.get("metal"), (o.u0 + o.u1) / 2 + 0.07, (o.u0 + o.u1) / 2 + 0.2, o.v0 + 1.02, o.v0 + 1.06, d + 0.03, d + 0.1, [0.75, 0.6, 0.35])
 }
-function surround(f, m, o, top, trim, style, sill = true) {
+export function surround(f, m, o, top, trim, style, sill = true) {
   const t = 0.13, lo = top[0][1], mid = (o.u0 + o.u1) / 2, w = o.u1 - o.u0
   f.block(m, o.u0 - t, o.u0, o.v0, lo, 0, 0.045, trim)
   f.block(m, o.u1, o.u1 + t, o.v0, lo, 0, 0.045, trim)
@@ -187,7 +195,7 @@ export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
 export function streetFront(f, out, s, sign) {
   const { r, wall, trim, gh, uh, levels } = s, m = out.get("plaster"), w = f.w, H = eaves(s)
   if (w < 1.4) { f.rect(m, 0, w, 0, H, 0, wall); cornice(f, out, 0, w, H, trim, false); return }
-  const n = Math.max(1, s.bays && w > 4 ? s.bays : Math.round(w / s.bay)), bw = w / n
+  const own = s.bays && w > s.width * 0.8, n = Math.max(1, own ? s.bays : Math.round(w / s.bay)), bw = w / n
   const gate = s.gate ?? (w > 7 ? (r() < 0.5 ? 0 : n - 1) : -1), shops = s.shops.slice()
   const ground = s.ground, stone = shade(mix(wall, [0.55, 0.53, 0.5], 0.75), 0.85)
   for (let i = 0; i < n; i++) {
@@ -254,9 +262,9 @@ export function streetFront(f, out, s, sign) {
   }
   // Painted corner blocks when there are no pilasters.
   else if (s.rusticated) for (let v = gh + 0.2, k = 0; v < H - 0.7; v += 0.36, k++) { const q = k % 2 ? 0.34 : 0.5; f.block(m, 0, q, v, v + 0.32, 0, 0.03, trim); f.block(m, w - q, w, v, v + 0.32, 0, 0.03, trim) }
-  if (s.balcony !== undefined && n > 1) balcony(f, out, (s.balcony + 0.02) * bw - 0.1, (s.balcony + 0.98) * bw + 0.1, gh + 0.72, trim)
+  if (s.balcony !== undefined && w > s.width * 0.8 && n > 1) balcony(f, out, (s.balcony + 0.02) * bw - 0.1, (s.balcony + 0.98) * bw + 0.1, gh + 0.72, trim)
   cornice(f, out, 0, w, H, trim, r() < 0.6)
-  if (s.attic) attic(f, out, w, H, wall, trim)
+  if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
   // Downpipe at one side.
   const u = r() < 0.5 ? 0.12 : w - 0.12
   out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
@@ -293,6 +301,53 @@ function attic(f, out, w, H, wall, trim) {
   }
   f.prism(m, outline(c - 0.55, c + 0.55, H + 2.1, 1).reverse().concat([[c - 0.55, H + 0.9], [c + 0.55, H + 0.9]]), 0.02, 0.06, trim)
 }
+// Renaissance parapet: blind arcade under a row of swallowtail merlons, typical of eastern Slovakia.
+function crown(f, out, w, H, wall, trim) {
+  const m = out.get("plaster"), h = 2.0, n = Math.max(3, Math.round(w / 1.15)), q = w / n
+  f.rect(m, 0, w, H, H + h, 0.05, wall)
+  f.block(m, 0, w, H + h, H + h + 0.16, -0.45, 0.2, trim)
+  m.quad(f.p(w, H, -0.45), f.p(0, H, -0.45), f.p(0, H + h, -0.45), f.p(w, H + h, -0.45), wall)
+  for (const u of [0, w]) m.quad(f.p(u, H, u ? 0.05 : -0.45), f.p(u, H, u ? -0.45 : 0.05), f.p(u, H + h, u ? -0.45 : 0.05), f.p(u, H + h, u ? 0.05 : -0.45), wall)
+  f.block(m, 0, w, H + 0.02, H + 0.14, 0.05, 0.16, trim)
+  for (let i = 0; i < n; i++) {
+    const a = i * q, c = a + q / 2, arch = outline(a + 0.12, a + q - 0.12, H + h - 0.18, 1)
+    f.block(m, a - 0.07 < 0 ? 0 : a - 0.07, a + 0.07, H + 0.14, H + h, 0.05, 0.13, trim)
+    f.fan(m, [[a + 0.12, H + 0.3], [a + q - 0.12, H + 0.3], ...arch.slice().reverse()], 0.056, shade(wall, 0.72))
+    for (let k = 0; k < arch.length - 1; k++) { const [p, r] = [arch[k], arch[k + 1]]; m.quad(f.p(p[0], p[1] - 0.02, 0.11), f.p(r[0], r[1] - 0.02, 0.11), f.p(r[0], r[1] + 0.08, 0.11), f.p(p[0], p[1] + 0.08, 0.11), trim) }
+    const y = H + h + 0.16, s = q * 0.3
+    f.prism(m, [[c - s, y], [c + s, y], [c + s * 0.55, y + 0.3], [c + s * 0.95, y + 0.62], [c + s * 0.55, y + 0.95], [c, y + 0.68], [c - s * 0.55, y + 0.95], [c - s * 0.95, y + 0.62], [c - s * 0.55, y + 0.3]], -0.3, 0.02, trim)
+  }
+}
+// Broad curved pediment across the whole front.
+function broad(f, out, w, H, wall, trim) {
+  const m = out.get("plaster"), base = 0.7, a = 0.12 * w, arc = outline(a, w - a, H + base + w * 0.2, 0.5)
+  f.rect(m, 0, w, H, H + base, 0.03, wall)
+  f.block(m, 0, w, H + base, H + base + 0.14, -0.3, 0.18, trim)
+  f.fan(m, [[a, H + base], [w - a, H + base], ...arc.slice().reverse()], 0.03, wall)
+  f.fan(m, [[a + 0.5, H + base + 0.3], [w - a - 0.5, H + base + 0.3], ...arc.slice(1, -1).reverse().map(([u, v]) => [u, v - 0.35])], 0.05, shade(trim, 0.95))
+  for (let i = 0; i < arc.length - 1; i++) {
+    const [p, q] = [arc[i], arc[i + 1]]
+    m.quad(f.p(p[0], p[1] - 0.16, 0.2), f.p(q[0], q[1] - 0.16, 0.2), f.p(q[0], q[1], 0.2), f.p(p[0], p[1], 0.2), trim)
+    m.quad(f.p(...p, 0.2), f.p(...q, 0.2), f.p(...q, -0.35), f.p(...p, -0.35), trim)
+    m.quad(f.p(q[0], H, -0.35), f.p(p[0], H, -0.35), f.p(...p, -0.35), f.p(...q, -0.35), wall)
+  }
+  for (const u of [0.35, w - 0.35]) { const p = f.p(u, 0, -0.1); m.lathe(p[0], H + base + 0.14, p[2], [[0.2, 0], [0.12, 0.14], [0.26, 0.4], [0.2, 0.6], [0.06, 0.74], [0.09, 0.86], [0, 0.98]], 10, trim) }
+}
+// Swept gable: scrolls at both ends, low triangle in the middle.
+function wave(f, out, w, H, wall, trim) {
+  const m = out.get("plaster"), shape = [[0, 2.3], [0.05, 2.15], [0.12, 1.55], [0.2, 1.1], [0.3, 0.95], [0.5, 1.7], [0.7, 0.95], [0.8, 1.1], [0.88, 1.55], [0.95, 2.15], [1, 2.3]].map(([u, v]) => [u * w, H + v])
+  for (let i = 0; i < shape.length - 1; i++) {
+    const [p, q] = [shape[i], shape[i + 1]]
+    m.quad(f.p(p[0], H, 0.03), f.p(q[0], H, 0.03), f.p(...q, 0.03), f.p(...p, 0.03), wall)
+    m.quad(f.p(q[0], H, -0.35), f.p(p[0], H, -0.35), f.p(...p, -0.35), f.p(...q, -0.35), wall)
+    m.quad(f.p(p[0], p[1] - 0.14, 0.16), f.p(q[0], q[1] - 0.14, 0.16), f.p(...q, 0.16), f.p(...p, 0.16), trim)
+    m.quad(f.p(...p, 0.16), f.p(...q, 0.16), f.p(...q, -0.38), f.p(...p, -0.38), trim)
+    m.quad(f.p(p[0], p[1] - 0.14, 0.03), f.p(q[0], q[1] - 0.14, 0.03), f.p(q[0], q[1] - 0.14, 0.16), f.p(p[0], p[1] - 0.14, 0.16), trim)
+  }
+  f.block(m, 0.3 * w, 0.7 * w, H + 0.62, H + 0.76, 0.03, 0.14, trim)
+  for (const u of [0.1, 0.9]) { const c = [], n = 14; for (let i = 0; i < n; i++) c.push([u * w + Math.cos((i / n) * 6.283) * 0.34, H + 0.75 + Math.sin((i / n) * 6.283) * 0.24]); f.prism(m, c, 0.03, 0.09, trim); f.fan(out.get("glass"), c.map(([a, b]) => [u * w + (a - u * w) * 0.7, H + 0.75 + (b - H - 0.75) * 0.7]), 0.1, [0.1, 0.1, 0.1]) }
+}
+const ATTICS = { crown, arc: broad, wave, baroque: attic }
 // Side and rear walls: flush windows, no mouldings.
 export function plainWall(f, out, s, H, windows = true) {
   const m = out.get("plaster"), col = mix(s.wall, [0.7, 0.67, 0.6], 0.35)

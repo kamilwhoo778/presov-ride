@@ -1,42 +1,42 @@
-"""Convert Microsoft Rocketbox avatars (MIT) into compact GLBs with in-place clips.
+"""Convert Microsoft Rocketbox avatars and motion capture (MIT) for the browser.
 
-Usage: python character.py <Microsoft-Rocketbox checkout> <dist/city> [avatar ...]
-Needs bpy, numpy and pillow. Each avatar becomes assets/people/<name>.glb plus
-WebP textures. Clip speeds go to data/clips.json.
+Usage: python character.py <Microsoft-Rocketbox checkout> <dist/city> [clips] [avatar ...]
+Needs bpy, numpy and pillow.
+Avatars become assets/people/<name>.glb (skin and face shapes, no animation) plus WebP textures.
+"clips" writes data/clips.bin and data/clips.json: local joint rotations shared by every avatar.
 """
 import json, math, os, sys
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector, Quaternion
+from mathutils import Matrix, Quaternion, Vector
 from PIL import Image
 
-SRC, OUT = sys.argv[1], sys.argv[2]
-MALE = {
-    "idle": ("static", "m_idle_neutral_01"), "breathe": ("static", "m_idle_breathe_01"),
-    "look": ("static", "m_idle_look_around_01"), "talk": ("static", "m_gestic_talk_neutral_01"),
-    "walk": ("xy", "m_walk_neutral_01"), "run": ("xy", "m_run_neutral_01"),
-}
-FEMALE = {
-    "idle": ("static", "f_idle_neutral_01"), "talk": ("static", "f_gestic_talk_neutral_01"),
-    "walk": ("xy", "f_walk_neutral_01"),
-}
-PLAYER = "Male_Adult_07"
+SRC, OUT, WANT = sys.argv[1], sys.argv[2], sys.argv[3:]
 PEOPLE = {
-    PLAYER: ("player", MALE, 2048),
-    "Male_Adult_02": ("m02", {k: MALE[k] for k in ("idle", "talk", "walk")}, 1024),
-    "Male_Adult_08": ("m08", {k: MALE[k] for k in ("idle", "talk", "walk")}, 1024),
-    "Female_Adult_01": ("f01", FEMALE, 1024),
-    "Female_Adult_07": ("f07", FEMALE, 1024),
-    "Female_Adult_14": ("f14", FEMALE, 1024),
+    "Male_Adult_07": ("player", 2048), "Male_Adult_02": ("m02", 1024), "Male_Adult_08": ("m08", 1024),
+    "Female_Adult_01": ("f01", 1024), "Female_Adult_07": ("f07", 1024), "Female_Adult_14": ("f14", 1024),
+}
+# name: (folder, file, kind). loop: cyclic gait. idle: long loop. once: one-shot with root motion.
+CLIPS = {
+    "idle": ("static", "m_idle_neutral_01", "idle"), "idle2": ("static", "m_idle_neutral_02", "idle"),
+    "look": ("static", "m_idle_look_around_01", "idle"), "wait": ("static", "m_idle_waiting_01", "idle"),
+    "talk": ("static", "m_gestic_talk_neutral_01", "idle"), "sit": ("static", "m_sit_chair_idle_neutral_01", "idle"),
+    "stroll": ("xy", "m_walk_stroll_01", "loop"), "walk": ("xy", "m_walk_neutral_02", "loop"),
+    "stride": ("xy", "m_walk_fast_01", "loop"), "jog": ("xy", "m_run_slow_01", "loop"), "run": ("xy", "m_run_neutral_02", "loop"),
+    "start": ("xy", "m_walk_start", "once"), "stop": ("xy", "m_walk_stop", "once"),
+    "runstop": ("xy", "m_run_stop", "once"),
+    "turnL": ("xyz", "m_turn_left_90", "once"), "turnR": ("xyz", "m_turn_right_90", "once"),
+    "turnL2": ("xyz", "m_turn_left_180", "once"), "turnR2": ("xyz", "m_turn_right_180", "once"),
+    "fidle": ("static", "f_idle_neutral_01", "idle"), "fwalk": ("xy", "f_walk_neutral_01", "loop"),
+    "ftalk": ("static", "f_gestic_talk_neutral_01", "idle"),
 }
 SHAPES = {
-    "AK_09_EyeBlinkLeft": "blinkL", "AK_10_EyeBlinkRight": "blinkR",
-    "AK_44_MouthSmileLeft": "smileL", "AK_45_MouthSmileRight": "smileR",
-    "AK_03_BrowInnerUp": "browUp", "AK_25_JawOpen": "jaw",
+    "AK_09_EyeBlinkLeft": "blinkL", "AK_10_EyeBlinkRight": "blinkR", "AK_44_MouthSmileLeft": "smileL",
+    "AK_45_MouthSmileRight": "smileR", "AK_03_BrowInnerUp": "browUp", "AK_25_JawOpen": "jaw",
     "AK_19_EyeSquintLeft": "squintL", "AK_20_EyeSquintRight": "squintR",
 }
-FACE_BONES = ("Jaw", "Lip", "Mouth", "Masseter", "Caninus", "lip", "Cheek", "Eye", "Nose", "Tongue")
-MAX_FRAMES = 300  # ten seconds of idle is plenty
+FACE = ("Jaw", "Lip", "Mouth", "Masseter", "Caninus", "lip", "Cheek", "Eye", "Nose", "Tongue")
+UP = Quaternion((1, 0, 0), -math.pi / 2)  # Blender Z-up to glTF Y-up
 
 
 def load(path):
@@ -45,33 +45,13 @@ def load(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
-def drop(objects):
-    for o in objects:
-        bpy.data.objects.remove(o, do_unlink=True)
-
-
-def sample(path, scale):
-    """World rotation of every bone relative to its rest pose, and pelvis position."""
-    objects = load(path)
-    arm = next(o for o in objects if o.type == "ARMATURE")
-    a, b = (int(v) for v in arm.animation_data.action.frame_range)
-    rest = {x.name: (arm.matrix_world.to_quaternion() if False else None, x.matrix_local.copy()) for x in arm.data.bones}
-    # Rest pose in world space uses the armature's unanimated orientation, taken from the target later.
-    rows = []
-    for f in range(a, min(b, a + MAX_FRAMES) + 1):
-        bpy.context.scene.frame_set(f)
-        w = arm.matrix_world
-        rows.append({p.name: ((w @ p.matrix).to_quaternion(), (w @ p.matrix).translation.copy()) for p in arm.pose.bones})
-    drop(objects)
-    return rows
-
-
-def convert(avatar):
-    name, clips, size = PEOPLE[avatar]
+def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
-    base = f"{SRC}/Assets/Avatars/Adults/{avatar}"
-    objects = load(f"{base}/Export/{avatar}_facial.fbx")
+
+
+def open_avatar(avatar):
+    objects = load(f"{SRC}/Assets/Avatars/Adults/{avatar}/Export/{avatar}_facial.fbx")
     arm = next(o for o in objects if o.type == "ARMATURE")
     mesh = max((o for o in objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
     arm.animation_data_clear()
@@ -83,108 +63,162 @@ def convert(avatar):
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    keys = mesh.data.shape_keys.key_blocks
-    for k in list(keys)[1:]:
-        if name == "player" and k.name in SHAPES:
-            k.name = SHAPES[k.name]
-        elif name != "player" and k.name in ("AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"):
-            k.name = SHAPES[k.name]
-        else:
-            mesh.shape_key_remove(k)
-    # Blender's glTF exporter needs the armature modifier only.
-    speeds = {}
-    rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
-    order = [b.name for b in arm.data.bones]
-    parent = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
-    arm.animation_data_create()
-    for clip, (kind, file) in clips.items():
-        rows = sample(f"{SRC}/Assets/Animations/all_animations_max_motextr_{kind}/{file}.max.fbx", 1)
-        n = len(rows)
-        pel = [r["Bip01 Pelvis"][1] for r in rows]
-        travel = pel[-1] - pel[0]
-        horizontal = Vector((travel.x, travel.y, 0))
-        moving = clip in ("walk", "run")
-        heading = Quaternion((0, 0, 1), -math.pi / 2 - math.atan2(horizontal.y, horizontal.x)) if moving else Quaternion()
-        speeds[clip] = {"speed": round(horizontal.length / ((n - 1) / 30), 4) if moving else 0, "duration": round((n - 1) / 30, 4)}
-        action = bpy.data.actions.new(clip)
-        arm.animation_data.action = action
-        mean = sum((heading @ p for p in pel), Vector()) / n
-        for i, row in enumerate(rows):
-            world = {}
-            for b in order:
-                par = parent[b]
-                if b in row and not any(s in b for s in FACE_BONES):
-                    q = heading @ row[b][0]
-                    # Both skeletons import with identical bone axes, so world rotation transfers directly.
-                    m = q.to_matrix().to_4x4()
-                else:
-                    m = (world[par] @ rest[par].inverted() @ rest[b]).to_quaternion().to_matrix().to_4x4()
-                if par is None:
-                    p = heading @ pel[i]
-                    if moving:
-                        t = i / (n - 1)
-                        start, end = heading @ pel[0], heading @ pel[-1]
-                        drift = start.lerp(end, t)
-                        p = Vector((p.x - drift.x, p.y - drift.y, p.z))
-                    else:
-                        p = Vector((p.x - mean.x, p.y - mean.y, p.z))
-                    m.translation = p
-                else:
-                    m.translation = (world[par] @ rest[par].inverted() @ rest[b]).translation
-                world[b] = m
-                pose = arm.pose.bones[b]
-                local = rest[b].inverted() @ m if par is None else (rest[par].inverted() @ rest[b]).inverted() @ (world[par].inverted() @ m)
-                q = local.to_quaternion()
-                pose.rotation_mode = "QUATERNION"
-                if i and pose.rotation_quaternion.dot(q) < 0:
-                    q.negate()
-                pose.rotation_quaternion = q
-                pose.keyframe_insert("rotation_quaternion", frame=i)
-                if par is None:
-                    pose.location = local.translation
-                    pose.keyframe_insert("location", frame=i)
-        track = arm.animation_data.nla_tracks.new()
-        track.name = clip
-        track.strips.new(clip, 0, action)
-        arm.animation_data.action = None
     for o in list(bpy.data.objects):
         if o not in (arm, mesh):
             bpy.data.objects.remove(o, do_unlink=True)
-    # Predictable material slots, textures are bound by the game.
+    return arm, mesh
+
+
+def convert(avatar):
+    name, size = PEOPLE[avatar]
+    reset()
+    arm, mesh = open_avatar(avatar)
+    for k in list(mesh.data.shape_keys.key_blocks)[1:]:
+        if k.name in SHAPES and (name == "player" or "Blink" in k.name):
+            k.name = SHAPES[k.name]
+        else:
+            mesh.shape_key_remove(k)
     for m in mesh.data.materials:
-        part = m.name.split("_")[-1].split(".")[0]
-        m.name = part
-        m.use_nodes = False
+        m.name = m.name.split("_")[-1].split(".")[0]
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
-        filepath=f"{OUT}/assets/people/{name}.glb", export_format="GLB", use_selection=True,
-        export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
-        export_optimize_animation_size=True, export_morph=True, export_morph_normal=False,
-        export_morph_animation=False, export_yup=True, export_skins=True, export_materials="EXPORT",
-        export_tangents=False, export_def_bones=False)
-    textures(base, name, size)
-    return name, speeds
+        filepath=f"{OUT}/assets/people/{name}.glb", export_format="GLB", use_selection=True, export_animations=False,
+        export_morph=True, export_morph_normal=False, export_yup=True, export_skins=True, export_tangents=False)
+    textures(f"{SRC}/Assets/Avatars/Adults/{avatar}/Textures", name, size)
+    print("OK", name)
 
 
-def textures(base, name, size):
-    folder = f"{base}/Textures"
-    files = {f.split("_", 1)[1].rsplit(".", 1)[0]: f for f in os.listdir(folder)}
+def textures(folder, name, size):
+    files = {f.split("_", 1)[1].rsplit(".", 1)[0]: f"{folder}/{f}" for f in os.listdir(folder) if "_" in f}
+    out = f"{OUT}/assets/people/{name}_"
     for part in ("body", "head"):
-        color = Image.open(f"{folder}/{files[part + '_color']}").convert("RGB")
-        color.resize((size, size), Image.LANCZOS).save(f"{OUT}/assets/people/{name}_{part}.webp", quality=88, method=6)
-        n = np.asarray(Image.open(f"{folder}/{files[part + '_normal']}").convert("RGB").resize((size // 2 if part == "body" and size < 2048 else size, ) * 2, Image.LANCZOS))
-        Image.fromarray(n).save(f"{OUT}/assets/people/{name}_{part}_n.webp", quality=90, method=6)
-        spec = np.asarray(Image.open(f"{folder}/{files[part + '_specular']}").convert("L").resize((size // 2,) * 2, Image.LANCZOS)).astype(float) / 255
-        gloss = (0.22 + 0.5 * np.sqrt(spec)) if part == "head" else (0.12 + 0.55 * spec)
-        Image.fromarray((np.clip(gloss, 0, 1) * 255).astype("uint8")).save(f"{OUT}/assets/people/{name}_{part}_g.webp", quality=80, method=6)
-    Image.open(f"{folder}/{files['opacity_color']}").convert("RGBA").resize((size // 2,) * 2, Image.LANCZOS).save(
-        f"{OUT}/assets/people/{name}_hair.webp", quality=88, method=6)
+        Image.open(files[part + "_color"]).convert("RGB").resize((size,) * 2, Image.LANCZOS).save(f"{out}{part}.webp", quality=88, method=6)
+        half = size if name == "player" else size // 2
+        Image.open(files[part + "_normal"]).convert("RGB").resize((half,) * 2, Image.LANCZOS).save(f"{out}{part}_n.webp", quality=88, method=6)
+        spec = np.asarray(Image.open(files[part + "_specular"]).convert("L").resize((size // 2,) * 2, Image.LANCZOS)).astype(float) / 255
+        gloss = (0.3 + 0.42 * np.sqrt(spec)) if part == "head" else (0.1 + 0.5 * spec)
+        Image.fromarray((np.clip(gloss, 0, 1) * 255).astype("uint8")).save(f"{out}{part}_g.webp", quality=80, method=6)
+    Image.open(files["opacity_color"]).convert("RGBA").resize((size // 2,) * 2, Image.LANCZOS).save(f"{out}hair.webp", quality=88, method=6)
 
 
-path = f"{OUT}/data/clips.json"
-result = json.load(open(path)) if os.path.exists(path) else {}
-for avatar in sys.argv[3:] or PEOPLE:
-    name, speeds = convert(avatar)
-    result[name] = speeds
-    print("OK", name, speeds)
-json.dump(result, open(path, "w"), indent=1)
+def heading(q):
+    """Yaw of the body from the pelvis side axis: in Biped rigs local Z points to the character's left."""
+    s = q @ Vector((0, 0, 1))
+    return math.atan2(s.y, s.x)
+
+
+def capture():
+    reset()
+    arm, _ = open_avatar("Male_Adult_07")
+    bones = [b.name for b in arm.data.bones if not any(s in b.name for s in FACE)]
+    parent = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
+    rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
+    offset = {b: (rest[parent[b]].inverted() @ rest[b]).translation if parent[b] else None for b in rest}
+    hip_height = rest["Bip01 Pelvis"].translation.z
+    info, blob = {"bones": bones, "fps": 30, "hip": hip_height, "clips": {}}, []
+    cursor = 0
+    for clip, (folder, file, kind) in CLIPS.items():
+        objects = load(f"{SRC}/Assets/Animations/all_animations_max_motextr_{folder}/{file}.max.fbx")
+        src = next(o for o in objects if o.type == "ARMATURE")
+        a, b = (int(v) for v in src.animation_data.action.frame_range)
+        b = min(b, a + 330)
+        rows, pel = [], []
+        for f in range(a, b + 1):
+            bpy.context.scene.frame_set(f)
+            w = src.matrix_world
+            rows.append({n: (w @ src.pose.bones[n].matrix).to_quaternion() for n in bones})
+            pel.append((w @ src.pose.bones["Bip01 Pelvis"].matrix).translation.copy())
+        src_hip = max(p.z for p in pel)
+        for o in objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+        n, P = len(rows), np.array([tuple(p) for p in pel])
+        yaw = np.unwrap([heading(r["Bip01 Pelvis"]) for r in rows])
+        if kind == "loop":
+            d = P[-1] - P[0]
+            face = math.atan2(d[1], d[0]) + math.pi / 2  # rotate travel onto -Y (forward)
+        else:
+            face = yaw[: 3].mean()  # facing -Y has the left side along +X
+        turn = np.zeros(n)
+        if clip.startswith("turn"):
+            raw = yaw - yaw[0]
+            k = np.exp(-np.linspace(-2, 2, 9) ** 2)
+            turn = np.convolve(np.pad(raw, 4, mode="edge"), k / k.sum(), mode="valid")
+        spin = [Quaternion((0, 0, 1), -face - t) for t in turn]
+        c, s = math.cos(-face), math.sin(-face)
+        rel = (P - P[0]) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+        travel = -rel[:, 1] if kind != "idle" else np.zeros(n)
+        if kind == "loop":
+            line = np.linspace(0, 1, n)
+            rel[:, 0] -= line * rel[-1, 0]
+            rel[:, 1] -= line * rel[-1, 1]
+            rel[:, :2] -= rel[:-1, :2].mean(0)
+        elif kind == "idle":
+            rel[:, :2] -= rel[:, :2].mean(0)
+        else:
+            rel[:, 1] = 0
+            rel[:, 0] *= 0.3
+        scale = hip_height / src_hip
+        local, pos = np.zeros((n, len(bones), 4)), np.zeros((n, 3))
+        feet = np.zeros((n, 4, 3))
+        for i, row in enumerate(rows):
+            world, where = {}, {}
+            for j, bone in enumerate(bones):
+                q = spin[i] @ row[bone]
+                p = parent[bone]
+                world[bone] = q
+                if p is None:
+                    v = UP @ q
+                    at = Vector((rel[i, 0] * scale, rel[i, 1] * scale, P[i, 2] * scale))
+                    where[bone] = at
+                    pos[i] = tuple(UP @ at)
+                else:
+                    v = world[p].inverted() @ q
+                    where[bone] = where[p] + world[p] @ offset[bone]
+                local[i, j] = (v.x, v.y, v.z, v.w)
+            for k, bone in enumerate(("Bip01 L Foot", "Bip01 L Toe0", "Bip01 R Foot", "Bip01 R Toe0")):
+                feet[i, k] = where[bone]
+        m = n
+        if kind == "loop":
+            # Last frame repeats the first. Start every gait at left heel strike.
+            m = n - 1
+            shift = int(np.argmin(feet[:m, 0, 1]))
+            order = (np.arange(m) + shift) % m
+            local, pos, feet = local[order], pos[order], feet[order]
+        elif kind == "idle":
+            tail = min(20, n // 4)
+            m = n - tail
+            for i in range(tail):  # blend the tail into the head so the loop has no jump
+                w = i / tail
+                a, bq = local[i], local[m + i]
+                sign = np.sign((a * bq).sum(1, keepdims=True))
+                q = a * w + bq * sign * (1 - w)
+                local[i] = q / np.linalg.norm(q, axis=1, keepdims=True)
+                pos[i] = pos[i] * w + pos[m + i] * (1 - w)
+            local, pos, feet = local[:m], pos[:m], feet[:m]
+        for i in range(1, m):
+            flip = (local[i] * local[i - 1]).sum(1) < 0
+            local[i][flip] *= -1
+        # Ground speed is how fast the supporting foot moves back under the body.
+        speed = 0
+        if kind == "loop":
+            v = np.diff(np.vstack([feet, feet[:1]]), axis=0)[:, :, 1] * 30
+            low = np.minimum(feet[:, 1, 2], feet[:, 0, 2] - 0.07), np.minimum(feet[:, 3, 2], feet[:, 2, 2] - 0.07)
+            stance = [np.where(l < l.min() + 0.02)[0] for l in low]
+            speed = float(np.median(np.concatenate([v[stance[0], 1], v[stance[1], 3]])))
+        entry = {"start": cursor, "frames": m, "kind": kind, "speed": round(speed, 3), "low": round(float(feet[:, :, 2].min()), 4)}
+        if kind == "once":
+            entry["travel"] = [round(float(t) * scale, 3) for t in travel]
+            entry["turn"] = [round(float(t), 4) for t in turn]
+        info["clips"][clip] = entry
+        data = np.concatenate([local.reshape(m, -1), pos / 2], axis=1)
+        blob.append(np.clip(np.round(data * 32767), -32767, 32767).astype("<i2"))
+        cursor += m
+        print("CLIP", clip, {k: v for k, v in entry.items() if k not in ("travel", "turn")}, entry.get("travel", [0])[-1], entry.get("turn", [0])[-1])
+    np.concatenate(blob).tofile(f"{OUT}/data/clips.bin")
+    json.dump(info, open(f"{OUT}/data/clips.json", "w"), separators=(",", ":"))
+
+
+if not WANT or "clips" in WANT:
+    capture()
+for avatar in [w for w in WANT if w != "clips"] or (PEOPLE if not WANT else []):
+    convert(avatar)
