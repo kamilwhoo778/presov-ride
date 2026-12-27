@@ -109,9 +109,9 @@ export class BikeModel {
   // Contact points for the rider.
   ride(s, look) {
     const F = this.node.fork.home, C = this.node.crank.home, spin = qaxis(0, 0, 1, -s.crank)
-    const grips = [-1, 1].map((side) => { const g = qrot(this.fork, [GRIP[0] - F[0], GRIP[1] - F[1], GRIP[2] * side - F[2]]); return this.world([g[0] + F[0] - 0.045, g[1] + F[1] + 0.035, g[2] + F[2]]) })
+    const grips = [-1, 1].map((side) => { const g = qrot(this.fork, [GRIP[0] - F[0], GRIP[1] - F[1], GRIP[2] * side - F[2]]); return this.world([g[0] + F[0] - 0.07, g[1] + F[1] - 0.05, g[2] + F[2]]) })
     const pedals = ["left", "right"].map((n, k) => { const h = qrot(spin, this.node[n].home), a = qrot(qaxis(0, 0, 1, -this.tilt[k]), SOLE); return this.world([C[0] + h[0] + a[0], C[1] + h[1] + a[1], C[2] + h[2] + (k ? 0.035 : -0.035)]) })
     const face = qmul(this.q, qaxis(0, 1, 0, Math.PI / 2)), bob = 0.006 * s.effort * Math.sin(s.crank * 2)
-    return { seat: this.raw([SEAT[0], SEAT[1] + bob, SEAT[2]]), q: face, bend: 0.36 + 0.1 * s.effort, steer: -s.steer, look, lean: s.lean, pedals, grips, foot: this.tilt, hands: qmul(face, qaxis(0, 1, 0, -s.steer)) }
+    return { seat: this.raw([SEAT[0], SEAT[1] + bob, SEAT[2]]), q: face, bend: 0.17 + 0.09 * s.effort, steer: -s.steer, look, lean: s.lean, pedals, grips, foot: this.tilt, hands: qmul(face, qaxis(0, 1, 0, -s.steer)) }
   }
 }

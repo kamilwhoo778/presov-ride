@@ -15,6 +15,7 @@ export class Eye {
     const cam = this.entity.camera, first = s.riding && this.first, wide = Math.min(1, s.speed / 9)
     let fov = first ? 66 + wide * 7 : 52 + wide * 7
     if (innerWidth < innerHeight) fov += 12
+    cam.nearClip = first ? 0.36 : 0.08
     this.fov = mix(this.fov, fov, damp(dt, 4)); cam.fov = this.fov
     if (first) {
       // The head stays level and looks a little into the turn; the mouse looks around and drifts home again.
@@ -22,9 +23,9 @@ export class Eye {
       if (this.idle > 1.2) { this.side *= 1 - damp(dt, 2.2); this.pitch = mix(this.pitch, 0.1, damp(dt, 2)) }
       this.side = Math.max(-1.9, Math.min(1.9, this.side)); this.yaw = wrap(s.yaw + this.side)
       const y = this.yaw + this.back * 2.6 + s.turn * 0.1, bump = s.speed * 0.0011 * (Math.sin(this.time * 31) + Math.sin(this.time * 47.3))
-      const e = qrot(s.quat, [-0.12, 1.62, 0])
+      const e = qrot(s.quat, [-0.2, 1.62, 0])
       this.entity.setPosition(s.x + e[0], s.y + e[1] + bump, s.z + e[2])
-      this.aim(y, this.pitch + 0.16, -s.lean * 0.45)
+      this.aim(y, this.pitch + 0.3, -s.lean * 0.3)
       this.pos = null
       return
     }

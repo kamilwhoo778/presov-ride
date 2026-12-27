@@ -60,7 +60,7 @@ export function trees() {
   }
   { // Low juniper and flowers.
     const r = random(31), leaf = new Mesh()
-    for (let i = 0; i < 46; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 1.1, d = [Math.cos(a) * q, 0.12 + (1.25 - q) * 0.42, Math.sin(a) * q]; card(leaf, d, 0.75, [d[0] * 0.5, 0.85, d[2] * 0.5], 3, [0.75, 0.95, 0.62].map((v) => v * (0.6 + r() * 0.4)), r, [Math.cos(a), 0.35, Math.sin(a)]) }
+    for (let i = 0; i < 80; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 1.1, d = [Math.cos(a) * q, 0.12 + (1.25 - q) * 0.42, Math.sin(a) * q]; card(leaf, d, 0.5, [d[0] * 0.5, 0.85, d[2] * 0.5], 3, [0.5, 0.62, 0.46].map((v) => v * (0.7 + r() * 0.3)), r, [Math.cos(a), 0.35, Math.sin(a)]) }
     out.juniper = { leaf }
     const cone = new Mesh(), pot = new Mesh()
     pot.lathe(0, 0, 0, [[0.34, 0], [0.42, 0.42], [0.46, 0.44], [0.46, 0.5], [0, 0.5]], 14, [0.33, 0.3, 0.27])

@@ -338,7 +338,7 @@ export class Rig {
   // Hand on a grip: palm down, fingers forward. Hand bones point along local X with the palm facing local -Z side.
   handRest(k) {
     const s = k ? -1 : 1
-    return qmul(qaxis(0, 1, 0, -PI / 2 + 0.25 * s), qaxis(1, 0, 0, k ? -PI / 2 : PI / 2))
+    return qmul(qaxis(1, 0, 0, 0.22), qaxis(0, 1, 0, -PI / 2 + 0.25 * s))
   }
   curl() {
     for (const side of ["L", "R"]) for (let f = 1; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {

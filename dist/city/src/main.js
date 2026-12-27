@@ -117,11 +117,12 @@ async function main() {
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })
   addEventListener("resize", () => view.resize())
   canvas.addEventListener("webglcontextlost", () => fail(new Error("The graphics card stopped responding. Please reload the page.")))
-  app.on("update", frame)
+  let frozen = false
+  app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
   window.game = { hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, input, frame }
-  window.lab = { ...window.game, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
+  window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
 function furnish(app, city, world, mats) {
