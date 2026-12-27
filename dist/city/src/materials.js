@@ -192,24 +192,49 @@ float roomHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758
 void getAlbedo() {
   // The room behind the pane, found by following the line of sight into a box.
   vec3 c = saturate(vVertexColor.rgb), n = normalize(dVertexNormalW), t = vec3(n.z, 0.0, -n.x), ray = -dViewDirW;
-  bool shop = vPositionW.y < 3.7;
-  vec3 size = shop ? vec3(3.4, 3.7, 3.0) : vec3(2.6, 3.6, 2.8);
-  vec2 q = vec2(dot(vPositionW, t), shop ? vPositionW.y : vPositionW.y - 3.7), cell = floor(q / size.xy), p = q - cell * size.xy;
+  bool shop = c.b > 0.95;
+  float kind = floor(c.r * 8.0), ground = shop ? c.g * 2.0 : 0.0;
+  vec3 size = shop ? vec3(kind == 2.0 ? 4.6 : 3.4, 3.7, 3.4) : vec3(2.6, 3.6, 2.8);
+  vec2 q = vec2(dot(vPositionW, t), vPositionW.y - ground - (shop ? 0.0 : 3.7)), cell = floor(q / size.xy);
+  if (shop) cell.y = 0.0;
+  vec2 p = q - cell * size.xy;
   vec3 d = vec3(dot(ray, t), ray.y, max(dot(ray, -n), 0.05));
   vec3 far = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y), size.z / d.z);
   float k = min(far.x, min(far.y, far.z)), id = roomHash(cell + floor(vPositionW.xz * 0.05));
   vec3 h = vec3(p, 0.0) + d * k;
+  bool cafe = kind == 2.0, wear = kind == 3.0, desk = kind == 4.0, white = kind == 5.0, salon = kind == 6.0, shut = kind == 7.0;
   vec3 tone = mix(vec3(0.30, 0.26, 0.21), vec3(0.24, 0.26, 0.27), id);
-  if (k == far.y) tone = d.y > 0.0 ? vec3(0.5, 0.47, 0.42) + 2.2 * smoothstep(0.24, 0.06, length(fract(vec2(h.x / 1.13, h.z / 1.0)) - 0.5)) * (shop ? 1.0 : 0.0) : vec3(0.15, 0.10, 0.07);
-  else if (shop) {
-    // Shelves with goods along the walls.
-    float along = k == far.z ? h.x : h.z, step_ = id < 0.4 ? 0.11 : id < 0.7 ? 0.27 : 0.6, tall = id < 0.7 ? 0.46 : 1.15, row = h.y / tall;
-    vec2 item = vec2(floor(along / step_), floor(row));
-    float r1 = roomHash(item + id * 31.0), top = 0.35 + 0.5 * roomHash(item + 7.7);
-    vec3 goods = mix(vec3(0.08 + 0.42 * r1), vec3(r1, roomHash(item + 1.3), roomHash(item + 2.9)) * 0.45, 0.45);
-    if (h.y < 2.35) tone = fract(row) < 0.09 ? vec3(0.34, 0.27, 0.2) : fract(row) < top && fract(along / step_) > (id < 0.4 ? 0.1 : 0.32) ? goods * tone * 2.6 : tone * 0.55;
+  if (shop) tone = cafe ? vec3(0.34, 0.21, 0.12) : wear ? vec3(0.42, 0.39, 0.35) : desk ? vec3(0.46, 0.47, 0.48) : white ? vec3(0.62, 0.62, 0.6) : salon ? vec3(0.5, 0.46, 0.43) : tone;
+  float light = 0.0;
+  if (k == far.y) {
+    if (d.y > 0.0) { tone = shop ? tone * 0.9 + 0.12 : vec3(0.5, 0.47, 0.42); light = shop && !shut ? smoothstep(0.24, 0.06, length(fract(vec2(h.x / 1.13, h.z / 1.0)) - 0.5)) : 0.0; }
+    else tone = cafe || !shop ? vec3(0.15, 0.10, 0.07) : vec3(0.3, 0.28, 0.25);
+  } else if (shop && !shut) {
+    float along = k == far.z ? h.x : h.z, w = kind == 1.0 ? 0.05 : cafe ? 0.09 : wear ? 0.075 : white ? 0.13 : 0.24, tall = wear ? 1.25 : white ? 0.34 : 0.42;
+    float row = (h.y - (cafe ? 1.15 : 0.1)) / tall;
+    vec2 item = vec2(floor(along / w), floor(row));
+    float r1 = roomHash(item + id * 31.0), r2 = roomHash(item + 1.3), r3 = roomHash(item + 2.9), top = wear ? 0.62 + 0.25 * r2 : cafe ? 0.72 : 0.45 + 0.42 * roomHash(item + 7.7), gap = fract(along / w), up = fract(row);
+    vec3 goods = mix(vec3(0.1 + 0.45 * r1), vec3(r1, r2, r3) * 0.55, wear ? 0.55 : 0.4);
+    if (cafe) goods = mix(vec3(0.05, 0.1, 0.05), vec3(0.32, 0.12, 0.05), r1) * (up > 0.5 ? smoothstep(0.42, 0.3, abs(gap - 0.5)) * 0.6 + 0.4 : 1.0);
+    if (white) goods = mix(vec3(0.75), goods, 0.55);
+    bool rack = row > 0.0 && h.y < (cafe ? 2.35 : 2.5) && !(cafe && k != far.z);
+    if (desk || salon) {
+      // Posters, or mirrors over a counter.
+      float u = fract(along / 1.25); bool frame = u > 0.14 && u < 0.86 && h.y > (salon ? 0.95 : 1.1) && h.y < 2.25;
+      if (frame) tone = salon ? vec3(0.62, 0.64, 0.66) * (0.7 + 0.3 * h.y / 2.2) : mix(vec3(0.12, 0.25, 0.42), vec3(0.72, 0.5, 0.25), clamp((h.y - 1.1) + 0.5 * roomHash(vec2(floor(along / 1.25), id)) - 0.3, 0.0, 1.0));
+      else if (h.y < 0.9) tone *= 0.55;
+    } else if (rack) tone = up < 0.05 ? tone * 1.25 : up < top && gap > (kind == 1.0 ? 0.06 : 0.14) ? goods : tone * 0.6;
+    // Tables and chairs, or a counter, halfway into the room.
+    float kz = size.z * (cafe ? 0.45 : 0.3) / d.z; vec3 m = vec3(p, 0.0) + d * kz;
+    if (kz < k && m.y > 0.0) {
+      float s = fract(m.x / 1.5) - 0.5;
+      if (cafe && (abs(m.y - 0.74) < 0.02 && abs(s) < 0.24 || m.y < 0.74 && abs(s) < 0.015 || m.y < 0.9 && abs(abs(s) - 0.36) < 0.018)) { tone = vec3(0.12, 0.07, 0.04); k = kz; }
+      if (cafe && length(vec2(s * 1.5, m.y - 1.95)) < 0.09) { light = 1.0; k = kz; }
+      if (!cafe && id > 0.45 && m.y < 1.0 && m.x > 0.7 && m.x < 2.7) { tone = m.y > 0.95 ? vec3(0.5) : (wear || white ? vec3(0.45, 0.43, 0.4) : vec3(0.24, 0.17, 0.11)); k = kz; }
+      h = vec3(p, 0.0) + d * k;
+    }
   }
-  tone *= (shop ? 0.5 : 0.2) * exp(-h.z * (shop ? 0.18 : 0.5));
+  tone = tone * (shop ? (shut ? 0.16 : cafe ? 0.7 : 0.55) : 0.2) * exp(-h.z * (shop ? 0.16 : 0.5)) + light * (cafe ? vec3(1.6, 1.0, 0.5) : vec3(1.1, 1.05, 0.95));
   float curtain = shop ? 0.0 : smoothstep(0.18, 0.55, c.r) * step(0.32, fract(q.x * 0.31 + c.g * 7.0));
   float fold = 0.82 + 0.18 * sin(q.x * 42.0 + sin(q.y * 1.3) * 1.5);
   dAlbedo = mix(tone, c * fold * 0.55, curtain);

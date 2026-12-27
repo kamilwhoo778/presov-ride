@@ -21,6 +21,8 @@ Engine and libraries
   PlayCanvas, MIT licence, https://github.com/playcanvas/engine
   earcut, ISC licence, https://github.com/mapbox/earcut
 
+The fountain, its figures and the park were modelled from photographs on
+Wikimedia Commons and aerial imagery. Sign colours follow the shops' own logos.
 House fronts were modelled by hand from photographs on Wikimedia Commons and
 colours measured on aerial imagery. No photograph is included in the game.
 Shop names come from OpenStreetMap and may be out of date.

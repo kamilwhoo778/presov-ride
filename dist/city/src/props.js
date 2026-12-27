@@ -278,7 +278,7 @@ export function monuments(out, world, bust) {
 }
 
 // ---- Signs: one canvas for all shop names on the street.
-export function signAtlas() {
+export function signAtlas(brands = {}) {
   const c = document.createElement("canvas"), W = (c.width = 3072), H = (c.height = 3072), g = c.getContext("2d"), cols = 8, w = W / cols, h = Math.floor(w / 6), rows = Math.floor(H / h), map = new Map()
   g.fillStyle = "#ddd"; g.fillRect(0, 0, W, H)
   const styles = [["#26231f", "#f1e7cf", "600", "Georgia,serif"], ["#f3efe5", "#29363f", "700", "Helvetica,Arial,sans-serif"], ["#1f3b32", "#efe2b8", "600", "Georgia,serif"], ["#5e1f1d", "#f7ead6", "700", "Helvetica,Arial,sans-serif"], ["#e9dfca", "#6a2a1e", "italic 600", "Georgia,serif"], ["#2b4257", "#f4f1ea", "600", "Helvetica,Arial,sans-serif"], ["#3a2c22", "#e8c98c", "600", "Georgia,serif"]]
@@ -287,7 +287,14 @@ export function signAtlas() {
     if (!map.has(key)) {
       const i = map.size % (cols * rows), x = (i % cols) * w, y = Math.floor(i / cols) * h
       let s = 0; for (const ch of key) s = (s * 31 + ch.charCodeAt(0)) >>> 0
-      const [bg, fg, weight, font] = /pharmacy/.test(kind) ? ["#f4f6f2", "#1b7a45", "700", "Helvetica,Arial,sans-serif"] : styles[s % styles.length]
+      let [bg, fg, weight, font] = /pharmacy/.test(kind) ? ["#f4f6f2", "#1b7a45", "700", "Helvetica,Arial,sans-serif"] : styles[s % styles.length]
+      const own = brands[name]
+      if (own) {
+        // The company's own colour: as the board, or as the lettering on a pale one.
+        const [R, G, B] = [1, 3, 5].map((k) => parseInt(own.slice(k, k + 2), 16)), lum = (R * 0.3 + G * 0.59 + B * 0.11) / 255
+        if (lum > 0.6) { bg = own; fg = "#1c1b1a" } else if (s % 2 && lum > 0.12) { bg = "#f5f3ee"; fg = own } else { bg = own; fg = "#fbfaf6" }
+        weight = "700"; font = s % 5 ? "Helvetica,Arial,sans-serif" : font
+      }
       g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, w - 12, h - 12); g.globalAlpha = 1
       let size = 38; const text = key.split(" - ")[0]
       do { g.font = `${weight} ${size}px ${font}`; size -= 2 } while (g.measureText(text).width > w - 34 && size > 12)

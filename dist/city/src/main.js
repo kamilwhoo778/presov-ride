@@ -25,9 +25,9 @@ async function main() {
   const chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guessLevel()
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 52)})` }
-  const [city, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const [city, brands, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
-  const atlas = props.signAtlas(), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
+  const atlas = props.signAtlas(brands), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
   addCollector(app, mesh, mats)
   furnish(app, city, world, mats, bust)

@@ -1,5 +1,5 @@
 // Burgher-house façades: walls with real openings, frames, sills, pediments, shopfronts and cornices.
-import { random } from "./geometry.js"
+import { random, raise } from "./geometry.js"
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export const shade = (c, k) => c.map((v) => Math.max(0, Math.min(1, v * k)))
@@ -83,10 +83,13 @@ export function pierced(f, m, u0, u1, v0, v1, o, depth, col, reveal = col, d = 0
   m.quad(f.p(o.u0, o.v0, d), f.p(o.u1, o.v0, d), f.p(o.u1, o.v0, d - depth), f.p(o.u0, o.v0, d - depth), reveal)
   return top
 }
+// What a shop window shows: goods, books, bar, clothes, office, white shelves, salon, nothing.
+const TRADE = [[1, /book|station|copy|religion|kiosk|music/], [2, /cafe|restaurant|bar|pub|nightclub|wine|alcohol|fast_food|ice_cream|confection|pastry|bakery|deli/], [3, /clothes|shoes|household_linen|sewing|tailor|outdoor|baby/], [4, /bank|travel|office|pawn|estate|insurance|bureau|doors|laundry/], [5, /optic|pharmacy|cosmet|chemist|jewel|perfum|health|mobile|electronics|cannabis|e-cig/], [6, /beauty|hair|massage|tattoo|clinic|doctor|dentist/]]
+export const trade = (kind) => (TRADE.find(([, re]) => re.test(kind || "")) || [0])[0]
 export function glazing(f, out, o, top, d, col, r, opt = {}) {
   const glass = out.get("glass"), paint = out.get("paint")
   // Tint varies per window: dark rooms, pale curtains.
-  const k = r(), tint = opt.shop ? [0.32, 0.3, 0.27] : k < 0.3 ? [0.75, 0.72, 0.66] : k < 0.5 ? [0.5, 0.46, 0.4] : [0.2, 0.22, 0.24]
+  const k = r(), tint = opt.shop ? [Math.pow((opt.kind + 0.5) / 8, 1 / 2.2), Math.pow(Math.min(1, raise.y / 2), 1 / 2.2), 1] : k < 0.3 ? [0.75, 0.72, 0.66] : k < 0.5 ? [0.5, 0.46, 0.4] : [0.2, 0.22, 0.24]
   f.fan(glass, [[o.u0, o.v0], [o.u1, o.v0], ...top.slice().reverse()], d, tint, (u, v) => [(u - o.u0) / (o.u1 - o.u0), (v - o.v0) / (o.v1 - o.v0)])
   const t = opt.t || 0.07, z = d + 0.035, lo = top[0][1], w = o.u1 - o.u0
   f.block(paint, o.u0, o.u0 + t, o.v0, lo, d, z, col)
@@ -197,6 +200,7 @@ export function streetFront(f, out, s, sign) {
   if (w < 1.4) { f.rect(m, 0, w, 0, H, 0, wall); cornice(f, out, 0, w, H, trim, false); return }
   const own = s.bays && w > s.width * 0.8, n = Math.max(1, own ? s.bays : Math.round(w / s.bay)), bw = w / n
   const gate = s.gate ?? (w > 7 ? (r() < 0.5 ? 0 : n - 1) : -1), shops = s.shops.slice()
+  let trading = shops.length ? trade(shops[0][1]) : 7
   const ground = s.ground, stone = shade(mix(wall, [0.55, 0.53, 0.5], 0.75), 0.85)
   for (let i = 0; i < n; i++) {
     const a = i * bw, b = a + bw, c = (a + b) / 2
@@ -217,11 +221,11 @@ export function streetFront(f, out, s, sign) {
       const isDoor = (i + (gate === 0 ? 1 : 0)) % 3 === 1 || n === 1, h = isDoor ? Math.min(0.62, bw * 0.4) : Math.min(bw * 0.37, 1.15)
       o = { u0: c - h, u1: c + h, v0: isDoor ? 0.02 : 0.55, v1: gh - 1.02, arch: s.arch ? 0.8 : 0 }
       top = pierced(f, m, a, b, 0, gh, o, 0.28, ground)
-      const col = r() < 0.6 ? s.wood : DARK
-      glazing(f, out, o, top, -0.25, col, r, { shop: true, t: isDoor ? 0.11 : 0.08, parts: isDoor ? 1 : h > 0.9 ? 2 : 1, cross: isDoor ? 0.8 : 0 })
+      const col = r() < 0.6 ? s.wood : DARK, shop = shops.length && !isDoor ? shops.shift() : null
+      if (shop) trading = trade(shop[1])
+      glazing(f, out, o, top, -0.25, col, r, { shop: true, kind: trading, t: isDoor ? 0.11 : 0.08, parts: isDoor ? 1 : h > 0.9 ? 2 : 1, cross: isDoor ? 0.8 : 0 })
       if (isDoor) f.block(out.get("paint"), o.u0 + 0.1, o.u1 - 0.1, 0.02, 0.5, -0.25, -0.2, col)
       surround(f, m, o, top, trim, "none", !isDoor)
-      const shop = shops.length && !isDoor ? shops.shift() : null
       if (shop && sign) {
         const uv = sign(shop[0], shop[1]), width = Math.min(bw * 0.92, 2.9), h2 = width / 6
         f.block(out.get("paint"), c - width / 2 - 0.04, c + width / 2 + 0.04, gh - 0.86, gh - 0.86 + h2 + 0.06, 0, 0.07, DARK)
