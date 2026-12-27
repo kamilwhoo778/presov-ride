@@ -186,7 +186,7 @@ export function describe(b) {
     r, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, garden: b.flowers, shops: b.shops || [], rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
@@ -263,11 +263,27 @@ export function streetFront(f, out, s, sign) {
   // Painted corner blocks when there are no pilasters.
   else if (s.rusticated) for (let v = gh + 0.2, k = 0; v < H - 0.7; v += 0.36, k++) { const q = k % 2 ? 0.34 : 0.5; f.block(m, 0, q, v, v + 0.32, 0, 0.03, trim); f.block(m, w - q, w, v, v + 0.32, 0, 0.03, trim) }
   if (s.balcony !== undefined && w > s.width * 0.8 && n > 1) balcony(f, out, (s.balcony + 0.02) * bw - 0.1, (s.balcony + 0.98) * bw + 0.1, gh + 0.72, trim)
+  if (s.oriel !== undefined && w > s.width * 0.8) oriel(f, out, (s.oriel + 0.5) * bw, Math.min(bw * 0.92, 2.5), gh + 0.35, Math.min(H - 0.55, gh + 3.35), wall, trim, s.frame || [0.25, 0.18, 0.13], r)
   cornice(f, out, 0, w, H, trim, r() < 0.6)
   if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
   // Downpipe at one side.
   const u = r() < 0.5 ? 0.12 : w - 0.12
   out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
+}
+// Bay window on a tapering base, three glazed sides and a small sheet roof.
+function oriel(f, out, c, w, v0, v1, wall, trim, frame, r) {
+  const m = out.get("plaster"), d = 0.85, q = w * 0.27, plan = [[c - w / 2, 0], [c - w / 2 + q, d], [c + w / 2 - q, d], [c + w / 2, 0]]
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = [plan[i], plan[i + 1]], A = f.p(a[0], 0, a[1]), B = f.p(b[0], 0, b[1]), g = new Frame([A[0], A[2]], [B[0], B[2]]), o = { u0: 0.14, u1: g.w - 0.14, v0: v0 + 0.95, v1: v1 - 0.5, arch: 0 }
+    glazing(g, out, o, pierced(g, m, 0, g.w, v0, v1, o, 0.12, trim), -0.1, frame, r)
+    g.block(m, 0.1, g.w - 0.1, v0 + 0.2, v0 + 0.8, 0, 0.05, wall)
+    for (const [y0, y1, e] of [[v0 - 0.05, v0 + 0.1, 0.1], [v0 + 0.85, v0 + 0.95, 0.09], [v1 - 0.15, v1, 0.16]]) g.block(m, -0.04, g.w + 0.04, y0, y1, 0, e, trim)
+    for (let k = 0; k < 5; k++) {
+      const s = (t, p) => { const z = Math.sqrt(1 - t * t); return f.p(c + (p[0] - c) * (0.35 + 0.65 * z), v0 - t * 0.95, p[1] * z) }, t0 = k / 5, t1 = (k + 1) / 5
+      m.quad(s(t1, a), s(t1, b), s(t0, b), s(t0, a), wall)
+    }
+    out.get("sheet").tri(f.p(a[0], v1, a[1] + (a[1] ? 0.12 : 0)), f.p(b[0], v1, b[1] + (b[1] ? 0.12 : 0)), f.p(c, v1 + 0.6, 0), [f.n[0] * 0.5, 0.86, f.n[1] * 0.5], [[0, 0], [1, 0], [0.5, 1]], [0.24, 0.2, 0.18])
+  }
 }
 export function cornice(f, out, u0, u1, H, trim, dentils) {
   const m = out.get("plaster")

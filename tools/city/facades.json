@@ -7,9 +7,10 @@
 "t": "#f4e8c8",
 "ped": "flat",
 "fr": "#5b3826",
-"arch": 0,
-"gate": 0,
-"rust": true
+"arch": 0.35,
+"gate": 2,
+"rust": true,
+"bays": 3
 },
 "4": {
 "levels": 2,
@@ -17,7 +18,8 @@
 "t": "#f4e8c8",
 "ped": "flat",
 "fr": "#5b3826",
-"rust": true
+"rust": true,
+"bays": 3
 },
 "6": {
 "levels": 2,
@@ -38,11 +40,14 @@
 "c": "#d8d77e",
 "t": "#eef0c0",
 "ped": "flat",
-"fr": "#8c2f24"
+"fr": "#8c2f24",
+"bays": 3
 },
 "7": {
 "levels": 2,
-"c": "#eee4cc"
+"c": "#eee4cc",
+"bays": 3,
+"ped": "flat"
 },
 "9": {
 "levels": 2,
@@ -50,21 +55,26 @@
 },
 "8": {
 "levels": 2,
-"c": "#d5d9da",
-"t": "#f3f0e8",
-"gate": 1,
-"wood": "#4a4038"
+"c": "#a9adb0",
+"t": "#d3d6d8",
+"gate": 5,
+"wood": "#33271f",
+"gc": "#8f9498",
+"bays": 6,
+"ped": "flat",
+"fr": "#3b3c3e"
 },
 "10": {
 "levels": 2,
-"c": "#efc3bf",
+"c": "#eee3df",
 "t": "#f3f0e8",
 "ped": "tri",
 "fr": "#5b3826",
 "attic": "baroque",
-"gate": 2,
-"bays": 3,
-"rust": false
+"gate": 1,
+"bays": 2,
+"rust": false,
+"gc": "#efbdb9"
 },
 "11": {
 "levels": 2,
@@ -73,10 +83,11 @@
 },
 "12": {
 "levels": 2,
-"c": "#e4ddd0",
+"c": "#c9a676",
 "gate": 2,
 "wood": "#7b1c1c",
-"bays": 3
+"bays": 3,
+"gc": "#e6e0d4"
 },
 "14": {
 "levels": 2,
@@ -94,8 +105,11 @@
 },
 "17": {
 "levels": 2,
-"c": "#e2dcc6",
-"attic": "baroque"
+"c": "#dcd6c0",
+"attic": "baroque",
+"t": "#ece8d8",
+"bays": 6,
+"balcony": 0
 },
 "18": {
 "levels": 2,
@@ -111,15 +125,22 @@
 },
 "19": {
 "levels": 2,
-"c": "#e2dcc4",
-"t": "#f3f0e8",
-"ped": "flat"
+"c": "#d9735c",
+"t": "#f0d3c4",
+"ped": "flat",
+"bays": 3,
+"fr": "#8c2f24"
 },
 "20": {
 "levels": 2,
-"c": "#cf9a5c",
-"t": "#f1ead8",
-"rust": true
+"c": "#b88c52",
+"t": "#f3eee2",
+"rust": true,
+"bays": 6,
+"ped": "tri",
+"band": 1,
+"fr": "#4b3a28",
+"gh": 4.3
 },
 "21": {
 "levels": 2,
@@ -127,7 +148,9 @@
 "t": "#f3f0e8",
 "ped": "flat",
 "fr": "#f3f0e8",
-"rc": "#b8453a"
+"rc": "#b8453a",
+"bays": 6,
+"balcony": 5
 },
 "22": {
 "levels": 2,
@@ -143,22 +166,25 @@
 "fr": "#8c2f24",
 "arch": 0.35,
 "gate": 0,
-"dormers": 4,
-"ped": "none"
+"ped": "none",
+"bays": 6
 },
 "24": {
 "levels": 2,
 "c": "#c98a5a",
 "t": "#d9a878",
 "fr": "#5b3826",
-"ped": "none"
+"ped": "none",
+"bays": 4,
+"gate": 1
 },
 "25": {
-"levels": 3,
-"c": "#aebbae",
-"t": "#c8d0c4",
-"ped": "none",
-"ped2": "none"
+"levels": 2,
+"c": "#d9cfba",
+"t": "#e9e2d2",
+"ped": "flat",
+"bays": 3,
+"fr": "#8c3a24"
 },
 "26": {
 "levels": 2,
@@ -166,8 +192,9 @@
 },
 "27": {
 "levels": 2,
-"c": "#eadfc4",
-"arch": 0.35
+"c": "#dfd3bd",
+"arch": 0.35,
+"bays": 3
 },
 "28": {
 "levels": 2,
@@ -196,7 +223,8 @@
 "fr": "#7a2230",
 "attic": "crown",
 "ped": "flat",
-"bays": 4
+"bays": 4,
+"gate": 3
 },
 "40": {
 "levels": 2,
@@ -212,9 +240,15 @@
 },
 "46": {
 "levels": 2,
-"c": "#e9cbbb",
-"t": "#f3f0e8",
-"attic": "crown"
+"c": "#f1ece6",
+"t": "#d8b2a0",
+"attic": "crown",
+"bays": 3,
+"gate": 2,
+"arch": 0.35,
+"ped": "flat",
+"gc": "#f1ece6",
+"fr": "#6d4632"
 },
 "48": {
 "levels": 2,
@@ -222,7 +256,9 @@
 "t": "#f7f6f2",
 "arch": 0.35,
 "ped": "none",
-"fr": "#4b4f57"
+"fr": "#4b4f57",
+"bays": 6,
+"gate": 0
 },
 "50": {
 "levels": 3,
@@ -236,7 +272,8 @@
 "ped": "tri",
 "wood": "#9a5a28",
 "fr": "#5b3826",
-"gh": 4.3
+"gh": 4.3,
+"bays": 4
 },
 "54": {
 "levels": 3,
@@ -256,9 +293,8 @@
 "gc": "#d9a14e",
 "flowers": 1,
 "fr": "#5b3826",
-"gate": 1,
-"bays": 2,
-"bay": 4,
+"gate": 2,
+"bays": 3,
 "wood": "#33241a"
 },
 "60": {
@@ -281,11 +317,14 @@
 "c": "#e8c7ae"
 },
 "65": {
-"levels": 3,
-"c": "#cfccc2",
-"t": "#e4e1d6",
+"levels": 2,
+"c": "#bfbab0",
+"t": "#dad6ca",
 "attic": "crown",
-"ped": "key"
+"ped": "key",
+"bays": 3,
+"arch": 0.3,
+"gh": 4.2
 },
 "66": {
 "levels": 2,
@@ -304,7 +343,8 @@
 "ped": "arc",
 "band": 1,
 "pil": 1,
-"fr": "#7a4030"
+"fr": "#7a4030",
+"bays": 7
 },
 "68": {
 "levels": 2,
@@ -320,7 +360,8 @@
 "t": "#efd9cc",
 "ped": "tri",
 "fr": "#e6e0d4",
-"gate": 0
+"gate": 0,
+"bays": 4
 },
 "70": {
 "levels": 2,
@@ -331,30 +372,39 @@
 "c": "#e5bd7c",
 "t": "#f4e6c6",
 "ped": "flat",
-"balcony": 1
+"balcony": 1,
+"bays": 5
 },
 "72": {
 "levels": 2,
-"c": "#e07a3c",
-"t": "#f0b27a",
+"c": "#eac09a",
+"t": "#f4dfc0",
 "arch": 0.9,
-"ped": "none"
+"ped": "none",
+"attic": "wave",
+"bays": 4,
+"fr": "#3b332c",
+"gc": "#efd3a8",
+"uh": 4.0
 },
 "74": {
-"levels": 2,
-"c": "#eac296",
-"t": "#f5e0be",
-"attic": "wave",
-"ped": "tri",
+"levels": 3,
+"c": "#ead3a4",
+"t": "#f6ead0",
+"attic": "baroque",
+"ped": "none",
 "fr": "#5b3826",
-"bays": 4
+"bays": 4,
+"ped2": "none"
 },
 "75": {
 "levels": 2,
 "c": "#d98d84",
 "t": "#eed2c6",
 "ped": "flat",
-"fr": "#f3f0e8"
+"fr": "#f3f0e8",
+"bays": 9,
+"balcony": 4
 },
 "76": {
 "levels": 2,
@@ -362,23 +412,31 @@
 "t": "#f2e8d2",
 "attic": "arc",
 "ped": "flat",
-"fr": "#4a4440"
+"fr": "#4a4440",
+"bays": 3,
+"oriel": 2,
+"gate": 2,
+"gc": "#efeadd",
+"wood": "#4a2c1c"
 },
 "77": {
 "levels": 2,
-"c": "#dfe0d4",
+"c": "#e2dcc8",
 "t": "#f3f0e8",
-"ped": "flat"
+"ped": "flat",
+"bays": 8
 },
 "78": {
 "levels": 2,
-"c": "#e7c0a4",
-"t": "#f0dcc4",
-"attic": "arc",
-"gate": 2,
+"c": "#cfe0d2",
+"t": "#eef3ea",
+"gate": 1,
 "bays": 3,
 "wood": "#4a2c1c",
-"gc": "#ece5d6"
+"gc": "#dfe9df",
+"dormers": 2,
+"fr": "#7a3226",
+"ped": "none"
 },
 "79": {
 "levels": 2,
@@ -387,7 +445,9 @@
 "ped": "none",
 "fr": "#5b3826",
 "dormers": 3,
-"rc": "#6a625c"
+"rc": "#6a625c",
+"bays": 8,
+"gate": 3
 },
 "80": {
 "levels": 2,
@@ -400,11 +460,12 @@
 },
 "82": {
 "levels": 2,
-"c": "#c9c5ba",
+"c": "#d2cfc6",
 "t": "#dedacd",
 "attic": "crown",
 "arch": 0.5,
-"ped": "none"
+"ped": "none",
+"bays": 3
 },
 "84": {
 "levels": 2,
@@ -412,7 +473,8 @@
 "t": "#ead6b8",
 "attic": "crown",
 "ped": "none",
-"fr": "#5b3826"
+"fr": "#5b3826",
+"bays": 3
 },
 "81": {
 "levels": 2,
@@ -435,20 +497,21 @@
 },
 "86": {
 "levels": 2,
-"c": "#eceae2",
-"t": "#d9d5ca",
+"c": "#efece6",
+"t": "#dcc4b8",
 "attic": "crown",
 "arch": 0.9,
 "ped": "key",
 "band": 1,
 "fr": "#5a5148",
 "gate": 3,
-"bays": 7,
-"ground": "windows"
+"bays": 8,
+"ground": "windows",
+"oriel": 5
 },
 "88": {
 "levels": 2,
-"c": "#e6e2d6",
+"c": "#ece8df",
 "t": "#f3f0e8",
 "attic": "crown",
 "ground": "windows"
@@ -460,10 +523,10 @@
 "attic": "wave",
 "ped": "none",
 "fr": "#5b3826",
-"balcony": 2,
-"bays": 6,
+"balcony": 1,
+"bays": 4,
 "ground": "windows",
-"gate": 2
+"gate": 1
 },
 "92": {
 "levels": 2,
@@ -479,19 +542,24 @@
 "c": "#eadb9c",
 "t": "#f4ecca",
 "dormers": 3,
-"ped": "key"
+"ped": "key",
+"bays": 4,
+"gate": 2,
+"arch": 0.35
 },
 "98": {
 "levels": 2,
-"c": "#b9b7b0",
-"t": "#d2d0c8",
-"ped": "tri"
+"c": "#aeaca6",
+"t": "#cfcdc6",
+"ped": "none",
+"bays": 3
 },
 "97": {
 "levels": 2,
 "c": "#e6bb3c",
 "t": "#f0d684",
-"balcony": 2
+"balcony": 2,
+"bays": 5
 },
 "99": {
 "levels": 2,
@@ -520,7 +588,8 @@
 "c": "#bccfe0",
 "t": "#eef2f5",
 "ped": "flat",
-"fr": "#f3f0e8"
+"fr": "#f3f0e8",
+"bays": 6
 },
 "105": {
 "levels": 2,
@@ -550,7 +619,7 @@
 "t": "#f2f1ee",
 "ped": "arc",
 "balcony": 3,
-"bays": 6,
+"bays": 7,
 "arch": 0.5
 },
 "119": {
@@ -560,7 +629,8 @@
 "arch": 0.8,
 "ped": "none",
 "fr": "#6b3b22",
-"dormers": 2
+"dormers": 2,
+"bays": 5
 },
 "118": {
 "levels": 2,
@@ -570,7 +640,8 @@
 "dormers": 2,
 "arch": 0.35,
 "ped": "key",
-"bays": 3
+"bays": 3,
+"gate": 2
 },
 "120": {
 "levels": 2,
@@ -595,7 +666,8 @@
 },
 "123": {
 "levels": 2,
-"c": "#ecebe2"
+"c": "#ecebe0",
+"bays": 3
 },
 "124": {
 "levels": 2,
@@ -621,7 +693,7 @@
 "fr": "#f3f0e8",
 "attic": "wave",
 "dormers": 0,
-"bays": 7,
+"bays": 9,
 "band": 1
 },
 "131": {
@@ -634,7 +706,8 @@
 "t": "#f3f0e8",
 "rc": "#c0413c",
 "ped": "none",
-"fr": "#5b3826"
+"fr": "#5b3826",
+"bays": 8
 },
 "135": {
 "levels": 2,
@@ -643,7 +716,8 @@
 "rc": "#c0413c",
 "ped": "none",
 "fr": "#5b3826",
-"balcony": 6
+"balcony": 4,
+"bays": 13
 },
 "137": {
 "levels": 3,

@@ -4,11 +4,11 @@ import { Mesh, random } from "./geometry.js"
 const GREEN = [0.05, 0.13, 0.1], IRON = [0.07, 0.07, 0.08], STONE = [0.72, 0.66, 0.55]
 
 // ---- Trees: crossed twig cards whose normals point away from the crown, so the crown is lit as one soft volume.
-function card(m, p, size, n, cell, col, r, up) {
+function card(m, p, size, n, cell, col, r, up, slim = 1) {
   const a = r() * 6.283, tilt = (r() - 0.5) * 1.1
   let u = [Math.cos(a), tilt * 0.4, Math.sin(a)], v = [-Math.sin(a) * tilt, 1, Math.cos(a) * tilt]
   if (up) { const l = Math.hypot(up[0], up[1], up[2]); v = up.map((x) => x / l); u = [-Math.sin(a), 0, Math.cos(a)] }
-  const P = (s, t) => [p[0] + (u[0] * s + v[0] * t) * size, p[1] + (u[1] * s + v[1] * t) * size, p[2] + (u[2] * s + v[2] * t) * size]
+  const P = (s, t) => [p[0] + (u[0] * s * slim + v[0] * t) * size, p[1] + (u[1] * s * slim + v[1] * t) * size, p[2] + (u[2] * s * slim + v[2] * t) * size]
   const i = m.vertex(P(-0.5, -0.5), n, cell + 0.01, 0.01, col)
   m.vertex(P(0.5, -0.5), n, cell + 0.99, 0.01, col); m.vertex(P(0.5, 0.5), n, cell + 0.99, 0.99, col); m.vertex(P(-0.5, 0.5), n, cell + 0.01, 0.99, col)
   m.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
@@ -50,9 +50,9 @@ export function trees() {
         for (let f = q; f > 0.15; f -= 0.62) {
           const edge = f / R, dark = (0.45 + 0.55 * edge) * (0.75 + r() * 0.35), l = 1.0 + r() * 0.35
           const at = [c * f, y - f * 0.3 + Math.max(0, edge - 0.7) * 0.4, s * f], z = Math.min(l, 0.5 + R * 0.6), n = [c * 0.8, 0.6, s * 0.8], tint = [0.62 * dark, 0.86 * dark, 0.86 * dark]
-          card(leaf, at, z, n, 3, tint, r, [c + (r() - 0.5) * 0.7, -0.15 + r() * 0.3, s + (r() - 0.5) * 0.7])
+          card(leaf, at, z * 1.2, n, 3, tint, r, [c + (r() - 0.5) * 0.7, -0.15 + r() * 0.3, s + (r() - 0.5) * 0.7], 0.55)
           // Hanging twigs, facing outwards, close the gaps between the whorls.
-          card(leaf, [at[0], at[1] - 0.22, at[2]], z * 0.95, n, 3, tint.map((v) => v * 0.85), () => a / 6.283 + 0.02 * r(), [c * 0.55, -0.85, s * 0.55])
+          card(leaf, [at[0], at[1] - 0.22, at[2]], z * 0.95, n, 3, tint.map((v) => v * 0.85), () => a / 6.283 + 0.02 * r(), [c * 0.55 + (r() - 0.5) * 0.5, -0.85, s * 0.55 + (r() - 0.5) * 0.5], 0.7)
         }
       }
     }
@@ -228,11 +228,22 @@ export function monuments(out, world) {
   for (let j = 0; j < wall.length - 1; j++) for (let i = 0; i < N; i++) { const p = (k, w) => { const a = (k / N) * 6.2832, r = lobe(a) + w[0]; return [fx + Math.cos(a) * r, w[1], fz - Math.sin(a) * r] }; st.quad(p(i, wall[j]), p(i + 1, wall[j]), p(i + 1, wall[j + 1]), p(i, wall[j + 1]), pale) }
   for (let i = 0; i < N; i++) { const p = (k) => { const a = (k / N) * 6.2832; return [fx + Math.cos(a) * lobe(a), 0.5, fz - Math.sin(a) * lobe(a)] }; wa.tri([fx, 0.5, fz], p(i), p(i + 1), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], [1, 1, 1]) }
   world.addCircle(fx, fz, 5.05)
-  const r = random(41), rock = [0.56, 0.5, 0.42], rk = []
-  for (let j = 0; j <= 8; j++) rk.push(Array.from({ length: 18 }, () => 0.8 + r() * 0.42))
-  const rp = (j, i) => { const t = j / 8, a = (i / 18) * 6.2832, q = (1.35 * Math.pow(1 - t, 0.6) + 0.3) * rk[j][i % 18]; return [fx + Math.cos(a) * q, 0.3 + t * 1.65, fz - Math.sin(a) * q] }
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 18; i++) { const c = rock.map((v) => v * (0.8 + r() * 0.3)); st.quad(rp(j, i), rp(j, i + 1), rp(j + 1, i + 1), rp(j + 1, i), c) }
-  for (let i = 0; i < 18; i++) st.tri([fx, 1.97, fz], rp(8, i), rp(8, i + 1), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], rock)
+  const r = random(41), rock = [0.4, 0.36, 0.3], mound = out.get("plaster")
+  // Boulders: a mound pushed in and out by a few smooth bumps, shaded without facets.
+  const NJ = 26, NI = 64, bumps = Array.from({ length: 26 }, () => [r() * 6.2832, 0.05 + r() * 0.85, 0.22 + r() * 0.2, 0.12 + r() * 0.2])
+  const rp = (j, i) => {
+    const t = Math.min(1, j / NJ), a = (i / NI) * 6.2832
+    let q = 1.2 * Math.pow(1 - t, 0.62) + 0.3
+    for (const [ba, bt, bw, bh] of bumps) { const da = Math.atan2(Math.sin(a - ba), Math.cos(a - ba)) * (0.35 + 0.65 * (1 - t)), k = 1 - (da * da + (t - bt) * (t - bt)) / (bw * bw); if (k > 0) q += bh * Math.sqrt(k) * (1 - t * 0.6) }
+    return [fx + Math.cos(a) * q, 0.3 + t * 1.65, fz - Math.sin(a) * q]
+  }
+  const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]]
+  for (let j = 0; j <= NJ; j++) for (let i = 0; i <= NI; i++) {
+    const p = rp(j, i), u = sub(rp(j, i + 1), rp(j, i - 1)), v = sub(rp(Math.min(NJ, j + 1), i), rp(Math.max(0, j - 1), i)), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1
+    const wet = 0.62 + 0.38 * Math.min(1, j / 9), k = mound.vertex(p, n.map((x) => x / l), (i / NI) * 2.4, (j / NJ) * 0.6, rock.map((x) => x * wet))
+    if (j < NJ && i < NI) { const w = NI + 1; mound.index.push(k, k + 1, k + w + 1, k, k + w + 1, k + w) }
+  }
+  for (let i = 0; i < NI; i++) mound.tri([fx, 1.97, fz], rp(NJ, i), rp(NJ, i + 1), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], rock)
   const nep = [0.66, 0.59, 0.48], P = figure(st, fx, 1.92, fz, 2.05, -0.62, nep, { beard: true, crown: true, right: [[0.25, 0.66, 0.04], [0.3, 0.9, 0.12]], left: [[-0.25, 0.63, -0.03], [-0.17, 0.5, 0.08]] })
   st.bar(P(0.3, 0.02, 0.13), P(0.3, 1.22, 0.13), 0.028, 0.024, 8, nep); st.bar(P(0.2, 1.2, 0.13), P(0.4, 1.2, 0.13), 0.022, 0.022, 6, nep)
   for (const k of [0.2, 0.3, 0.4]) st.bar(P(k, 1.19, 0.13), P(k, 1.4, 0.13), 0.022, 0.006, 6, nep)
@@ -267,18 +278,18 @@ export function monuments(out, world) {
 
 // ---- Signs: one canvas for all shop names on the street.
 export function signAtlas() {
-  const c = document.createElement("canvas"), W = (c.width = 2048), H = (c.height = 2048), g = c.getContext("2d"), cols = 4, w = W / cols, h = Math.floor(w / 6), rows = Math.floor(H / h), map = new Map()
+  const c = document.createElement("canvas"), W = (c.width = 3072), H = (c.height = 3072), g = c.getContext("2d"), cols = 8, w = W / cols, h = Math.floor(w / 6), rows = Math.floor(H / h), map = new Map()
   g.fillStyle = "#ddd"; g.fillRect(0, 0, W, H)
   const styles = [["#26231f", "#f1e7cf", "600", "Georgia,serif"], ["#f3efe5", "#29363f", "700", "Helvetica,Arial,sans-serif"], ["#1f3b32", "#efe2b8", "600", "Georgia,serif"], ["#5e1f1d", "#f7ead6", "700", "Helvetica,Arial,sans-serif"], ["#e9dfca", "#6a2a1e", "italic 600", "Georgia,serif"], ["#2b4257", "#f4f1ea", "600", "Helvetica,Arial,sans-serif"], ["#3a2c22", "#e8c98c", "600", "Georgia,serif"]]
   const sign = (name, kind) => {
     const key = name.slice(0, 34)
     if (!map.has(key)) {
-      const i = map.size >= cols * rows ? 0 : map.size, x = (i % cols) * w, y = Math.floor(i / cols) * h
+      const i = map.size % (cols * rows), x = (i % cols) * w, y = Math.floor(i / cols) * h
       let s = 0; for (const ch of key) s = (s * 31 + ch.charCodeAt(0)) >>> 0
       const [bg, fg, weight, font] = /pharmacy/.test(kind) ? ["#f4f6f2", "#1b7a45", "700", "Helvetica,Arial,sans-serif"] : styles[s % styles.length]
       g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, w - 12, h - 12); g.globalAlpha = 1
-      let size = 46; const text = key.split(" - ")[0]
-      do { g.font = `${weight} ${size}px ${font}`; size -= 2 } while (g.measureText(text).width > w - 44 && size > 14)
+      let size = 38; const text = key.split(" - ")[0]
+      do { g.font = `${weight} ${size}px ${font}`; size -= 2 } while (g.measureText(text).width > w - 34 && size > 12)
       g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, x + w / 2, y + h / 2 + 2)
       map.set(key, i)
     }

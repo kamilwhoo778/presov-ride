@@ -1,10 +1,20 @@
 # Prešov Ride · Motion Lab
 
-A browser prototype for bicycle and inline-skate motion. The straight test road repeats after 160 m. The Prešov street map is outside this build.
+A browser prototype for bicycle and inline-skate motion. The straight test road repeats after 160 m. The city itself is in `dist/city/`, see below.
 
 ## Run locally
 
 Run `python3 -m http.server 8080 --directory dist` and open http://localhost:8080. No npm install or build step is needed. Run `node tests/physics.cjs` for the deterministic simulation tests.
+
+## Prešov on foot and by bike
+
+Open http://localhost:8080/city/. You start on Hlavná ulica in front of the co-cathedral and can walk, run or ride through the centre. It runs on PlayCanvas and needs no build step.
+
+- Ground plan, street widths, tree and lamp positions and house outlines come from OpenStreetMap and aerial imagery at 1:1 scale. Fronts on Hlavná were set by hand from photographs. Side streets are simpler.
+- Controls: WASD, mouse, Shift to run, E for the bike, V for the view, R if you get stuck. Touch controls appear on phones.
+- `python3 tools/city/extract.py <osm.json> tools/city/facades.json dist/city/data/city.json` rebuilds the city data. House overrides live in `tools/city/facades.json`.
+- Tests: `node tests/city-data.cjs`, `node tests/city-geometry.mjs`, `node tests/city-movement.mjs`, `node tests/city-browser.cjs` (needs Playwright).
+- Sources and licences: `dist/city/CREDITS.txt`.
 
 ## Deploy on Cloudflare Pages
 

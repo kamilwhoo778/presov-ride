@@ -4,7 +4,7 @@ const damp = (dt, k) => 1 - Math.exp(-dt * k), mix = (a, b, t) => a + (b - a) * 
 
 export class Eye {
   constructor(entity, world) {
-    Object.assign(this, { entity, world, yaw: 0, pitch: 0.06, dist: 3.1, first: true, idle: 9, back: 0, shake: 0, time: 0, clear: 3.1, pos: null, target: null, fov: 58, zoom: 1 })
+    Object.assign(this, { entity, world, yaw: 0, pitch: 0.06, dist: 3.7, first: true, idle: 9, back: 0, shake: 0, time: 0, clear: 3.7, pos: null, target: null, fov: 58, zoom: 1 })
   }
   look(dx, dy) { this.yaw = wrap(this.yaw - dx); this.pitch = Math.max(-0.62, Math.min(0.75, this.pitch + dy)); this.idle = 0 }
   snap(yaw) { this.yaw = yaw; this.free = 0; this.pos = null; this.target = null }
@@ -29,8 +29,8 @@ export class Eye {
       this.pos = null
       return
     }
-    if (s.speed > 0.4 && this.idle > (s.riding ? 0.9 : 2.2)) { this.yaw = wrap(this.yaw + wrap(s.yaw - this.yaw) * damp(dt, s.riding ? 2.6 : 0.9)); this.pitch = mix(this.pitch, 0.07, damp(dt, 0.9)) }
-    const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.1 + Math.min(1, s.speed / 3.5) * 0.5) * this.zoom, high = s.riding ? 1.35 : 1.42
+    if (s.speed > 0.4 && this.idle > (s.riding ? 0.9 : 2.2)) { this.yaw = wrap(this.yaw + wrap(s.yaw - this.yaw) * damp(dt, s.riding ? 2.6 : 0.9)); this.pitch = mix(this.pitch, 0.09, damp(dt, 0.9)) }
+    const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.7 + Math.min(1, s.speed / 3.5) * 0.6) * this.zoom, high = s.riding ? 1.3 : 1.22
     if (!this.target) this.target = [s.x, s.y + high, s.z]
     const k = damp(dt, 14); this.target[0] = mix(this.target[0], s.x, k); this.target[1] = mix(this.target[1], s.y + high, damp(dt, 8)); this.target[2] = mix(this.target[2], s.z, k)
     const cp = Math.cos(this.pitch), sx = Math.sin(yaw), sz = Math.cos(yaw), shoulder = s.riding ? 0.2 : 0.42

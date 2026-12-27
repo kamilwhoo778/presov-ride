@@ -17,7 +17,7 @@ import { Sound } from "./audio.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
-const START = { x: 63.5, z: 104, yaw: -2.66 }, NAMES = ["m02", "f01", "f07", "m08", "f14"]
+const START = { x: 46, z: 84, yaw: -2.78 }, NAMES = ["m02", "f01", "f07", "m08", "f14"]
 
 async function main() {
   const canvas = $("view")

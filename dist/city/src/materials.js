@@ -97,10 +97,10 @@ const SETS = {
   slabs: ["setts", 3.1, 0.8, 0.85, [0.4, 0.45, 0, 0], [1.42, 1.36, 1.5]],
   cobble: ["cobble", 3, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.97, 0.92]],
   setts: ["setts", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.96, 0.9]],
-  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [0.7, 0.9, 0.62]],
+  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [0.64, 0.78, 0.56]],
   tiles: ["tiles", 2.3, 1, 0.7, [0.6, 0.4, 0.2, 0], [1.05, 0.95, 0.9]],
   slate: ["slate", 2, 1, 0.8, [0.4, 0.4, 0, 0], [1, 1, 1]],
-  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.55, 0.32, 0], [1, 1, 1]],
+  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.5, 0.2, 0], [1, 1, 1]],
   stone: ["granite", 1.8, 0.5, 0.8, [0.4, 0.6, 0.35, 0], [1, 1, 1]],
   masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [1, 1, 1]],
   wood: ["wood", 1.6, 0.6, 0.9, [0.2, 0.4, 0, 0], [1, 1, 1]],
@@ -186,12 +186,31 @@ export class Materials {
     m.metalness = 0
     m.reflectivity = 1.35
     this.chunk(m, "diffusePS", uniformsFirst(`
+float roomHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void getAlbedo() {
-  vec3 c = saturate(vVertexColor.rgb);
-  float curtain = smoothstep(0.18, 0.55, c.r);
-  vec2 q = vec2(vPositionW.x * 0.7 + vPositionW.z * 0.7, vPositionW.y);
+  // The room behind the pane, found by following the line of sight into a box.
+  vec3 c = saturate(vVertexColor.rgb), n = normalize(dVertexNormalW), t = vec3(n.z, 0.0, -n.x), ray = -dViewDirW;
+  bool shop = vPositionW.y < 3.7;
+  vec3 size = shop ? vec3(3.4, 3.7, 3.0) : vec3(2.6, 3.6, 2.8);
+  vec2 q = vec2(dot(vPositionW, t), shop ? vPositionW.y : vPositionW.y - 3.7), cell = floor(q / size.xy), p = q - cell * size.xy;
+  vec3 d = vec3(dot(ray, t), ray.y, max(dot(ray, -n), 0.05));
+  vec3 far = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y), size.z / d.z);
+  float k = min(far.x, min(far.y, far.z)), id = roomHash(cell + floor(vPositionW.xz * 0.05));
+  vec3 h = vec3(p, 0.0) + d * k;
+  vec3 tone = mix(vec3(0.30, 0.26, 0.21), vec3(0.24, 0.26, 0.27), id);
+  if (k == far.y) tone = d.y > 0.0 ? vec3(0.5, 0.47, 0.42) + 2.2 * smoothstep(0.24, 0.06, length(fract(vec2(h.x / 1.13, h.z / 1.0)) - 0.5)) * (shop ? 1.0 : 0.0) : vec3(0.15, 0.10, 0.07);
+  else if (shop) {
+    // Shelves with goods along the walls.
+    float along = k == far.z ? h.x : h.z, step_ = id < 0.4 ? 0.11 : id < 0.7 ? 0.27 : 0.6, tall = id < 0.7 ? 0.46 : 1.15, row = h.y / tall;
+    vec2 item = vec2(floor(along / step_), floor(row));
+    float r1 = roomHash(item + id * 31.0), top = 0.35 + 0.5 * roomHash(item + 7.7);
+    vec3 goods = mix(vec3(0.08 + 0.42 * r1), vec3(r1, roomHash(item + 1.3), roomHash(item + 2.9)) * 0.45, 0.45);
+    if (h.y < 2.35) tone = fract(row) < 0.09 ? vec3(0.34, 0.27, 0.2) : fract(row) < top && fract(along / step_) > (id < 0.4 ? 0.1 : 0.32) ? goods * tone * 2.6 : tone * 0.55;
+  }
+  tone *= (shop ? 0.5 : 0.2) * exp(-h.z * (shop ? 0.18 : 0.5));
+  float curtain = shop ? 0.0 : smoothstep(0.18, 0.55, c.r) * step(0.32, fract(q.x * 0.31 + c.g * 7.0));
   float fold = 0.82 + 0.18 * sin(q.x * 42.0 + sin(q.y * 1.3) * 1.5);
-  dAlbedo = mix(vec3(0.035, 0.034, 0.036) + 0.05 * fract(sin(dot(floor(q * 1.1), vec2(12.98, 78.2))) * 437.0), c * fold * 0.55, curtain * step(0.32, fract(q.x * 0.31 + c.g * 7.0)));
+  dAlbedo = mix(tone, c * fold * 0.55, curtain);
 }`))
     this.chunk(m, "normalMapPS", `
 void getNormal() {
@@ -224,7 +243,7 @@ void getNormal() {
   water() {
     const m = this.base()
     m.diffuseVertexColor = false
-    m.diffuse.set(0.05, 0.075, 0.07)
+    m.diffuse.set(0.1, 0.17, 0.16)
     m.gloss = 0.94
     m.reflectivity = 1.2
     this.chunk(m, "normalMapPS", `
@@ -233,6 +252,13 @@ void getNormal() {
   vec2 p = vPositionW.xz, n = vec2(0.0);
   for (int i = 0; i < 5; i++) { float a = float(i) * 1.9 + 0.4, k = 3.0 + float(i) * 2.7; vec2 d = vec2(cos(a), sin(a)); n += d * cos(dot(p, d) * k + uTime * (1.4 + float(i) * 0.6)) * 0.035; }
   dNormalW = normalize(vec3(n.x, 1.0, n.y));
+}`)
+    // Sky seen in the surface: brighter the flatter you look.
+    this.chunk(m, "emissivePS", `
+void getEmission() {
+  float k = 0.04 + 0.96 * pow(1.0 - saturate(dot(dNormalW, dViewDirW)), 4.0);
+  vec3 r = reflect(-dViewDirW, dNormalW);
+  dEmission = mix(vec3(0.95, 0.9, 0.82), vec3(0.32, 0.52, 0.85), saturate(r.y * 1.6)) * k * 0.55;
 }`)
     m.update()
     return m
