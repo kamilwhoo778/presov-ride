@@ -9,19 +9,26 @@ const scene = new T.Scene(),
 document.body.append(renderer.domElement)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
+let viewportDirty = true,
+  viewportKey = ""
 function resize() {
-  camera.aspect = innerWidth / innerHeight
+  viewportDirty = false
+  const w = Math.max(1, innerWidth),
+    h = Math.max(1, innerHeight)
+  const dpr = min(devicePixelRatio, 1.8, sqrt(tuning.pixelLimit / (w * h)))
+  const key = w + "/" + h + "/" + dpr
+  if (key === viewportKey) return
+  viewportKey = key
+  camera.aspect = w / h
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(
-    min(
-      devicePixelRatio,
-      1.8,
-      sqrt(tuning.pixelLimit / (innerWidth * innerHeight)),
-    ) * quality,
-  )
-  renderer.setSize(innerWidth, innerHeight)
+  if (renderer.software) renderer.setSize(w, h)
+  else renderer.setDrawingBufferSize(w, h, dpr)
+  renderer.domElement.style.width = w + "px"
+  renderer.domElement.style.height = h + "px"
 }
-onresize = resize
+onresize = () => {
+  viewportDirty = true
+}
 resize()
 scene.background = new T.Color(0xe4e6e5)
 scene.fog = new T.FogExp2(0xe4e6e5, 0.041)
@@ -146,83 +153,10 @@ for (let s of [-1, 1])
 let root = group(scene),
   body = group(root),
   cycle = group(body),
-  fork = group(cycle, 0.57, 0.34),
-  slider = group(fork),
-  swing = group(cycle, 0, 0.29),
-  wheels = [],
-  crank = group(cycle, 0, 0.29),
+  vintage = vintageBike(cycle),
   torso = group(body),
   head = group(torso, 0, 0.657),
   bones = group(body)
-for (let s of [-1, 1]) {
-  let front = s > 0,
-    w = group(front ? slider : swing, front ? 0 : -0.48, front ? 0 : 0.05)
-  wheels.push(w)
-  ring(w, black, 0, 0, 0, 0.321, 0.019)
-  ring(w, navy, 0, 0, 0, 0.296, 0.014)
-  ring(w, steel, 0, 0, 0, 0.308, 0.002)
-  rod(w, steel, V(0, 0, -0.055), V(0, 0, 0.055), 0.026)
-  for (let i = 0; i < 24; i++) {
-    let a = (i * pi) / 12
-    rod(
-      w,
-      i === 0 ? orange : steel,
-      V(0.01, 0, i % 2 ? 0.035 : -0.035),
-      V(0.29 * cos(a), 0.29 * sin(a), 0),
-      i === 0 ? 0.003 : 0.0013,
-    )
-  }
-  for (let j of [-1, 1]) {
-    if (!front) {
-      rod(
-        swing,
-        orange,
-        V(-0.48, 0.05, j * 0.052),
-        V(0, 0, j * 0.04),
-        0.011,
-        0.016,
-      )
-      rod(swing, orange, V(-0.48, 0.05, j * 0.052), V(-0.16, 0.41, 0), 0.012)
-    }
-  }
-  rod(crank, black, V(0, 0, s * 0.088), V(0.17 * s, 0, s * 0.088), 0.018, 0.012)
-  rod(crank, steel, V(0.17 * s, 0, s * 0.088), V(0.17 * s, 0, s * 0.16), 0.011)
-  rod(
-    swing,
-    steel,
-    V(-0.48, 0.05 + s * 0.046, 0.071),
-    V(0, s * 0.101, 0.071),
-    0.004,
-  )
-}
-for (let [x, y, r] of [[0, 0.29, 0.101]]) {
-  ring(cycle, black, x, y, 0.071, r, 0.009)
-  ring(cycle, steel, x, y, 0.071, r + 0.007, 0.004)
-  for (let i = 0; i < 5; i++)
-    rod(
-      cycle,
-      black,
-      V(x, y, 0.071),
-      V(x + r * cos(i * 1.257), y + r * sin(i * 1.257), 0.071),
-      0.008,
-    )
-}
-let A = V(0, 0.29),
-  B = V(-0.14, 0.795),
-  C = V(0.48, 0.84)
-rod(cycle, orange, A, B, 0.035, 0.024)
-rod(cycle, orange, A, V(0.51, 0.705), 0.041, 0.033)
-rod(cycle, orange, B, C, 0.024, 0.029)
-rod(cycle, orange, V(0.51, 0.705), C, 0.035)
-rod(cycle, black, B, V(-0.18, 0.944), 0.019)
-ball(cycle, black, -0.163, 0.95, 0, 0.145, 0.028, 0.075)
-rod(fork, black, V(-0.065, 0.36), V(-0.11, 0.63), 0.019)
-rod(fork, black, V(-0.11, 0.63), V(0.02, 0.655), 0.017)
-rod(fork, black, V(0.02, 0.655, -0.31), V(0.02, 0.655, 0.31), 0.015)
-for (let s of [-1, 1]) {
-  rod(fork, navy, V(0.02, 0.655, s * 0.2), V(0.02, 0.655, s * 0.316), 0.021)
-  rod(fork, steel, V(0.07, 0.65, s * 0.18), V(0.083, 0.61, s * 0.29), 0.007)
-}
 // Sculpted jersey, pelvis, neck and helmet
 function loft(p, c, rows) {
   let pts = [],
@@ -381,7 +315,7 @@ let skating = false,
   faceAz = -1.05,
   faceEl = 0.06,
   faceDist = 0.89
-const moveLinkage = linkage(),
+const moveLinkage = vintage.update,
   simulator = newDynamics((data) =>
     window.dispatchEvent(new CustomEvent("ridecontact", { detail: data })),
   )
@@ -449,13 +383,13 @@ function pose() {
           -0.123 * sway + 0.19 * lean,
         )
       : V(
-          -0.164,
-          1.016 + 0.009 * cos(phase * 2) * drive + 0.032 * effort,
+          -0.296,
+          1.027 + 0.009 * cos(phase * 2) * drive + 0.032 * effort,
           0.024 * sway,
         )
   if (!skating) {
     hip.x += 0.053 * S.weight
-    hip.y -= 0.056 * S.brace
+    hip.y -= 0.017 * S.brace
     hip.z += 0.008 * S.ay
   }
   torso.position.copy(hip)
@@ -464,7 +398,7 @@ function pose() {
     skating ? 0.27 * sway : -0.068 * sway,
     (skating
       ? -0.24 - 0.43 * drive - 0.095 * brake
-      : -0.81 - 0.05 * drive + 0.072 * brake) +
+      : -0.46 - 0.11 * drive + 0.072 * brake) +
       breath +
       0.012 * drive * sin(2 * phase + 0.3),
   )
@@ -475,10 +409,10 @@ function pose() {
   head.rotation.z = -0.09 * S.brace - S.pitch * 0.65 - torso.rotation.z - 0.1
   head.rotation.y = -steer * 0.36 + 0.026 * sin(clock * 1.6)
   head.rotation.x = 0.021 * sway
-  crank.rotation.z = -phase
+
   for (let o of sides) {
     let { s, foot } = o,
-      q = phase + (s < 0 ? pi : 0),
+      q = phase + (skating ? 0 : 0.573) + (s < 0 ? pi : 0),
       p = (q / (2 * pi)) % 1,
       recover = max(0, sin(((p - 0.6) * pi) / 0.4)) * (p > 0.6 ? 1 : 0),
       extension = 0.5 - 0.5 * cos(pi * (p < 0.6 ? p / 0.6 : (1 - p) / 0.4))
@@ -490,7 +424,7 @@ function pose() {
           0.169 + recover * 0.16 * drive,
           s * (0.115 + drive * (0.255 * extension - 0.055)),
         )
-      : V(0.17 * cos(q) - 0.057, 0.29 - 0.17 * sin(q) + 0.102, s * 0.135)
+      : vintage.ankle(s, -0.102 * cos(q - 0.28))
     foot.position.copy(ankle)
     foot.rotation.y = skating
       ? -s *
@@ -523,9 +457,7 @@ function pose() {
               s * (0.087 + 0.093 * drive - 0.19 * max(0, s * sway)),
             ),
           )
-      : V(0.02, 0.655, s * 0.256)
-          .applyQuaternion(fork.quaternion)
-          .add(fork.position)
+      : vintage.grip(s)
     let elbow = joint(shoulder, hand, V(-0.76, -1, s * 0.48), 0.316, 0.337)
     o.knee.position.copy(knee)
     o.shoulder.position.copy(shoulder)
@@ -682,9 +614,7 @@ $("engine").textContent = renderer.software
   ? "Software shading active. Enable WebGL for physically based materials."
   : "WebGL PBR active. Use the sun button to rotate the key light."
 batchStatic()
-const world = initWorld(),
-  taa = temporal(renderer),
-  monitor = controls()
+let world, taa, monitor
 let last = performance.now(),
   raf
 function frame(t) {
@@ -694,6 +624,7 @@ function frame(t) {
   if (!paused)
     poseState = simulator.advance(dt, rate, keys, skating, tuning.wetnessFactor)
   if (!window.traceActive) {
+    if (viewportDirty) resize()
     pose()
     world(dt)
     if (taa) taa(dt)
@@ -706,7 +637,26 @@ cleaners.push(() => {
   cancelAnimationFrame(raf)
   simulator.dispose()
 })
-raf = requestAnimationFrame(frame)
+async function startLab() {
+  $("note").style.opacity = 1
+  $("note").textContent = "Loading bicycle…"
+  try {
+    await vintage.load()
+    if (closed) return
+  } catch (e) {
+    if (closed) return
+    console.error(e)
+    $("note").textContent = "Bicycle failed to load. Reload to retry."
+    return
+  }
+  world = initWorld()
+  taa = temporal(renderer)
+  monitor = controls()
+  $("note").style.opacity = 0
+  last = performance.now()
+  raf = requestAnimationFrame(frame)
+}
+startLab()
 if (!renderer.software) {
   let pad = document.createElement("canvas")
   pad.width = pad.height = 128

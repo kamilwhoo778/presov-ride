@@ -48,7 +48,8 @@ function effects(src, vertexShader, pass) {
  float total=0.;
  for(int i=0;i<8;i++)for(int j=0;j<6;j++){
  vec2 uv=(vec2(float(i),float(j))+.5)/vec2(8.,6.);
- total+=log(.01+dot(texture2D(hdr,uv).rgb,vec3(.2126,.7152,.0722)));
+ float Y=dot(texture2D(hdr,uv).rgb,vec3(.2126,.7152,.0722));
+ total+=log(.01+(Y>=0.?min(Y,32.):.2));
  }
  float goal=clamp(.54/pow(exp(total/48.),.47),.78,1.43);
  gl_FragColor=vec4(mix(texture2D(old,vec2(.5)).r,goal,amount),0.,0.,1.);}
@@ -178,9 +179,9 @@ function makeSpray(src) {
             ? 0.017
             : 0.46)
     points.position.set(
-      x - (skating ? 0.12 : 0.48) * cos(yaw),
+      x - (skating ? 0.12 : physics.wheelbase / 2) * cos(yaw),
       roadHeight(x, z) + 0.02,
-      z - (skating ? 0.12 : 0.48) * sin(yaw),
+      z - (skating ? 0.12 : physics.wheelbase / 2) * sin(yaw),
     )
     points.rotation.y = -yaw
     renderer.setRenderTarget(target)

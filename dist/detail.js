@@ -177,7 +177,7 @@ function installAthlete() {
       bone(i + 2, k + "shoulder", k + "elbow", shoulder, elbow)
       bone(i + 3, k + "elbow", k + "hand", elbow, wrist)
       bind[i + 4].copy(bind[i + 3])
-      o.hand.position.lerp(elbow, 0.055)
+      if (skating) o.hand.position.lerp(elbow, 0.055)
       o.hand.scale.set(0.06, 0.036, 0.042)
       o.hand.quaternion.setFromUnitVectors(
         V(1, 0, 0),
@@ -214,20 +214,6 @@ function equipment() {
     mesh(parent, new T.TubeGeometry(new T.CatmullRomCurve3(p), 24, r, 8), c)
   }
   for (let s of [-1, 1]) {
-    let hub = s === 1 ? slider : swing,
-      disc = group(hub, s === 1 ? 0 : -0.48, s === 1 ? 0 : 0.05, -0.05)
-    ring(disc, steel, 0, 0, 0, 0.077, 0.007)
-    for (let i = 0; i < 7; i++) {
-      let a = (i * 2 * pi) / 7
-      rod(
-        disc,
-        steel,
-        V(0.01 * cos(a), 0.01 * sin(a), 0),
-        V(0.074 * cos(a + 0.27), 0.074 * sin(a + 0.27), 0),
-        0.005,
-      )
-    }
-    box(disc, black, -0.032, 0.073, 0, 0.052, 0.025, 0.023)
     let o = sides.find((o) => o.s === s),
       boot = o.boot
     for (let j = 0; j < 4; j++)
@@ -274,28 +260,4 @@ function equipment() {
     box(boot, steel, 0.047, 0.036, s * 0.052, 0.023, 0.016, 0.018)
     ball(o.shoe, navy, 0.012, 0.003, s * 0.04, 0.021, 0.009, 0.018)
   }
-  for (let i = 0; i < 8; i++)
-    ring(swing, steel, -0.48, 0.05, 0.037 + i * 0.004, 0.061 - i * 0.005, 0.002)
-  let mech = group(swing, -0.48, 0.05, 0.076)
-  rod(mech, navy, V(), V(0.06, -0.116, 0), 0.014)
-  ring(mech, steel, 0.06, -0.116, 0, 0.022, 0.004)
-  rod(mech, black, V(0.06, -0.138, 0), V(0.48, -0.152, 0), 0.004)
-  for (let i = 0; i < 44; i++)
-    for (let s of [-1, 1])
-      ball(
-        swing,
-        steel,
-        -0.48 + i * 0.011,
-        0.05 + s * 0.046 + ((0.29 + s * 0.101 - 0.34 - s * 0.046) * i) / 44,
-        0.076,
-        0.003,
-      )
-  for (let i = 0; i < 3; i++)
-    rod(
-      cycle,
-      i === 1 ? white : navy,
-      V(0.211 + i * 0.024, 0.461 + i * 0.0195),
-      V(0.222 + i * 0.024, 0.47 + i * 0.0195),
-      0.041,
-    )
 }

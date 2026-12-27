@@ -2,6 +2,7 @@
 const FIXED_DT = 1 / 120
 const physics = (globalThis.bikePhysics = {
   mass: 88,
+  wheelbase: 1.11679,
   springStiffness: 15500,
   dampingRatio: 0.66,
   leanGain: 1,
@@ -159,8 +160,8 @@ function newDynamics(onEvent = () => {}) {
       (clip((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + (keys.axis || 0), -1, 1) -
         s.steer) *
       (1 - exp(-dt * 10))
-    let front = contact("front", 0.525, dt),
-      rear = contact("rear", -0.525, dt)
+    let front = contact("front", physics.wheelbase / 2, dt),
+      rear = contact("rear", -(physics.wheelbase / 2), dt)
     let load = front.load + rear.load,
       grounded = load > 1
     s.ground = +grounded
@@ -214,7 +215,7 @@ function newDynamics(onEvent = () => {}) {
     let trail =
       0.014 * (front.rate - rear.rate) * s.steer - 0.012 * s.turn * speed
     spring("angle", target + trail, 18 / (1 + 0.027 * speed), 0.78, dt)
-    let curve = tan(s.angle) / 1.05,
+    let curve = tan(s.angle) / physics.wheelbase,
       desiredYaw = speed * curve
     let lateral = (F.lateral + B.lateral) / M
     if (grounded) {
@@ -276,7 +277,8 @@ function newDynamics(onEvent = () => {}) {
       s.vy = 0
     } else {
       let torque =
-        (front.load - rear.load) * 0.525 + M * s.ax * 0.44 * physics.pitchGain
+        (front.load - rear.load) * (physics.wheelbase / 2) +
+        M * s.ax * 0.44 * physics.pitchGain
       if (!grounded) torque = 12 * (s.drive - s.brake)
       s.pitchV += (dt * torque) / 30
       s.pitch += dt * s.pitchV

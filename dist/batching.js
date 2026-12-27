@@ -43,9 +43,6 @@ function groundStrip(width, offset) {
 }
 function batchStatic() {
   const groups = [
-    ...wheels,
-    crank,
-    swing,
     helmetGroup(),
     ...sides.flatMap((o) => [o.shoe, o.boot, ...o.rollers]),
   ]

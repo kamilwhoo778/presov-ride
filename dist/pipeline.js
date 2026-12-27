@@ -107,32 +107,34 @@ function hdrSky() {
 function setupLights() {
   const lamp = new T.SpotLight(0xffefd7, 12, 24, 0.34, 0.58, 2),
     tail = new T.PointLight(0xff1704, 0.2, 2, 2)
-  lamp.position.set(0.66, 0.977, 0)
+  lamp.position.set(-0.018, 0.27, 0)
   lamp.target.position.set(6, 0.03, 0)
-  tail.position.set(-0.33, 0.88, 0)
-  cycle.add(lamp, lamp.target, tail)
+  tail.position.set(-0.754, 0.758, 0)
+  vintage.nodes.fork.add(lamp, lamp.target)
+  vintage.nodes.frame.add(tail)
+  lamp.target.position.y = -0.67
   const front = ball(
-    cycle,
+    vintage.nodes.fork,
     new T.MeshStandardMaterial({ color: white, emissive: 0xffe6bc }),
-    0.645,
-    0.977,
+    -0.035,
+    0.27,
     0,
     0.026,
     0.025,
     0.037,
   )
   const back = ball(
-    cycle,
+    vintage.nodes.frame,
     new T.MeshStandardMaterial({ color: 0x9b1609, emissive: 0xff1402 }),
-    -0.308,
-    0.88,
+    -0.736,
+    0.758,
     0,
     0.019,
     0.027,
     0.039,
   )
   const ao = []
-  for (let a of [-0.48, 0.57]) {
+  for (let a of [-physics.wheelbase / 2, physics.wheelbase / 2]) {
     let pad = mesh(
       root,
       new T.PlaneGeometry(0.53, 0.19),
@@ -191,7 +193,7 @@ function setupLights() {
       }
     else
       for (let i = 0; i < 2; i++) {
-        let ax = i ? 0.57 : -0.48
+        let ax = ((i ? 1 : -1) * physics.wheelbase) / 2
         ao[i].visible = poseState[i ? "frontLoad" : "rearLoad"] > 1
         ao[i].position.set(
           ax,

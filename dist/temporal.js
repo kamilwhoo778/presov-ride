@@ -21,7 +21,9 @@ function temporal(r) {
     size = new T.Vector2(),
     frame = 0,
     last = new T.Matrix4(),
-    previous = new T.Matrix4()
+    previous = new T.Matrix4(),
+    lastView = -1,
+    prevX = 0
   let U = {
     bikeCenter: { value: new T.Vector3() },
     current: { value: src.texture },
@@ -49,12 +51,12 @@ function temporal(r) {
  vec4 point=inv*vec4(coord*2.-1.,depth*2.-1.,1.);
  point/=point.w;
  vec4 old=prev*(point.y>.017&&depth<.99999&&distance(point.xyz,bikeCenter)<1.55?motion*point:point);
- vec2 uv0=old.xy/old.w*.5+.5;
+ vec2 uv0=old.xy/max(.0001,old.w)*.5+.5;
  vec3 color=texture2D(current,coord).rgb,low=color,high=color;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
  vec3 adj=texture2D(current,coord+vec2(float(i),float(j))*pixel).rgb;
  low=min(low,adj);high=max(high,adj);}
- vec4 h=texture2D(past,uv0);
+ vec4 h=trust>0. && old.w>0.?texture2D(past,clamp(uv0,0.,1.)):vec4(color,0.);
  float blend=trust;
  if(any(lessThan(uv0,vec2(0.)))||any(greaterThan(uv0,vec2(1.)))||abs(h.a-old.w)>.04*max(1.,old.w))blend=0.;
  gl_FragColor=vec4(mix(color,clamp(h.rgb,low,high),blend),1./gl_FragCoord.w);
@@ -88,11 +90,15 @@ function temporal(r) {
     U.bikeCenter.value.copy(root.position)
     U.bikeCenter.value.y += 0.9
     r.getDrawingBufferSize(size)
+    size.multiplyScalar(quality).floor().max(new T.Vector2(1, 1))
     if (src.width !== size.x || src.height !== size.y) {
       for (let t of [src, ...history]) t.setSize(size.x, size.y)
       frame = 0
       U.pixel.value.set(1 / size.x, 1 / size.y)
     }
+    if (mode !== lastView || abs(x - prevX) > 5) frame = 0
+    lastView = mode
+    prevX = x
     let i = (frame % 16) + 1
     camera.setViewOffset(
       size.x,

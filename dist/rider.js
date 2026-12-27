@@ -8,10 +8,14 @@ function attachSurface(mat, source, index) {
   mat.needsUpdate = true
   mat.userData.surface = index
   const c = document.createElement("canvas")
-  c.width = source.width
-  c.height = source.height
+  const scale = Math.min(
+    1,
+    (renderer.software ? 1024 : 512) / Math.max(source.width, source.height),
+  )
+  c.width = Math.max(1, Math.round(source.width * scale))
+  c.height = Math.max(1, Math.round(source.height * scale))
   const ctx = c.getContext("2d")
-  ctx.drawImage(source, 0, 0)
+  ctx.drawImage(source, 0, 0, c.width, c.height)
   riderImages[index] = {
     pixels: ctx.getImageData(0, 0, c.width, c.height).data,
     w: c.width,

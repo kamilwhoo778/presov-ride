@@ -85,7 +85,8 @@ function controls() {
       : "WebGL · direct output"
   let frames = 0,
     total = 0
-  let stamp = performance.now()
+  let stableSeconds = 0,
+    stamp = performance.now()
   return (dt) => {
     let now = performance.now()
     frames++
@@ -101,15 +102,12 @@ function controls() {
       " · " +
       Math.round(poseState.distance) +
       " m"
-    if (!renderer.software && tuning.adaptive) {
-      let next = clamp(
-        quality + (hz < 49 ? -0.09 : hz > 58 ? 0.035 : 0),
-        0.57,
-        1,
-      )
-      if (next !== quality) {
-        quality = next
-        resize()
+    if (taa && tuning.adaptive && !document.hidden) {
+      stableSeconds = hz > 58 ? stableSeconds + 1 : 0
+      if (hz < 48) quality = max(0.6, quality - 0.1)
+      if (stableSeconds >= 5) {
+        quality = min(1, quality + 0.05)
+        stableSeconds = 0
       }
     }
   }
