@@ -1,6 +1,8 @@
 // Burgher-house façades: walls with real openings, frames, sills, pediments, shopfronts and cornices.
-import { random, raise } from "./geometry.js"
+import { random, raise, light } from "./geometry.js"
 import { archway } from "./passages.js"
+
+import { PARAPETS } from "./attics.js"
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export const shade = (c, k) => c.map((v) => Math.max(0, Math.min(1, v * k)))
@@ -15,8 +17,9 @@ export class Frame {
     this.w = Math.hypot(b[0] - a[0], b[1] - a[1])
     this.u = [(b[0] - a[0]) / this.w, (b[1] - a[1]) / this.w]
     this.n = [-this.u[1], this.u[0]]
+    this.light = light.open(a, b, this.u, this.n, this.w)
   }
-  p(u, v, d = 0) { return [this.a[0] + this.u[0] * u + this.n[0] * d, v, this.a[1] + this.u[1] * u + this.n[1] * d] }
+  p(u, v, d = 0) { light.now = this.light; return [this.a[0] + this.u[0] * u + this.n[0] * d, v, this.a[1] + this.u[1] * u + this.n[1] * d] }
   rect(m, u0, u1, v0, v1, d, col, uvs) {
     if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return
     m.quad(this.p(u0, v0, d), this.p(u1, v0, d), this.p(u1, v1, d), this.p(u0, v1, d), col, uvs || [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [this.n[0], 0, this.n[1]])
@@ -278,7 +281,7 @@ export function streetFront(f, out, s, sign) {
   if (s.balcony !== undefined && w > s.width * 0.8 && n > 1) balcony(f, out, (s.balcony + 0.02) * bw - 0.1, (s.balcony + 0.98) * bw + 0.1, gh + 0.72, trim)
   if (s.oriel !== undefined && w > s.width * 0.8) oriel(f, out, (s.oriel + 0.5) * bw, Math.min(bw * 0.92, 2.5), gh + 0.35, Math.min(H - 0.55, gh + 3.35), wall, trim, s.frame || [0.25, 0.18, 0.13], r)
   cornice(f, out, 0, w, H, trim, r() < 0.6)
-  if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
+  if (s.attic) crowning(s)(f, out, w, H, wall, trim)
   // Downpipe at one side.
   const u = r() < 0.5 ? 0.12 : w - 0.12
   out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
@@ -369,7 +372,7 @@ function measured(f, out, s, sign, H) {
   if (s.balc) balcony(f, out, s.balc[1] * w, s.balc[2] * w, gh + (s.balc[0] - 1) * uh + 0.72, trim)
   if (s.ori) oriel(f, out, s.ori * w, Math.min(w * 0.32, 2.3), gh + 0.35, Math.min(H - 0.55, gh + 3.35), wall, trim, s.frame, r)
   cornice(f, out, 0, w, H, trim, true)
-  if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
+  if (s.attic) crowning(s)(f, out, w, H, wall, trim)
   const u = r() < 0.5 ? 0.09 : w - 0.09
   out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
 }
@@ -486,7 +489,7 @@ function volute(f, out, w, H, wall, trim) {
   for (const u of [0.285, 0.715]) for (let k = 0; k < 7; k++) { const a = 0.35 + k * 0.407, c = u * w, v = Y + 0.6; f.prism(m, [[c, v - 0.03], [c + Math.cos(a - 0.17) * 0.42, v + Math.sin(a - 0.17) * 0.42], [c + Math.cos(a + 0.17) * 0.42, v + Math.sin(a + 0.17) * 0.42]], D - 0.1, D - 0.02 + (k % 2) * 0.03, pink) }
   f.block(m, 0.46 * w, 0.54 * w, Y + 0.2, Y + 1.3, D - 0.1, D - 0.02, pink)
 }
-const ATTICS = { volute, crown, arc: broad, wave, baroque: attic }
+const ATTICS = { volute, crown, arc: broad, wave, baroque: attic }, crowning = (s) => ATTICS[s.attic] || PARAPETS[s.attic] || attic
 // Side and rear walls: flush windows, no mouldings.
 export function plainWall(f, out, s, H, windows = true) {
   const m = out.get("plaster"), col = mix(s.wall, [0.7, 0.67, 0.6], 0.35)

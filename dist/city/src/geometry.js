@@ -3,28 +3,70 @@ import earcut from "../lib/earcut.js"
 
 // Raises everything built while it is set, for houses on higher ground.
 export const raise = { y: 0 }
+// The map of baked light. Every wall plane (Frame) that is built looks up its place in it by where it stands; whatever is
+// drawn on that plane afterwards gets the matching second pair of texture coordinates. Zero means: no baked light here.
+// tools/light/ sets `record` to learn which planes there are and how far each reaches.
+export const light = {
+  now: null, book: null, record: null,
+  open(a, b, u, n, w) {
+    if (!this.book && !this.record) return null
+    const key = [a[0], a[1], b[0], b[1]].map((v) => Math.round(v * 20)).join(",")
+    let c = (this.record || this.book).get(key)
+    if (!c && this.record) this.record.set(key, (c = { a: [...a], u, n, w, lo: [1e9, 1e9], hi: [-1e9, -1e9] }))
+    return c || null
+  },
+  load({ size, charts }) { this.book = new Map(charts.map(([key, ax, az, ux, uz, u0, v0, x, y, k]) => [key, { a: [ax, az], u: [ux, uz], n: [-uz, ux], u0, v0, x: x / size[0], y: y / size[1], kx: k / size[0], ky: k / size[1] }])) },
+}
+// Corners that are the same in every respect are kept once: less to store and less to work out for the graphics card.
+// lists: [array, numbers per corner]. Returns the corners to keep and the index that goes with them.
+export function weld(count, lists, index) {
+  let size = 64; while (size < count * 2) size *= 2
+  const table = new Int32Array(size).fill(-1), to = new Uint32Array(count), keep = new Uint32Array(count), views = lists.map(([a, k]) => [a.BYTES_PER_ELEMENT === 4 ? new Uint32Array(a.buffer, a.byteOffset, a.length) : a, k])
+  let n = 0
+  for (let i = 0; i < count; i++) {
+    let h = 17; for (const [a, k] of views) for (let j = i * k; j < i * k + k; j++) h = Math.imul(h ^ a[j], 0x9e3779b1) ^ (h >>> 15)
+    let at = (h ^ (h >>> 13)) & (size - 1)
+    for (; ; at = (at + 1) & (size - 1)) {
+      const o = table[at]; if (o < 0) { table[at] = i; to[i] = n; keep[n++] = i; break }
+      let same = true; for (const [a, k] of views) for (let j = 0; j < k && same; j++) same = a[i * k + j] === a[o * k + j]
+      if (same) { to[i] = to[o]; break }
+    }
+  }
+  return { keep: keep.subarray(0, n), index: Uint32Array.from(index, (i) => to[i]) }
+}
 const grown = (a, size) => { const b = new a.constructor(size); b.set(a); return b }
 export class Mesh {
   constructor() { this.clear() }
   // Plain number lists of a whole city take several times the room, so the data goes straight into packed arrays.
-  clear() { this.count = this.links = 0; this.room = 32; this.space = 64; this.p = new Float32Array(96); this.n = new Float32Array(96); this.t = new Float32Array(64); this.c = new Float32Array(96); this.i = new Uint32Array(64) }
+  clear() { this.count = this.links = 0; this.room = 32; this.space = 64; this.p = new Float32Array(96); this.n = new Float32Array(96); this.t = new Float32Array(64); this.c = new Float32Array(96); this.l = new Uint16Array(64); this.i = new Uint32Array(64) }
   get position() { return this.p.subarray(0, this.count * 3) }
   get normal() { return this.n.subarray(0, this.count * 3) }
   get uv() { return this.t.subarray(0, this.count * 2) }
   get color() { return this.c.subarray(0, this.count * 3) }
+  get lit() { return this.l.subarray(0, this.count * 2) }
   get index() { return this.i.subarray(0, this.links) }
   vertex(p, n, u, v, c) {
-    if (this.count === this.room) { this.room = Math.ceil(this.room * 1.6); this.p = grown(this.p, this.room * 3); this.n = grown(this.n, this.room * 3); this.t = grown(this.t, this.room * 2); this.c = grown(this.c, this.room * 3) }
+    if (this.count === this.room) { this.room = Math.ceil(this.room * 1.6); this.p = grown(this.p, this.room * 3); this.n = grown(this.n, this.room * 3); this.t = grown(this.t, this.room * 2); this.c = grown(this.c, this.room * 3); this.l = grown(this.l, this.room * 2) }
     const k = this.count++, q = k * 3
     this.p[q] = p[0]; this.p[q + 1] = p[1] + raise.y; this.p[q + 2] = p[2]
     this.n[q] = n[0]; this.n[q + 1] = n[1]; this.n[q + 2] = n[2]
     this.t[k * 2] = u; this.t[k * 2 + 1] = v
     this.c[q] = c[0]; this.c[q + 1] = c[1]; this.c[q + 2] = c[2]
+    const f = light.now
+    if (f) {
+      const dx = p[0] - f.a[0], dz = p[2] - f.a[1], e = dx * f.u[0] + dz * f.u[1], d = dx * f.n[0] + dz * f.n[1], y = p[1] + raise.y
+      if (d < -0.95 || d > 1.7) this.l[k * 2] = this.l[k * 2 + 1] = 0
+      else if (light.record) { this.l[k * 2] = 1; (this.f ??= new Map()).set(k, [f, e, y]) }
+      else { this.l[k * 2] = Math.max(1, Math.min(65535, (f.x + (e - f.u0) * f.kx) * 65535)); this.l[k * 2 + 1] = Math.max(1, Math.min(65535, (f.y + (y - f.v0) * f.ky) * 65535)) }
+    } else this.l[k * 2] = this.l[k * 2 + 1] = 0
     return k
   }
   link(...ids) {
     if (this.links + ids.length > this.space) { this.space = Math.ceil(this.space * 1.6) + ids.length; this.i = grown(this.i, this.space) }
     for (const id of ids) this.i[this.links++] = id
+    // A shape lies in one map or in none.
+    if (light.now && ids.some((id) => !this.l[id * 2])) for (const id of ids) this.l[id * 2] = this.l[id * 2 + 1] = 0
+    else if (light.record && light.now) for (const id of ids) { const [f, e, y] = this.f.get(id); f.lo[0] = Math.min(f.lo[0], e); f.hi[0] = Math.max(f.hi[0], e); f.lo[1] = Math.min(f.lo[1], y); f.hi[1] = Math.max(f.hi[1], y) }
   }
   tri(a, b, c, n, uvs, col) {
     const i = this.vertex(a, n, uvs[0][0], uvs[0][1], col)

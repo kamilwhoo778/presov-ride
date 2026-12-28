@@ -39,25 +39,51 @@ vec3 addFog(vec3 color) {
   return mix(color, airColor(normalize(dir)) * dBlendModeFogFactor, airAmount(view_position, vPositionW));
 }
 `
-// Light that has already met the town: the sky, as far as the houses leave it free, and the glow of sunlit ground.
+// Light that has bounced around the town. For walls and paving it was traced beforehand (tools/light) and is read from
+// one picture: BAKED surfaces carry their place in it as a second pair of coordinates, the ground is a map from above.
+// Everything that moves or stands on the ground takes the light of the paving under it. The rest falls back to an
+// estimate: the sky as far as the houses leave it free (bounce.js) and the glow of sunlit ground.
 const INDIRECT = `
 uniform sampler2D uTown;
+uniform sampler2D uLight;
+uniform vec4 uGround; // corner of the ground map in metres, points per metre, margin
+uniform vec4 uLightSize; // points of the picture, extent of the ground map in metres (x, z)
 uniform vec4 uRoomGlow; // light inside the building the player is in, and how much of it there is
 float dOpen = 1.0;
+const vec3 SKY_UP = vec3(0.80, 0.86, 0.94);
+vec3 stored(vec2 at) { vec3 c = texture2DLod(uLight, at, 0.0).rgb; c *= c * 2.4; return mix(vec3(dot(c, vec3(0.25, 0.65, 0.1))), c, 0.75); }
 vec3 modifyAmbient(vec3 ambient, vec3 n) {
   vec2 at = (vPositionW.xz + n.xz * 4.0 - vec2(${AREA.x.toFixed(1)}, ${AREA.z.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.h.toFixed(1)});
   vec4 town = texture2DLod(uTown, at, 0.0);
-  float y = max(vPositionW.y, 0.0), close = max(town.r * 31.9 - y, 0.0), wide = max(town.g * 31.9 - y, 0.0);
-  float open = 1.0 / (1.0 + pow(wide * 0.11, 1.35) + pow(close * 0.06, 1.5));
-  // Walls look half at the sky and half at the ground; corners near the pavement get the least of both.
-  float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
-  dOpen = mix(1.0, open, 0.85);
-  ambient = mix(vec3(dot(ambient, vec3(0.3, 0.59, 0.11))), ambient, 0.5); // clouds and pale walls whiten the light of a blue sky
-  vec3 sky = ambient * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
-  vec3 glow = vec3(0.92, 0.80, 0.66) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 1.25);
-  float in_ = town.a * uRoomGlow.a;
+  float y = max(vPositionW.y, 0.0), in_ = town.a * uRoomGlow.a;
+  vec3 found = vec3(0.0); float known = 0.0;
+  #ifdef BAKED
+  if (vUv1.x > 0.0) {
+    // The planes were traced as if they were flat; ledges and grain get their light from above and below.
+    found = stored(vUv1) * (1.0 + 0.62 * n.y); known = 1.0;
+    dOpen = clamp(dot(found, vec3(0.7)), 0.08, 1.0);
+  }
+  #endif
+  if (known < 0.5) {
+    float close = max(town.r * 31.9 - y, 0.0), wide = max(town.g * 31.9 - y, 0.0), open = 1.0 / (1.0 + pow(wide * 0.11, 1.35) + pow(close * 0.06, 1.5));
+    float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
+    dOpen = mix(1.0, open, 0.85);
+    found = SKY_UP * mix(1.0, open, 0.9) * (1.0 - 0.6 * ground) + vec3(0.92, 0.80, 0.66) * (town.b * (0.05 + ground) * (0.25 + 0.75 * low) * 0.95);
+    vec2 g = (vPositionW.xz - uGround.xy);
+    float near = (1.0 - smoothstep(2.2, 4.5, y)) * step(0.0, min(min(g.x, g.y), min(uLightSize.z - g.x, uLightSize.w - g.y)));
+    if (near > 0.0) {
+      vec3 paving = stored(vec2(g.y, g.x) * uGround.z / uLightSize.xy + uGround.w / uLightSize.xy);
+      #ifdef BAKED
+        bool floor_ = dVertexNormalW.y > 0.6;
+      #else
+        bool floor_ = false;
+      #endif
+      vec3 here = floor_ ? paving * (1.0 + 0.6 * (n.y - 1.0)) : paving * (1.0 - 0.78 * ground) + vec3(0.42, 0.36, 0.29) * town.b * ground;
+      found = mix(found, here, near); dOpen = mix(dOpen, clamp(dot(paving, vec3(0.5)), 0.08, 1.0), near);
+    }
+  }
   dOpen = mix(dOpen, 0.25, in_);
-  return mix(sky + glow, 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
+  return mix(found, 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
 }
 float getReflectionOcclusion() { return dOpen; }
 `
@@ -221,7 +247,7 @@ export async function loadTexture(device, url, srgb = false, options = {}) {
 
 // name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
 const SETS = {
-  asphalt: ["asphalt", 5.5, 0.7, 0.85, [0.35, 0.4, 0, 0], [1.05, 1.08, 1.16]],
+  asphalt: ["asphalt", 5.5, 0.7, 0.85, [0.35, 0.4, 0, 0], [1.12, 1.1, 1.1]],
   slabs: ["setts", 3, 1, 0.85, [0.4, 0.45, 0, 0], [1.43, 1.37, 1.33]],
   cobble: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.94, 0.96, 1]],
   setts: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.96, 0.96, 0.98]],
@@ -303,6 +329,16 @@ export class Materials {
     return m
   }
   chunk(m, name, code) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set(name, code); m.shaderChunksVersion = pc.CHUNKAPI_2_8 ?? "2.8" }
+  // Asks the engine for the second pair of coordinates; the picture itself is the same for all, see light().
+  baked(m, slot = "emissiveMap") {
+    m[slot] = this.noise; m[slot + "Uv"] = 1
+    if (slot === "aoMap") this.chunk(m, "aoPS", "void getAO() { dAo = 1.0; }\n"); else this.chunk(m, "emissivePS", "void getEmission() { dEmission = vec3(0.0); }\n")
+    this.chunk(m, "ambientModifierPS", "#define BAKED\n" + INDIRECT)
+  }
+  async light(url, { size, ground: [x, z, k, pad] }) {
+    const t = await loadTexture(this.device, url, false, { mipmaps: false, minFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }), set = (n, v) => this.device.scope.resolve(n).setValue(v)
+    set("uLight", t); set("uGround", [x, z, k, pad]); set("uLightSize", [...size, 470, 980])
+  }
   weather(m, w, more) { this.chunk(m, "diffusePS", uniformsFirst(more ? WEATHER.replace(/\}\s*$/, `  vec2 p = wn.y > 0.6 ? vPositionW.xz : vec2(dot(vPositionW.xz, normalize(vec2(-dVertexNormalW.z, dVertexNormalW.x) + 1e-5)), vPositionW.y);\n  ${more}\n}`) : WEATHER)); m.setParameter("uWeather", w) }
   surface(name, set, metres, bump, gloss, weather, tint) {
     const m = this.base(), k = 1 / metres, g = 1 / (LEVEL[set] || 1)
@@ -315,6 +351,7 @@ export class Materials {
     m.gloss = gloss
     this.weather(m, weather, JOINTS[name])
     this.chunk(m, "glossPS", ROUGH(pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("glossPS")))
+    this.baked(m)
     m.update()
     return m
   }
@@ -322,7 +359,8 @@ export class Materials {
     const m = this.base()
     m.gloss = gloss
     m.metalness = metalness
-    if (emissive) m.emissive.set(...emissive)
+    m.lean = true
+    if (emissive) m.emissive.set(...emissive); else this.baked(m)
     if (weather) this.weather(m, weather)
     m.update()
     return m
@@ -334,6 +372,7 @@ export class Materials {
     m.gloss = 0.97
     m.metalness = 0
     m.reflectivity = 1.35
+    this.baked(m, "aoMap")
     this.chunk(m, "diffusePS", uniformsFirst(`
 float roomHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 dRoomLight; // emissive map of the room: what shines by itself, whatever the light in the street
@@ -618,7 +657,7 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
         m.bumpiness = part === "head" ? 0.85 : 1.1
       }
       // Films hold a white board under a face in the shade: people get a little more of the light from the sky.
-      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(sky + glow,", "return 1.12 * mix(sky + glow,"))
+      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(found,", "return 1.12 * mix(found,"))
       if (part === "head") {
         // The scans are bright; in the evening sun skin has to keep its colour instead of burning out.
         m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)

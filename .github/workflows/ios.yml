@@ -1,0 +1,25 @@
+# Unsigned iPhone app. Mac minutes are dear, so it runs only by hand or when a commit message says [ios].
+# [ios-test] also starts the app in the simulator and keeps pictures of it.
+name: iPhone app
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**", main]
+permissions:
+  contents: read
+jobs:
+  app:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios')
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ios/build.sh device
+      - uses: actions/upload-artifact@v4
+        with: { name: Presov-unsigned-ipa, path: build/Presov.ipa, compression-level: 0 }
+      - name: Try it in the simulator
+        if: contains(github.event.head_commit.message, '[ios-test]')
+        run: ios/try.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[ios-test]')
+        with: { name: simulator, path: build/shots }
