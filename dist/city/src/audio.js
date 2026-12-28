@@ -90,6 +90,36 @@ export class Sound {
   tick() { this.burst(3600, 5, 0.1, 0.018, 2) }
   bell(at = null) { this.shot("bell", { gain: at ? 0.8 : 0.45, at, ref: 4, rate: 1 + Math.random() * 0.03 }); setTimeout(() => this.shot("bell", { gain: at ? 0.7 : 0.38, at, ref: 4, rate: 1.01 }), 190) }
   wings(at) { this.shot("wings", { gain: 0.8, at, ref: 5 }) }
+  // A trolleybus hums and whines with its speed, a diesel rumbles; tyres hiss on both.
+  vehicle(electric) {
+    if (!this.ctx) return null
+    const c = this.ctx, out = this.panner([0, 0, 0], 5, 1.3), osc = (type, f) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.value = 0; o.connect(g).connect(low); o.start(); return { o, g } }
+    const low = c.createBiquadFilter(); low.type = "lowpass"; low.frequency.value = electric ? 2600 : 420; low.connect(out); out.connect(this.street)
+    const tones = electric ? [osc("sine", 90), osc("triangle", 180), osc("sine", 420)] : [osc("sawtooth", 38), osc("square", 57), osc("sawtooth", 76)]
+    const n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(); n.buffer = this.noise; n.loop = true; nf.type = "bandpass"; nf.frequency.value = 700; nf.Q.value = 0.5; ng.gain.value = 0; n.connect(nf).connect(ng).connect(out); n.start()
+    const set = (p, v, k = 0.12) => p.setTargetAtTime(v, c.currentTime, k)
+    return {
+      update: (p, v, a) => {
+        set(out.positionX, p[0], 0.05); set(out.positionY, p[1], 0.05); set(out.positionZ, p[2], 0.05); set(ng.gain, Math.min(0.5, v * 0.05)); set(nf.frequency, 420 + v * 60)
+        const load = Math.min(1, Math.abs(a))
+        if (electric) { set(tones[0].o.frequency, 70 + v * 42); set(tones[0].g.gain, 0.05 + load * 0.08); set(tones[1].o.frequency, 140 + v * 88); set(tones[1].g.gain, v > 0.2 ? 0.015 + load * 0.05 : 0.004); set(tones[2].o.frequency, 380 + v * 150); set(tones[2].g.gain, v > 0.2 ? 0.006 + load * 0.022 : 0) }
+        else { const gear = v < 3 ? v / 3 : v < 6 ? (v - 2) / 4 : (v - 4) / 7, rpm = 1 + gear * 1.1 + Math.max(0, a) * 0.35; tones.forEach((q, i) => { set(q.o.frequency, [27, 40.5, 54][i] * rpm); set(q.g.gain, [0.2, 0.05, 0.08][i] * (0.75 + Math.max(0, a) * 0.6)) }); set(low.frequency, 260 + rpm * 120) }
+      },
+      stop: () => { set(ng.gain, 0); tones.forEach((q) => { set(q.g.gain, 0); q.o.stop(c.currentTime + 1) }); n.stop(c.currentTime + 1) },
+    }
+  }
+  tone(freq, at, gain, start, length, type = "sine") {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + start; o.type = type; o.frequency.value = freq
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.02); g.gain.setValueAtTime(gain, t + length - 0.03); g.gain.linearRampToValueAtTime(0, t + length); o.connect(g).connect(this.panner(at, 4, 1.4)).connect(this.street); o.start(t); o.stop(t + length + 0.05)
+  }
+  horn(at) { if (this.ctx) for (const f of [311, 370]) for (const s of [0, 0.42]) this.tone(f, at, 0.16, s, 0.32, "sawtooth") }
+  // Compressed air and the closing signal.
+  door(event, at) {
+    if (!this.ctx) return
+    if (event === "warn") for (let k = 0; k < 4; k++) this.tone(1250, at, 0.07, k * 0.3, 0.16, "square")
+    const hiss = (gain, time, freq) => { const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; s.playbackRate.value = 2; f.type = "highpass"; f.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + time); s.connect(f).connect(g).connect(this.panner(at, 4, 1.4)).connect(this.street); s.start(t, Math.random()); s.stop(t + time + 0.05) }
+    if (event === "kneel") hiss(0.9, 1.3, 1800); if (event === "open" || event === "close") hiss(0.5, 0.7, 900); if (event === "rise") hiss(0.35, 0.9, 2400)
+  }
   church() { this.shot("church", { gain: 1, at: this.tower || [25, 40, 29], ref: 34, room: 1 }) }
   // Speak a line. at: a function giving the speaker's position, or null for the player.
   say([key, text], at = null) {

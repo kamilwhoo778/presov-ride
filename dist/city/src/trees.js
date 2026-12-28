@@ -113,8 +113,8 @@ export function trees(q = 1) {
         if (q > 0.2) { wood.bar(at(0), at(l * 0.5), 0.02 + R * 0.008, 0.016, 4, BARK); wood.bar(at(l * 0.5), at(l * 0.95), 0.016, 0.005, 3, BARK) }
         for (let f = l * 0.98; f > 0.12; f -= 0.36 * z) {
           const edge = f / R, dark = (0.4 + 0.6 * edge) * (0.75 + r() * 0.4), young = edge > 0.85 ? 1.15 : 1, col = [0.6 * dark * young, 0.84 * dark * young, 0.8 * dark], o = [c * 0.8, 0.55, s * 0.8], len = min(0.8, 0.34 + R * 0.24) * z
-          for (const w of [-1, 1]) sprig(leaf, at(max(0, f - len * 0.45)), [c * 0.9 - s * w * 0.75, 0.02 + r() * 0.12, s * 0.9 + c * w * 0.75], len, 0.72, FIR, col, o, r, 0.25)
-          sprig(leaf, at(f * 0.98), [c * 0.4 + (r() - 0.5) * 0.6, -0.9, s * 0.4 + (r() - 0.5) * 0.6], len * 0.85, 0.7, FIR, col.map((v) => v * 0.78), o, r, 0)
+          for (const w of [-1, 1]) sprig(leaf, at(max(0, f - len * 0.45)), [c * 0.9 - s * w * 0.75, 0.02 + r() * 0.12, s * 0.9 + c * w * 0.75], len, 0.6, YEW, col, o, r, 0.25)
+          sprig(leaf, at(f * 0.98), [c * 0.4 + (r() - 0.5) * 0.6, -0.9, s * 0.4 + (r() - 0.5) * 0.6], len * 0.85, 0.55, YEW, col.map((v) => v * 0.78), o, r, 0)
         }
       }
     }

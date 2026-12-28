@@ -14,6 +14,7 @@ import { Sitting, Boarding } from "./moves.js"
 import { BASIN } from "./terrain.js"
 import { Cast, BikeModel, PARKED } from "./avatar.js"
 import { Crowd, Talk, SEATS } from "./people.js"
+import { Transit } from "./transit.js"
 import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
@@ -41,6 +42,7 @@ async function main() {
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
   const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound)
   sound.places = spots.sounds
+  const transit = new Transit(app, mats, city, world, sound); crowd.transit = transit
   let talk = null, ear = null
   eye.snap(START.yaw)
   const locked = [false, false], scope = app.graphicsDevice.scope
@@ -170,6 +172,7 @@ async function main() {
     hero.x = subject.x; hero.z = subject.z; hero.yaw = subject.yaw; hero.speed = subject.speed
     avatar.update(dt, body)
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
+    transit.update(dt, hero, crowd.list)
     crowd.update(dt, hero, talk?.p)
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
@@ -198,7 +201,7 @@ async function main() {
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
-  window.game = { hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
+  window.game = { transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }

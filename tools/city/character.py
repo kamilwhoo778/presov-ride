@@ -18,6 +18,8 @@ PEOPLE = {
     "Male_Adult_07": ("player", 2048), "Male_Adult_02": ("m02", 1024), "Male_Adult_08": ("m08", 1024),
     "Male_Adult_14": ("m14", 1024), "Male_Adult_17": ("m17", 1024), "Female_Adult_13": ("f13", 1024), "Female_Adult_15": ("f15", 1024),
     "Female_Adult_01": ("f01", 1024), "Female_Adult_07": ("f07", 1024), "Female_Adult_14": ("f14", 1024),
+    "Male_Adult_03": ("m03", 1024), "Male_Adult_05": ("m05", 1024), "Male_Adult_13": ("m13", 1024), "Male_Adult_16": ("m16", 1024),
+    "Female_Adult_04": ("f04", 1024), "Female_Adult_09": ("f09", 1024), "Female_Adult_17": ("f17", 1024),
 }
 # name: (folder, file, kind). loop: cyclic gait. idle: long loop. once: one-shot with root motion.
 CLIPS = {

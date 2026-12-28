@@ -281,12 +281,55 @@ for (p, _, bare), (a, _) in zip(benches, facing):
     # Stored as the engine turns things: zero looks south, a quarter turn looks east.
     points["benches"].append([round(p.x, 2), round(p.y, 2), round(math.atan2(math.cos(a), math.sin(a)), 3), int(bare)])
 
+# Public transport: the way each vehicle takes along the main street, in its own lane, with the stops it serves.
+NORTH = [293593302, 293593303, 1550485690, 373623454, 710574689, 290589016, 1550485687, 1550485689, 1550485688]
+WEST_OUT, WEST_IN, EAST = [32252198], [291939691], [185662023, 185662020, 185662021, 374574471, 185662016, 32111812]
+
+
+def lane(ids, right=1.75):
+    """Follow ways, move into the right-hand lane, round the corners and place a point every 2 m."""
+    line = []
+    for i, back in ids:
+        q = pts(ways[i])[::-1] if back else pts(ways[i])
+        line += q[1:] if line and math.dist(line[-1], q[0]) < 0.5 else q
+    base = LineString(line)
+    n = int(base.length / 2)
+    raw = []
+    for k in range(n + 1):
+        a, b, c = base.interpolate(k * 2), base.interpolate(max(0, k * 2 - 1)), base.interpolate(min(base.length, k * 2 + 1))
+        l = math.dist((b.x, b.y), (c.x, c.y)) or 1
+        raw.append((a.x - (c.y - b.y) / l * right, a.y + (c.x - b.x) / l * right))
+    out = []
+    for k in range(n + 1):
+        w = [(math.exp(-(j / 2.6) ** 2), raw[min(n, max(0, k + j))]) for j in range(-6, 7)]
+        t = sum(a for a, _ in w)
+        out.append((sum(a * q[0] for a, q in w) / t, sum(a * q[1] for a, q in w) / t))
+    path = LineString(out)
+    halts = []
+    for e in nodes.values():
+        t = tags(e)
+        if t.get("public_transport") != "platform" or t.get("name") not in ("Na Hlavnej", "Trojica") or t.get("trolleybus") != "yes":
+            continue
+        x, z = xz(e)
+        d = path.project(Point(x, z))
+        a, b = path.interpolate(d - 1), path.interpolate(d + 1)
+        if (b.x - a.x) * (z - a.y) - (b.y - a.y) * (x - a.x) > 0 and path.distance(Point(x, z)) < 9:
+            halts.append([round(d, 1), t["name"], round(x, 2), round(z, 2)])
+    return {"p": [[round(x, 2), round(z, 2)] for x, z in out], "stops": sorted(halts)}
+
+
+up, down = [(i, False) for i in NORTH], [(i, True) for i in NORTH[::-1]]
+transit = {
+    "north-west": lane(up + [(i, False) for i in WEST_OUT]), "north-east": lane(up + [(i, False) for i in EAST]),
+    "south-west": lane([(i, False) for i in WEST_IN] + down), "south-east": lane([(i, True) for i in EAST[::-1]] + down),
+}
 city = {
     "source": "OpenStreetMap contributors, ODbL 1.0",
     "origin": [LAT, LON],
     "buildings": buildings,
     "ground": {k: pack(v) for k, v in {"road": road, "grass": grass, "gravel": gravel, "plaza": plaza, "yard": yards, "rest": rest}.items()},
     "roads": lines, "crossings": crossings,
+    "transit": transit,
     "bounds": pack(axis.buffer(118), 1.5),
     "axis": [[[round(v, 2) for v in p] for p in s.coords] for s in street],
     **points,

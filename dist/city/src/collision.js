@@ -8,6 +8,7 @@ const key = (i, j) => i * 100003 + j
 export class World {
   constructor(city) {
     this.grid = new Map()
+    this.movers = []
     this.polygons = new Map()
     this.bounds = city.bounds || []
     for (const b of city.buildings || []) {
@@ -52,6 +53,13 @@ export class World {
       const t = l ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l)) : 0
       const ex = x - s.ax - dx * t, ez = z - s.az - dz * t, d = Math.hypot(ex, ez), depth = r + s.r - d
       if (depth > 1e-6 && (!best || depth > best.depth)) best = { depth, x: d ? ex / d : 1, z: d ? ez / d : 0 }
+    }
+    // Vehicles: boxes that move, given by centre, heading and half sizes.
+    for (const m of this.movers) {
+      const dx = x - m.x, dz = z - m.z, a = dx * m.s + dz * m.c, b = dx * m.c - dz * m.s, da = m.l + r - Math.abs(a), db = m.w + r - Math.abs(b)
+      if (da <= 1e-6 || db <= 1e-6) continue
+      const side = db < da, k = side ? Math.sign(b) || 1 : Math.sign(a) || 1, depth = Math.min(da, db)
+      if (!best || depth > best.depth) best = side ? { depth, x: m.c * k, z: -m.s * k } : { depth, x: m.s * k, z: m.c * k }
     }
     return best
   }

@@ -264,7 +264,7 @@ void getAlbedo() {
   if (shop) cell.y = 0.0;
   vec2 p = q - cell * size.xy;
   vec3 d = vec3(dot(ray, t), ray.y, max(dot(ray, -n), 0.05));
-  vec3 far = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y), size.z / d.z);
+  vec3 far = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (d.x > 0.0 ? max(d.x, 1e-3) : min(d.x, -1e-3)), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (d.y > 0.0 ? max(d.y, 1e-3) : min(d.y, -1e-3)), size.z / d.z);
   float k = min(far.x, min(far.y, far.z)), id = roomHash(cell + floor(vPositionW.xz * 0.05));
   vec3 h = vec3(p, 0.0) + d * k;
   bool cafe = kind == 2.0, wear = kind == 3.0, desk = kind == 4.0, white = kind == 5.0, salon = kind == 6.0, shut = kind == 7.0;
