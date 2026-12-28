@@ -36,8 +36,17 @@ export class Bike {
     this.spin += (this.speed * STEP) / WHEEL
     if (this.effort > 0.05) this.crank += ((this.speed * STEP) / DEVELOPMENT) * 6.2832
     this.impact *= Math.exp(-STEP * 6)
-    if (!this.speed) return
+    if (!this.speed && this.yaw === this.faced) return
+    this.faced = this.yaw
     const r = this.world.move(this.x, this.z, Math.sin(this.yaw) * this.speed * STEP, Math.cos(this.yaw) * this.speed * STEP, RADIUS)
+    // Both wheels are solid as well: they stop at walls and plinths and swing the bicycle aside.
+    for (const k of [0.56, -0.56]) {
+      const s = Math.sin(this.yaw), c = Math.cos(this.yaw), w = this.world.contact(r.x + s * k, r.z + c * k, 0.33)
+      if (!w || w.depth < 0.001) continue
+      const m = this.world.move(r.x, r.z, w.x * w.depth, w.z * w.depth, RADIUS); r.x = m.x; r.z = m.z
+      this.yaw = wrap(this.yaw + (Math.sign(k) * (w.x * c - w.z * s) * w.depth) / 0.56)
+      if (k > 0) { r.hit = true; r.nx = w.x; r.nz = w.z }
+    }
     if (r.hit) {
       const into = Math.max(0, -(r.nx * Math.sin(this.yaw) + r.nz * Math.cos(this.yaw)))
       this.impact = Math.max(this.impact, Math.min(1, into * this.speed * 0.25))
@@ -45,7 +54,13 @@ export class Bike {
       // Glance off instead of sticking.
       if (into < 0.85 && into > 0.02) this.yaw = wrap(this.yaw + Math.sign(Math.sin(this.yaw) * r.nz * -1 + Math.cos(this.yaw) * r.nx) * into * 0.06)
       if (r.edge || into > 0.85) this.speed = Math.min(this.speed, 0.25)
+      if (into > 0.3 && this.speed < 1 && Math.abs(input.steer) > 0.1) this.back = 0.45
     }
+    // Wedged against something: the rider pushes back with a foot and turns the bicycle the way they steer.
+    if (this.back > 0 && Math.abs(input.steer) > 0.1) {
+      this.back -= STEP; this.speed = 0; this.yaw = wrap(this.yaw - input.steer * STEP * 1.6)
+      const m = this.world.move(r.x, r.z, -Math.sin(this.yaw) * 0.7 * STEP, -Math.cos(this.yaw) * 0.7 * STEP, RADIUS); r.x = m.x; r.z = m.z
+    } else this.back = 0
     this.edge = r.edge ? 1 : Math.max(0, this.edge - STEP)
     this.x = r.x
     this.z = r.z

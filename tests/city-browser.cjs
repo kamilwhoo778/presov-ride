@@ -104,6 +104,14 @@ async function open(browser, options, query) {
       lab.sound.step = step; out.speed = h.walker.speed; return out
     })
     console.log(JSON.stringify(run)); assert(run.speed > 4 && run.steps >= 7 && run.steps <= 11 && run.planted > 60 && run.slide < 2, "runs on its feet")
+    // Wheels are solid: nobody's bicycle, the player's included, ends up inside a wall or a plinth.
+    const wheels = await page.evaluate(() => {
+      const c = lab.crowd, w = lab.world, B = lab.hero.bike, out = { others: 0, player: 0, moving: 0 }, in_ = (b) => Math.max(...[0.56, -0.56].map((k) => w.contact(b.x + Math.sin(b.yaw) * k, b.z + Math.cos(b.yaw) * k, 0.33)?.depth || 0)), Q = c.list.filter((p) => p.role === "cycle" && p.bike)
+      for (let i = 0; i < 2400; i++) { c.update(1 / 60, lab.hero, null); for (const p of Q) { if (i > 60) out.others = Math.max(out.others, in_(p.bike)); if (p.bike.speed > 0.4) out.moving += 1 / 2400 / Q.length } }
+      for (let k = 0; k < 10; k++) { const g = w.nearestFree(44 + k * 3, 77.5 - k * 2, 1); Object.assign(B, { x: g.x, z: g.z, yaw: k * 0.63, speed: 5 }); for (let i = 0; i < 300; i++) { B.step(1 / 60, { gas: 1, brake: 0, steer: 0 }); if (i > 5) out.player = Math.max(out.player, in_(B)) } }
+      return out
+    })
+    console.log(JSON.stringify(wheels)); assert(wheels.others < 0.12 && wheels.player < 0.05 && wheels.moving > 0.6, "wheels stay out of walls")
     // Whoever answers the player is heard over everybody else talking around them.
     const ducked = await page.evaluate(async () => {
       const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)

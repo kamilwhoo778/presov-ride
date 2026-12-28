@@ -331,14 +331,21 @@ export class Crowd {
     if (!p.goal || hypot(p.goal[0] - b.x, p.goal[1] - b.z) < 4) this.next(p, 12, 60)
     const g = p.goal || [b.x + sin(b.yaw) * 9, b.z + cos(b.yaw) * 9], off = wrap(atan2(g[0] - b.x, g[1] - b.z) - b.yaw)
     let brake = 0, veer = 0
+    // Look where the wheel is going and pick the clear way nearest to the goal.
+    if (p.tick % 5 === 0 || p.detour === undefined) {
+      const reach = 2.4 + b.speed * 0.5; p.detour = null
+      for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.7, -1.7, 2.5, -2.5]) { const y = b.yaw + off + a; if (this.clear(b.x, b.z, b.x + sin(y) * reach, b.z + cos(y) * reach, 0.5)) { p.detour = a; break } }
+      p.blocked = !this.clear(b.x, b.z, b.x + sin(b.yaw) * (1.3 + b.speed * 0.35), b.z + cos(b.yaw) * (1.3 + b.speed * 0.35), 0.35)
+    }
+    if (p.blocked) brake = b.speed > 1.2 ? 0.8 : 0
     for (const o of [...this.list, { walker: hero, role: hero.riding ? "cycle" : "" }]) { if (o === p || o.inside) continue; const ex = o.walker.x - b.x, ez = o.walker.z - b.z, along = ex * sin(b.yaw) + ez * cos(b.yaw), left = ex * cos(b.yaw) - ez * sin(b.yaw), side = abs(left), wide = o.role === "cycle" ? 1.7 : 1.15
       // Ride around people and bicycles in good time; two bicycles never share the same ground.
       if (along > -1 && along < 8 && side < wide) veer -= (left > 0 || (left === 0 && o.role === "cycle") ? 1 : -1) * (1 - side / wide) * (1 - max(0, along) / 9) * 1.5
       if (o.role === "cycle" && o.bike && hypot(ex, ez) < 1.7) { const e = hypot(ex, ez) || 1, k = min(1.7 - e, dt * 1.2), x = b.x - (ex / e) * k, z = b.z - (ez / e) * k; if (this.world.free(x, z, 0.35)) { b.x = x; b.z = z } }
-      if (along > 0 && along < 5 && side < 0.9) { brake = along < 2.6 ? 1 : 0.35; if (!p.rang || this.time - p.rang > 6) { p.rang = this.time; if (d < 30) this.sound.bell([b.x, 1, b.z]); o.alert = 1.6 } } }
-    p.stuck = b.speed < 0.4 ? (p.stuck || 0) + dt : 0; if (p.stuck > 2.5) { p.goal = null; p.stuck = 0; p.around = 1.6 }
-    if (p.around > 0) { const k = min(p.around, dt * 1.4); p.around -= k; b.yaw = wrap(b.yaw + k) } // turns the bicycle round with a foot on the ground
-    const s = b.step(dt, { gas: b.speed < 4.2 ? 0.55 : 0, brake, steer: max(-1, min(1, -(off + veer) * 1.4)) })
+      if (along > 0.15 && along < 5 && side < (b.speed < 0.5 ? 0.5 : 0.9)) { brake = along < 2.6 ? 1 : 0.35; if (p.stuck > 0.5 && o.role && !o.sitting && !o.step && o.role !== "cycle") { o.shooed = 1.2; o.shoo = [b.x, b.z, b.yaw] } if (!p.rang || this.time - p.rang > 6) { p.rang = this.time; if (d < 30) this.sound.bell([b.x, 1, b.z]); o.alert = 1.6 } } }
+    p.stuck = b.speed < 0.4 ? (p.stuck || 0) + dt : 0; if (p.stuck > 1) { p.stuck = 0; p.around = 1.2; if ((p.tries = (p.tries || 0) + 1) % 2 === 0) p.goal = null; if (p.tries % 3 === 1) p.side = Math.sign(wrap(off + (p.detour || 0))) || 1 }
+    if (p.around > 0) { const k = min(p.around, dt * 1.4); p.around -= k; b.yaw = wrap(b.yaw + k * p.side) } // turns the bicycle round with a foot on the ground
+    const s = b.step(dt, { gas: b.speed < 4.2 ? 0.55 : 0, brake, steer: max(-1, min(1, -(wrap(off + (p.detour || 0)) + veer) * 1.4)) })
     p.walker.x = b.x; p.walker.z = b.z
     if (!p.model || p.model === "loading") { p.avatar.show(false); return }
     p.down = max(0, min(1, (p.down || 0) + (s.speed < 0.5 ? dt : -dt) * 3)); s.down = p.down; s.lean -= 0.12 * p.down
