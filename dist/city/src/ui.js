@@ -79,9 +79,9 @@ export class Input {
   constructor(canvas) {
     this.keys = new Set(); this.hit = new Set(); this.stick = [0, 0]; this.held = new Set(); this.look = [0, 0]; this.wheel = 0; this.touch = matchMedia("(pointer: coarse)").matches
     document.body.classList.toggle("touch", this.touch)
-    addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
+    addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || document.getElementById("menu").classList.contains("on")) return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
     addEventListener("keyup", (e) => this.keys.delete(e.code))
-    addEventListener("blur", () => { this.keys.clear(); this.held.clear(); this.stick = [0, 0] })
+    addEventListener("blur", () => this.release())
     // Drag to look; a click captures the mouse where the browser allows it.
     let id = null, last = null
     const turn = (dx, dy, k) => { this.look[0] += dx * k; this.look[1] += dy * k }
@@ -97,6 +97,7 @@ export class Input {
     for (const n of ["pointerup", "pointercancel"]) pad.addEventListener(n, () => { sid = null; this.stick = [0, 0]; knob.style.transform = "" })
     for (const b of document.querySelectorAll("[data-key]")) { const code = b.dataset.key; b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.hit.add(code); this.held.add(code); b.classList.add("down") }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, () => { this.held.delete(code); b.classList.remove("down") }) }
   }
+  release() { this.keys.clear(); this.held.clear(); this.stick = [0, 0] }
   on(...codes) { return codes.some((c) => this.keys.has(c) || this.held.has(c)) }
   pressed(c) { return this.hit.has(c) }
   axes() {

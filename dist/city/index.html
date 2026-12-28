@@ -24,8 +24,9 @@
   <div id="stick"><i id="knob"></i></div>
   <div id="pads"><button data-key="KeyV">Pohľad</button><button data-key="KeyB">Zvonec</button><button data-key="ShiftLeft" class="walk">Beh</button><button data-key="KeyE" class="main" id="do">Akcia</button></div>
 </div>
+<div id="shade"></div>
 <section id="menu" aria-label="Menu">
-  <h3>Prešov</h3>
+  <header><h3>Prešov</h3><button id="shut" aria-label="Zavrieť menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
   <label>Grafika<select id="quality"><option value="safe">Úsporná</option><option value="low">Ľahká</option><option value="medium">Vyvážená</option><option value="high">Najlepšia</option></select></label>
   <label>Zvuk<input id="sound" type="checkbox" checked></label>
   <label>Hudba<input id="music" type="checkbox" checked></label>

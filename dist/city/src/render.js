@@ -6,10 +6,10 @@ import { AIR, SUN, loadTexture } from "./materials.js"
 import { LITE } from "./device.js"
 
 export const LEVELS = {
-  safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [4, 4], ssao: 0, taa: false, shafts: 0, scale: 0.8, people: 24 },
-  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [8, 6], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 50 },
-  medium: { ratio: 1.25, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [12, 8], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 54 },
-  high: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [20, 12], ssao: 0.5, taa: true, shafts: 14, scale: 1, people: 60 },
+  safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [4, 4], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [8, 6], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
+  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [16, 10], ssao: 0.5, fine: true, shafts: 0, scale: 1, people: 54 },
+  high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 16], ssao: 0.5, fine: true, shafts: 14, scale: 1, people: 60 },
 }
 export function guessLevel() {
   if (LITE) return "low"
@@ -87,7 +87,9 @@ export class View {
     // Screens with few pixels get more samples per pixel, dense ones do not need them.
     this.scale = q.scale > 1 ? Math.max(1, Math.min(q.scale, 2 / this.device.maxPixelRatio)) : q.scale
     this.setScale(this.scale)
-    f.taa.enabled = q.taa
+    // Every picture stands on its own: edges are sampled four times instead of being mixed from earlier pictures, which
+    // left a trail behind everything that moved.
+    f.taa.enabled = false
     f.dof.enabled = false
     this.turns.reset()
     f.volumetricFog.enabled = q.shafts > 0
@@ -98,15 +100,13 @@ export class View {
     f.update()
     this.resize()
   }
-  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.5 : 0.12 }
+  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.45 : 0 }
   // Once a frame, when the camera stands where it should. close: distance of a face that is being talked to.
   shoot(dt, close = 0) {
     const f = this.frame, g = this.focus, k = 1 - Math.exp(-dt * 3)
     g.blur += ((close ? 2.2 : 0) - g.blur) * k; if (close) g.d += (close - g.d) * (g.blur < 0.2 ? 1 : k)
-    const soft = this.q.taa && g.blur > 0.06
+    const soft = this.q.fine && g.blur > 0.06
     f.dof.enabled = soft; f.dof.focusDistance = g.d; f.dof.focusRange = 7; f.dof.blurRadius = g.blur
-    this.shot = ((this.shot || 0) + 1) % 64
-    this.device.scope.resolve("uShot").setValue(this.q.taa ? this.shot : 0)
     const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
     this.turns.step(e, this.camera.forward)
     f.update()

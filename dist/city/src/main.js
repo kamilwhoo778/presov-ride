@@ -236,13 +236,15 @@ async function main() {
     if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low" && view.level !== "safe") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
     input.flush()
   }
+  const menu = { on: false, set(on) { this.on = on; for (const id of ["menu", "shade"]) $(id).classList.toggle("on", on); input.release(); if (on) { if (document.pointerLockElement) document.exitPointerLock(); $("shut").focus({ preventScroll: true }) } else { document.activeElement?.blur(); canvas.focus() } } }
   const setSound = (on) => { sound.muted = !on; store.set("sound", on ? "1" : "0"); $("sound").checked = on }
   const setMusic = (on) => { sound.music = on; store.set("music", on ? "1" : "0"); $("music").checked = on }
   const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); if (store.get("music") === "0") setMusic(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   $("start").addEventListener("click", begin)
-  addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin(); if (e.code === "Escape") $("menu").classList.toggle("on") })
-  $("gear").addEventListener("click", () => $("menu").classList.toggle("on")); $("close").addEventListener("click", () => $("menu").classList.remove("on"))
+  addEventListener("keydown", (e) => { if (e.code === "Escape" && (e.target.id !== "words" || menu.on)) { e.preventDefault(); return menu.set(!menu.on) } if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin() })
+  // The menu closes with the cross, the button, Escape or a touch beside it; the mouse is free as long as it is open.
+  $("gear").addEventListener("click", () => menu.set(true)); for (const id of ["shut", "close"]) $(id).addEventListener("click", () => menu.set(false)); $("shade").addEventListener("pointerdown", (e) => { e.preventDefault(); menu.set(false) })
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
   $("music").addEventListener("change", (e) => setMusic(e.target.checked))
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })

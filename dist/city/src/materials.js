@@ -459,7 +459,7 @@ void getEmission() {
   printed(name, canvas, { lit = 0, vertex = 0, cut = false } = {}) {
     const m = this.base(), t = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })
     if (lit || vertex) { const k = lit || vertex; m.diffuse.set(0, 0, 0); m.diffuseVertexColor = false; m.emissiveMap = t; m.emissive.set(k, k, k); m.emissiveVertexColor = !!vertex; m.useLighting = m.useSkybox = m.useFog = false } else { m.diffuseMap = t; m.gloss = 0.7 }
-    if (cut) { m.opacityMap = t; m.opacityMapChannel = "a"; m.alphaTest = 0.5 }
+    if (cut) { m.opacityMap = t; m.opacityMapChannel = "a"; m.alphaTest = 0.5; m.alphaToCoverage = true }
     m.update(); this.map.set(name, m); return m
   }
   town(map) { this.device.scope.resolve("uTown").setValue(texture(this.device, map.w, map.h, map.data, { mipmaps: false, minFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, once: true })) }
