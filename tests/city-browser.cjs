@@ -112,13 +112,36 @@ async function open(browser, options, query) {
       return out
     })
     console.log(JSON.stringify(wheels)); assert(wheels.others < 0.12 && wheels.player < 0.05 && wheels.moving > 0.6, "wheels stay out of walls")
+    // Close to walls: people stop instead of walking on the spot, and getting on and off the bicycle stays smooth.
+    const tight = await page.evaluate(() => {
+      const w = lab.world, h = lab.hero, hip = () => lab.avatar.bone("Bip01 Pelvis"), walls = [], out = { idle: 0, hop: 0, rides: 0, stuck: 0 }, tick = (k = "") => lab.run(1 / 60 - 1e-4, k)
+      const put = (x, z, yaw) => { Object.assign(h.walker, { x, z, px: x, pz: z, yaw, speed: 0 }); lab.eye.yaw = yaw; lab.run(0.4) }
+      for (let k = 0; k < 400 && walls.length < 8; k++) {
+        const a = k * 2.4, r = 8 + k * 0.25, dx = Math.cos(a) * r, dz = Math.sin(a) * r; if (!w.insideBuilding(44 + dx, 77 + dz)) continue
+        for (let t = 1; t > 0; t -= 0.01) if (w.free(44 + dx * t, 77 + dz * t, 0.35)) { if (w.insideBuilding(44 + dx * (t + 0.8 / r), 77 + dz * (t + 0.8 / r))) walls.push([44 + dx * t, 77 + dz * t, Math.atan2(dx, dz)]); break }
+      }
+      for (const [x, z, y] of walls) {
+        put(x, z, y); lab.run(1.2, "KeyW"); let q = [h.x, h.z], far = 0, legs = 0; for (let i = 0; i < 40; i++) { tick("KeyW"); far += Math.hypot(h.x - q[0], h.z - q[1]); legs += h.walker.speed / 60; q = [h.x, h.z] } out.idle = Math.max(out.idle, (legs - far) * 1.5)
+        for (const a of [0, 1.57, -1.57]) {
+          const bx = x - Math.sin(y) * 0.9, bz = z - Math.cos(y) * 0.9; if (!w.free(bx, bz, 0.42)) continue
+          const g = w.nearestFree(bx - Math.sin(y) * 1.2, bz - Math.cos(y) * 1.2, 0.35); put(g.x, g.z, y); Object.assign(h.bike, { x: bx, z: bz, yaw: y + a, speed: 0 }); lab.run(0.05); let o = null; const watch = () => { const p = hip(); if (o) out.hop = Math.max(out.hop, Math.hypot(...p.map((v, k) => v - o[k]))); o = p }
+          for (const [label, done] of [["Nasadnúť", () => h.riding && !h.boarding], ["Zosadnúť", () => !h.riding]]) { if (lab.offer()?.label.startsWith(label)) lab.offer().run(); let i = 0; for (; i < 600 && !done(); i++) { tick(); watch() } if (i === 600) out.stuck++ }
+          out.rides++
+        }
+      }
+      const home = w.nearestFree(44, 77.5, 0.6); Object.assign(h.bike, { x: home.x, z: home.z, speed: 0 }); put(home.x + 1, home.z, 0) // leave the bicycle where it stood
+      return out
+    })
+    console.log(JSON.stringify(tight)); assert(tight.rides > 6 && !tight.stuck && tight.hop < 0.06 && tight.idle < 0.4, "smooth close to walls")
     // Whoever answers the player is heard over everybody else talking around them.
     const ducked = await page.evaluate(async () => {
       const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)
-      const p = lab.crowd.list.filter((q) => q.role === "walk" && !q.inside)[0], g = lab.world.nearestFree(p.walker.x + 0.9, p.walker.z + 0.9, 0.35)
-      Object.assign(h.walker, { x: g.x, z: g.z, px: g.x, pz: g.z, speed: 0, yaw: Math.atan2(p.walker.x - g.x, p.walker.z - g.z) }); lab.run(0.1)
-      const before = s.others.gain.value; lab.offer().run(); lab.run(0.3); await wait(1500); const during = s.others.gain.value, who = !!s.focus
-      return { before, during, who }
+      for (const p of lab.crowd.list.filter((q) => q.role === "walk" && !q.inside && !q.sitting)) {
+        const g = lab.world.nearestFree(p.walker.x + 0.9, p.walker.z + 0.9, 0.35)
+        Object.assign(h.walker, { x: g.x, z: g.z, px: g.x, pz: g.z, speed: 0, yaw: Math.atan2(p.walker.x - g.x, p.walker.z - g.z) }); lab.run(0.1); if (/^Prihovoriť/.test(lab.offer()?.label)) break
+      }
+      const label = lab.offer()?.label, before = s.others.gain.value; lab.offer().run(); lab.run(0.3); await wait(1500); const during = s.others.gain.value, who = !!s.focus
+      return { label, before, during, who }
     })
     console.log(JSON.stringify(ducked)); assert(ducked.before > 0.9 && ducked.during < 0.2 && ducked.who, "other voices step back during a conversation")
     // Every sound and every spoken line decodes.

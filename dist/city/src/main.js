@@ -143,7 +143,7 @@ async function main() {
       else {
         body = m.step(dt)
         if (body) { body.y = hero.gy ?? 0; subject = { ...body, riding: false, lean: 0 } }
-        else { hero.riding = true; avatar.crossfade(0.4); sound.tick(); sound.cloth(0.12); hero.bike.lean = hero.bike.leanV = 0; hero.bike.old = hero.bike.snap() }
+        else { hero.riding = true; avatar.crossfade(0.4); sound.tick(); sound.cloth(0.12); const b = hero.bike, s = Math.sin(b.yaw) * 0.56, c = Math.cos(b.yaw) * 0.56; b.lean = b.leanV = 0; b.old = b.snap(); b.yf = world.height(b.x + s, b.z + c); b.yr = world.height(b.x - s, b.z - c) }
       }
     }
     if (body) { const b = hero.bike; bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true) }

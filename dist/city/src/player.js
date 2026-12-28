@@ -25,6 +25,8 @@ export class Walker {
     const sharp = Math.abs(off)
     if (this.speed < 0.5 && sharp > 1.2) target *= 0.12
     else target *= 1 - 0.55 * Math.min(1, Math.max(0, sharp - 0.5) / 1.6)
+    // Up against a wall people stop and stand; turning away lets them go on.
+    if (this.wall !== undefined) { if (m < 0.08 || Math.abs(wrap(this.yaw - this.wall)) > 0.12 || sharp > 0.2) this.wall = undefined; else target = 0 }
     const rate = target > this.speed ? (input.run ? 3.6 : 2.7) : this.speed > 2 ? 5.2 : 3.4
     this.speed += Math.max(-rate * STEP, Math.min(rate * STEP, target - this.speed))
     if (this.speed < 0.02 && !target) this.speed = 0
@@ -33,10 +35,20 @@ export class Walker {
     this.yaw = wrap(this.yaw + this.turn * STEP)
     if (!this.speed) return
     const dx = Math.sin(this.yaw) * this.speed * STEP, dz = Math.cos(this.yaw) * this.speed * STEP
-    const r = this.world.move(this.x, this.z, dx, dz, RADIUS), moved = Math.hypot(r.x - this.x, r.z - this.z)
+    const r = this.world.move(this.x, this.z, dx, dz, RADIUS), before = this.speed * STEP
+    // Room for the toes and a swinging arm in front of the body.
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), w = this.world.contact(r.x + s * 0.17, r.z + c * 0.17, RADIUS)
+    if (w && w.depth > 0.001) {
+      const m = this.world.move(r.x, r.z, w.x * Math.min(w.depth, 0.03), w.z * Math.min(w.depth, 0.03), RADIUS); r.x = m.x; r.z = m.z
+      if (w.x * s + w.z * c < -0.9) { this.wall = this.yaw; this.speed *= 0.8 }
+    }
     this.edge = r.edge ? 1 : Math.max(0, this.edge - STEP)
     // Legs follow the distance really covered, so walking into a wall does not moonwalk.
-    if (r.hit) this.speed += (Math.min(this.speed, moved / STEP) - this.speed) * 0.12
+    const moved = Math.hypot(r.x - this.x, r.z - this.z)
+    // In a corner the pushes can cancel out, so progress is judged over a sixth of a second.
+    this.way = (this.way || 0) + before; this.ticks = (this.ticks || 0) + 1
+    if (this.ticks >= 20) { if (this.mark && this.way > 0.02 && Math.hypot(r.x - this.mark[0], r.z - this.mark[1]) < this.way * 0.25) this.wall = this.yaw; this.mark = [r.x, r.z]; this.way = this.ticks = 0 }
+    if (r.hit || moved < before * 0.8) this.speed += (Math.min(this.speed, moved / STEP) - this.speed) * 0.12
     this.x = r.x
     this.z = r.z
   }

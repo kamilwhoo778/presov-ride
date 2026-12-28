@@ -78,16 +78,26 @@ export const MOUNT = 1.7
 export class Boarding {
   constructor(bike, rig, p, world) {
     Object.assign(this, { bike, rig, p, stage: "walk", time: 0, u: 0 })
-    const s = sin(bike.yaw), c = cos(bike.yaw)
-    this.spot = [bike.x + c * 0.44 - s * 0.02, bike.z - s * 0.44 - c * 0.02]
+    const s = sin(bike.yaw), c = cos(bike.yaw), spot = (x, z) => [x + c * 0.44 - s * 0.02, z - s * 0.44 - c * 0.02], room = (x, z) => world.free(...spot(x, z), 0.27)
+    // Leaning too close to a wall: pull the bicycle out first, until there is room to stand on its left.
+    this.from = this.to = [bike.x, bike.z]
+    if (!room(bike.x, bike.z)) for (let d = 0.1; d < 1.5 && this.to === this.from; d += 0.1) for (const [a, b] of [[-1, 0], [-0.7, 0.7], [-0.7, -0.7], [0, 1], [0, -1]]) {
+      const x = bike.x + (c * a + s * b) * d, z = bike.z + (c * b - s * a) * d
+      if (world.free(x, z, 0.42) && room(x, z)) { this.to = [x, z]; break }
+    }
+    this.spot = spot(...this.to); bike = { x: this.to[0], z: this.to[1], yaw: bike.yaw }
     // Walk around the bicycle when standing on its right.
     const dx = p.x - bike.x, dz = p.z - bike.z, right = -(dx * c - dz * s), ahead = dx * s + dz * c
     this.path = [this.spot]
-    if (right > -0.1) { const e = ahead > 0 ? 1.35 : -1.35; this.path.unshift([bike.x + c * 0.55 + s * e, bike.z - s * 0.55 + c * e]); if (abs(ahead) < 1.1) this.path.unshift([bike.x - c * 0.6 + s * e, bike.z + s * 0.6 + c * e]) }
-    if (!this.path.every(([x, z]) => world.free(x, z, 0.2))) this.path = []
+    if (right > -0.1) {
+      const round = (e) => { const w = [[bike.x + c * 0.55 + s * e, bike.z - s * 0.55 + c * e]]; if (abs(ahead) < 1.1) w.unshift([bike.x - c * 0.6 + s * e, bike.z + s * 0.6 + c * e]); return w }
+      const way = (ahead > 0 ? [1.35, -1.35] : [-1.35, 1.35]).map(round).find((w) => w.every(([x, z]) => world.free(x, z, 0.2)))
+      if (way) this.path.unshift(...way)
+    }
   }
   step(dt) {
     const p = this.p; this.time += dt
+    if (this.to !== this.from && this.stage !== "swing") { const k = min(1, this.time / 0.9), e = k * k * (3 - 2 * k); this.bike.x = this.from[0] + (this.to[0] - this.from[0]) * e; this.bike.z = this.from[1] + (this.to[1] - this.from[1]) * e; if (k < 1) return { x: p.x, z: p.z, yaw: p.yaw, speed: 0, turn: 0 } }
     if (this.stage === "walk") {
       if (!this.path.length || this.time > 7) this.stage = "swing"
       else if (approach(p, ...this.path[0], dt, 1.25, this.path.length === 1)) { this.path.shift(); if (!this.path.length) { this.stage = "turn"; this.turn = new Turn(this.rig, p, this.bike.yaw) } }
