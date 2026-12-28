@@ -3,7 +3,7 @@ import * as pc from "../lib/playcanvas.min.mjs"
 import { Film } from "./film.js"
 import { Turns } from "./sight.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
-import { LITE } from "./device.js"
+import { LITE, APP } from "./device.js"
 
 export const LEVELS = {
   safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [8, 5], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
@@ -13,6 +13,7 @@ export const LEVELS = {
 }
 export function guessLevel() {
   if (LITE) return "low"
+  if (APP) return APP.memory > 7.2 ? "high" : "medium"
   const gl = document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ""
   gl?.getExtension("WEBGL_lose_context")?.loseContext()
   return /Intel|SwiftShader|llvmpipe|Mali|Adreno/i.test(name) && !/Arc/i.test(name) ? "medium" : "high"

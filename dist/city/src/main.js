@@ -18,7 +18,7 @@ import { Transit } from "./transit.js"
 import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
-import { LITE, mode, watchdog } from "./device.js"
+import { LITE, APP, mode, watchdog } from "./device.js"
 import { Sight } from "./sight.js"
 import { bounce } from "./bounce.js"
 import { SUN } from "./sun.js"
@@ -34,7 +34,7 @@ async function main() {
   const canvas = $("view")
   if (!document.createElement("canvas").getContext("webgl2")) throw new Error("Hra potrebuje prehliadač s podporou WebGL 2.")
   const guard = watchdog(store), chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guard.safe ? "safe" : guessLevel()
-  $("quality").addEventListener("change", () => store.set("safe", ""))
+  $("quality").addEventListener("change", () => { store.set("safe", ""); if (APP) globalThis.webkit?.messageHandlers?.app?.postMessage("fresh") })
   mode.half = LITE && level === "safe"
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 60)})` }

@@ -21,7 +21,9 @@ class Music {
   constructor(ctx, out) { this.ctx = ctx; this.gain = ctx.createGain(); this.gain.gain.value = 1; this.gain.connect(out); this.tracks = new Map(); this.on = true; this.mood = null; this.wait = 3; this.held = 0 }
   track(name) {
     if (!this.tracks.has(name)) {
-      const el = new Audio(`./assets/music/${name}.mp3`), g = this.ctx.createGain(); el.preload = "auto"; g.gain.value = 0
+      const el = new Audio(), url = `./assets/music/${name}.mp3`, g = this.ctx.createGain(); el.preload = "auto"; g.gain.value = 0
+      // Inside the app a media element cannot read the bundled files by itself.
+      if (location.protocol.startsWith("http")) el.src = url; else fetch(url).then((r) => r.blob()).then((b) => { el.src = URL.createObjectURL(b); if (this.now === name) el.play().catch(() => {}) })
       this.ctx.createMediaElementSource(el).connect(g).connect(this.gain); this.tracks.set(name, { el, g })
       el.addEventListener("ended", () => { if (this.now === name) { this.now = null; this.wait = this.mood === "church" || this.mood === "novum" ? 1.5 : 35 } })
     }
