@@ -1,5 +1,6 @@
 // Materials, atmosphere and shader hooks. Everything the light touches is defined here.
 import * as pc from "../lib/playcanvas.min.mjs"
+import { fit, take, mode } from "./device.js"
 
 export const SUN = (() => { const a = (235 * Math.PI) / 180, e = (23 * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] })()
 
@@ -152,14 +153,25 @@ function noiseTexture(device) {
 }
 export function texture(device, width, height, data, options = {}) {
   const t = new pc.Texture(device, { width, height, format: options.srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 8, flipY: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, ...options })
-  if (data instanceof Uint8Array) { const p = t.lock(); p.set(data); t.unlock() } else t.setSource(data)
+  if (data instanceof Uint8Array) { const p = t.lock(); p.set(data); t.unlock() } else {
+    // Straight to the graphics card; the decoded picture is not needed after that.
+    t.setSource(data); t.releaseSourceAfterUpload = true; t.upload()
+    if (data instanceof HTMLCanvasElement && options.once) { t._levels[0] = null; data.width = data.height = 0 }
+  }
   return t
 }
 export async function loadTexture(device, url, srgb = false, options = {}) {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`${url}: ${r.status}`)
-  const bitmap = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
-  return texture(device, bitmap.width, bitmap.height, bitmap, { srgb, ...options })
+  return take(async () => {
+    const r = await fetch(fit(url))
+    if (!r.ok) throw new Error(`${url}: ${r.status}`)
+    let bitmap = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
+    if (mode.half && bitmap.height > 128) {
+      const whole = bitmap
+      bitmap = await createImageBitmap(whole, { resizeWidth: whole.width / 2, resizeHeight: whole.height / 2, resizeQuality: "high", premultiplyAlpha: "none", colorSpaceConversion: "none" })
+      whole.close()
+    }
+    return texture(device, bitmap.width, bitmap.height, bitmap, { srgb, ...options })
+  })
 }
 
 // name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
@@ -370,7 +382,7 @@ void getEmission() {
   }
   signs(canvas) {
     const m = this.base()
-    m.diffuseMap = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true })
+    m.diffuseMap = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })
     m.gloss = 0.6
     m.update()
     this.map.set("sign", m)

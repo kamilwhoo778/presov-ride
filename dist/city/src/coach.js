@@ -27,7 +27,7 @@ class Kit {
 // A quad with its own four normals.
 function patch(m, p, n, col, uv) {
   const i = p.map((q, k) => m.vertex(q, n[k], uv ? uv[k][0] : 0, uv ? uv[k][1] : 0, col))
-  m.index.push(i[0], i[1], i[2], i[0], i[2], i[3])
+  m.link(i[0], i[1], i[2], i[0], i[2], i[3])
 }
 // Bodyside between x0 (rear) and x1 (front). s: 1 right, -1 left.
 function side(kit, s, x0, x1, { axles, doors = [], windows, front }) {
@@ -300,7 +300,7 @@ export function leaf(w) {
 }
 // Road wheel lying on its axle (Z). out: 1 dished towards +Z.
 export function wheel(out, twin = false) {
-  const m = new Mesh(), t = new Mesh(), rim = new Mesh(), R = WHEEL, turn = (src, dst) => { const b = dst.position.length / 3; for (let i = 0; i < src.position.length; i += 3) { const [x, y, z] = src.position.slice(i, i + 3), [a, c, e] = src.normal.slice(i, i + 3); dst.position.push(x, -z * out, y * out); dst.normal.push(a, -e * out, c * out); dst.color.push(...src.color.slice(i, i + 3)); dst.uv.push(0, 0) } dst.index.push(...src.index.map((k) => k + b)) }
+  const m = new Mesh(), t = new Mesh(), rim = new Mesh(), R = WHEEL, turn = (src, dst) => { const b = dst.position.length / 3; for (let i = 0; i < src.position.length; i += 3) { const [x, y, z] = src.position.subarray(i, i + 3), [a, c, e] = src.normal.subarray(i, i + 3); dst.vertex([x, -z * out, y * out], [a, -e * out, c * out], 0, 0, src.color.subarray(i, i + 3)) } for (const k of src.index) dst.link(k + b) }
   const rubber = [0.05, 0.05, 0.052], steel = [0.72, 0.73, 0.75], back = twin ? -0.56 : -0.27
   t.lathe(0, 0, 0, [[0.29, back], [0.4, back + 0.005], [R - 0.02, back + 0.02], [R, back + 0.05], [R, back + 0.115], [R - 0.012, back + 0.12], [R - 0.012, back + 0.13], [R, back + 0.135], [R, -0.14], [R - 0.012, -0.135], [R - 0.012, -0.125], [R, -0.12], [R, -0.05], [R - 0.02, -0.02], [0.41, 0], [0.33, -0.004], [0.3, -0.02]], 56, rubber)
   rim.lathe(0, 0, 0, [[0, -0.075], [0.075, -0.075], [0.085, -0.01], [0.1, -0.012], [0.105, -0.085], [0.19, -0.09], [0.235, -0.16], [0.262, -0.13], [0.285, -0.03], [0.302, -0.012], [0.305, -0.02]], 48, steel)

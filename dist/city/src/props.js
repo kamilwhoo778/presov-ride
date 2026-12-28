@@ -210,9 +210,9 @@ export function monuments(out, world, bust) {
 }
 
 // ---- Signs: one canvas for all shop names on the street.
-export function signAtlas(brands = {}) {
-  const c = document.createElement("canvas"), W = (c.width = 3072), H = (c.height = 3072), g = c.getContext("2d"), cols = 8, w = W / cols, h = Math.floor(w / 6), rows = Math.floor(H / h), map = new Map()
-  g.fillStyle = "#ddd"; g.fillRect(0, 0, W, H)
+export function signAtlas(brands = {}, k = 1) {
+  const c = document.createElement("canvas"), W = 3072, H = 3072, g = ((c.width = W * k), (c.height = H * k), c.getContext("2d")), cols = 8, w = W / cols, h = Math.floor(w / 6), rows = Math.floor(H / h), map = new Map()
+  g.scale(k, k); g.fillStyle = "#ddd"; g.fillRect(0, 0, W, H)
   const styles = [["#26231f", "#f1e7cf", "600", "Georgia,serif"], ["#f3efe5", "#29363f", "700", "Helvetica,Arial,sans-serif"], ["#1f3b32", "#efe2b8", "600", "Georgia,serif"], ["#5e1f1d", "#f7ead6", "700", "Helvetica,Arial,sans-serif"], ["#e9dfca", "#6a2a1e", "italic 600", "Georgia,serif"], ["#2b4257", "#f4f1ea", "600", "Helvetica,Arial,sans-serif"], ["#3a2c22", "#e8c98c", "600", "Georgia,serif"]]
   const sign = (name, kind) => {
     const key = name.slice(0, 34)

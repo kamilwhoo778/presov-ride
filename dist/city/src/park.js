@@ -43,7 +43,7 @@ export function figures(m, buffer, px, py, pz, yaw, col = [0.92, 0.91, 0.88]) {
     const o = 8 + i * 12, [x, y, z] = [0, 2, 4].map((q) => v.getInt16(o + q, true) / 7000), [a, b, d] = [6, 7, 8].map((q) => v.getInt8(o + q) / 127), g = v.getUint8(o + 9) / 255
     m.vertex([px + x * c + z * s, py + y, pz - x * s + z * c], [a * c + d * s, b, -a * s + d * c], (x + z) * 0.8, y * 0.8 + z * 0.3, col.map((q) => q * g))
   }
-  for (let i = 0; i < k; i++) m.index.push(base + v.getUint32(8 + n * 12 + i * 4, true))
+  for (let i = 0; i < k; i++) m.link(base + v.getUint32(8 + n * 12 + i * 4, true))
 }
 function smooth(points) {
   const out = [], P = (i) => points[max(0, min(points.length - 1, i))]

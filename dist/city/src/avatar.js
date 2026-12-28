@@ -1,8 +1,9 @@
 // A person on screen: skinned model, animation rig, face, and the bicycle.
 import * as pc from "../lib/playcanvas.min.mjs"
+import { fit, take } from "./device.js"
 import { Rig, qaxis, qmul, qrot, qnlerp, wrap } from "./rig.js"
 
-const load = (app, url) => new Promise((ok, no) => app.assets.loadFromUrl(url, "container", (e, a) => (e ? no(new Error(`${url}: ${e}`)) : ok(a.resource))))
+const load = (app, url) => take(() => new Promise((ok, no) => app.assets.loadFromUrl(fit(url), "container", (e, a) => (e ? no(new Error(`${url}: ${e}`)) : (a.resource.textures?.forEach((t) => t.resource?.setReleaseSourceAfterUpload()), ok(a.resource))))))
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 
 const BALD = new Set(["m13", "m14", "m16", "m17"]) // no separate hair mesh

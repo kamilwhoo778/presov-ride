@@ -3,26 +3,34 @@ import earcut from "../lib/earcut.js"
 
 // Raises everything built while it is set, for houses on higher ground.
 export const raise = { y: 0 }
+const grown = (a, size) => { const b = new a.constructor(size); b.set(a); return b }
 export class Mesh {
-  constructor() {
-    this.position = []
-    this.normal = []
-    this.uv = []
-    this.color = []
-    this.index = []
-  }
+  constructor() { this.clear() }
+  // Plain number lists of a whole city take several times the room, so the data goes straight into packed arrays.
+  clear() { this.count = this.links = 0; this.room = 32; this.space = 64; this.p = new Float32Array(96); this.n = new Float32Array(96); this.t = new Float32Array(64); this.c = new Float32Array(96); this.i = new Uint32Array(64) }
+  get position() { return this.p.subarray(0, this.count * 3) }
+  get normal() { return this.n.subarray(0, this.count * 3) }
+  get uv() { return this.t.subarray(0, this.count * 2) }
+  get color() { return this.c.subarray(0, this.count * 3) }
+  get index() { return this.i.subarray(0, this.links) }
   vertex(p, n, u, v, c) {
-    this.position.push(p[0], p[1] + raise.y, p[2])
-    this.normal.push(n[0], n[1], n[2])
-    this.uv.push(u, v)
-    this.color.push(c[0], c[1], c[2])
-    return this.position.length / 3 - 1
+    if (this.count === this.room) { this.room = Math.ceil(this.room * 1.6); this.p = grown(this.p, this.room * 3); this.n = grown(this.n, this.room * 3); this.t = grown(this.t, this.room * 2); this.c = grown(this.c, this.room * 3) }
+    const k = this.count++, q = k * 3
+    this.p[q] = p[0]; this.p[q + 1] = p[1] + raise.y; this.p[q + 2] = p[2]
+    this.n[q] = n[0]; this.n[q + 1] = n[1]; this.n[q + 2] = n[2]
+    this.t[k * 2] = u; this.t[k * 2 + 1] = v
+    this.c[q] = c[0]; this.c[q + 1] = c[1]; this.c[q + 2] = c[2]
+    return k
+  }
+  link(...ids) {
+    if (this.links + ids.length > this.space) { this.space = Math.ceil(this.space * 1.6) + ids.length; this.i = grown(this.i, this.space) }
+    for (const id of ids) this.i[this.links++] = id
   }
   tri(a, b, c, n, uvs, col) {
     const i = this.vertex(a, n, uvs[0][0], uvs[0][1], col)
     this.vertex(b, n, uvs[1][0], uvs[1][1], col)
     this.vertex(c, n, uvs[2][0], uvs[2][1], col)
-    this.index.push(i, i + 1, i + 2)
+    this.link(i, i + 1, i + 2)
   }
   // Corners counter-clockwise when seen from the front.
   quad(a, b, c, d, col, uvs, n = normalOf(a, b, c)) {
@@ -32,7 +40,7 @@ export class Mesh {
     this.vertex(b, n, t[1][0], t[1][1], col)
     this.vertex(c, n, t[2][0], t[2][1], col)
     this.vertex(d, n, t[3][0], t[3][1], col)
-    this.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
+    this.link(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   box(x0, y0, z0, x1, y1, z1, col) {
     const p = (x, y, z) => [x, y, z]
@@ -57,13 +65,13 @@ export class Mesh {
       const ny = (r0 - r1) / len, nr = (y1 - y0) / len
       const c = Array.isArray(col[0]) ? col[j % col.length] : col
       for (let i = 0; i < sides; i++) {
-        const base = this.position.length / 3
+        const base = this.count
         for (const [k, r, h] of [[i, r0, y0], [i + 1, r0, y0], [i + 1, r1, y1], [i, r1, y1]]) {
           const a = (k / sides) * Math.PI * 2 + phase, flat = sides < 9 ? ((i + 0.5) / sides) * Math.PI * 2 + phase : a
           this.vertex([x + Math.cos(a) * r, y + h, z - Math.sin(a) * r], [Math.cos(flat) * nr, ny, -Math.sin(flat) * nr],
             (k / sides) * Math.max(1, Math.round(6.28 * Math.max(r0, r1))), y + h, c)
         }
-        this.index.push(base, base + 1, base + 2, base, base + 2, base + 3)
+        this.link(base, base + 1, base + 2, base, base + 2, base + 3)
       }
     }
   }
@@ -73,7 +81,7 @@ export class Mesh {
     if (len < 1e-5) return
     const w = d.map((v) => v / len)
     const u = norm(cross(w, Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(w, u)
-    const base = this.position.length / 3
+    const base = this.count
     for (let i = 0; i <= sides; i++) {
       const t = (i / sides) * Math.PI * 2, n = [0, 1, 2].map((k) => u[k] * Math.cos(t) + v[k] * Math.sin(t))
       this.vertex([0, 1, 2].map((k) => a[k] + n[k] * r0), n, i / sides, 0, col)
@@ -81,7 +89,7 @@ export class Mesh {
     }
     for (let i = 0; i < sides; i++) {
       const k = base + i * 2
-      this.index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
+      this.link(k, k + 2, k + 1, k + 1, k + 2, k + 3)
     }
   }
 }
@@ -167,5 +175,5 @@ export class Collector {
     if (!m) this.map.set(key, (m = new Mesh()))
     return m
   }
-  entries() { return [...this.map].map(([k, mesh]) => ({ material: k.split("|")[0], cell: k.split("|")[1], mesh })).filter((e) => e.mesh.index.length) }
+  entries() { return [...this.map].map(([k, mesh]) => ({ material: k.split("|")[0], cell: k.split("|")[1], mesh })).filter((e) => e.mesh.links) }
 }

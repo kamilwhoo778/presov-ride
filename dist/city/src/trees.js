@@ -16,7 +16,7 @@ function sprig(m, p, dir, size, slim, cell, col, out, r, droop = 0.18) {
   const P = (s, t) => [0, 1, 2].map((i) => p[i] + (side[i] * s * slim + v[i] * t - face[i] * (hypot(s, 0) * fold + t * t * droop * 0.5)) * size - (i === 1 ? t * t * droop * size : 0))
   const id = []
   for (const t of [0, 1]) for (const s of [-0.5, 0, 0.5]) id.push(m.vertex(P(s, t), n, cell + 0.5 + s * 0.985, 0.008 + t * 0.984, col))
-  m.index.push(id[0], id[1], id[4], id[0], id[4], id[3], id[1], id[2], id[5], id[1], id[5], id[4])
+  m.link(id[0], id[1], id[4], id[0], id[4], id[3], id[1], id[2], id[5], id[1], id[5], id[4])
 }
 // Limbs that divide until every group of sprigs has its twig.
 function limb(wood, r, from, points, radius, sides, stop, thin) {

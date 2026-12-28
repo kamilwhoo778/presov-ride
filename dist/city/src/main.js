@@ -18,6 +18,7 @@ import { Transit } from "./transit.js"
 import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
+import { LITE, mode, watchdog } from "./device.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
@@ -26,15 +27,17 @@ const START = { x: 44, z: 77.5, yaw: -2.76 }
 async function main() {
   const canvas = $("view")
   if (!document.createElement("canvas").getContext("webgl2")) throw new Error("Hra potrebuje prehliadač s podporou WebGL 2.")
-  const chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guessLevel()
+  const guard = watchdog(store), chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guard.safe ? "safe" : guessLevel()
+  $("quality").addEventListener("change", () => store.set("safe", ""))
+  mode.half = LITE && level === "safe"
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 60)})` }
   const [city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
-  const atlas = props.signAtlas(brands), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
+  const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
   addCollector(app, mesh, mats)
-  const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "low" ? 9 : 99)
+  const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
   const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
@@ -202,13 +205,13 @@ async function main() {
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
     const face = talk && view.camera.getPosition().distance(talk.p.avatar.bones["Bip01 Head"].getPosition())
-    spots.forest.update(view.camera.getPosition(), view.level === "low" ? 0.5 : 1)
+    spots.forest.update(view.camera.getPosition(), view.level === "safe" ? 0.3 : view.level === "low" ? 0.5 : 1)
     view.shoot(dt, (eye.first && !talk) || hero.aboard ? null : subject, face || 0)
     if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
     // Step down once or twice if the device cannot keep up and nobody chose a level.
-    if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
+    if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low" && view.level !== "safe") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
     input.flush()
   }
   const setSound = (on) => { sound.muted = !on; store.set("sound", on ? "1" : "0"); $("sound").checked = on }
@@ -220,7 +223,13 @@ async function main() {
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })
   addEventListener("resize", () => view.resize())
-  canvas.addEventListener("webglcontextlost", () => fail(new Error("Grafická karta prestala odpovedať. Obnovte stránku.")))
+  // Phones take the graphics card away from pages in the background: start again when the player is back.
+  canvas.addEventListener("webglcontextlost", () => {
+    const again = () => { if (document.visibilityState === "visible") location.reload() }
+    if (document.visibilityState === "hidden") return document.addEventListener("visibilitychange", again)
+    if (LITE && view.level !== "safe") { store.set("safe", "1"); store.set("quality", ""); return location.reload() }
+    guard.stop(); fail(new Error("Grafická karta prestala odpovedať. Obnovte stránku."))
+  })
   let frozen = false
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()

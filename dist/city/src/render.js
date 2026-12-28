@@ -2,15 +2,16 @@
 import * as pc from "../lib/playcanvas.min.mjs"
 import { MotionBlur, Film } from "./film.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
+import { LITE } from "./device.js"
 
 export const LEVELS = {
+  safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [4, 4], ssao: 0, taa: false, shafts: 0, scale: 0.8, people: 24 },
   low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 300, soft: [8, 8], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 50 },
   medium: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 520, soft: [16, 12], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 54 },
   high: { ratio: 2, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 20], ssao: 1, taa: true, shafts: 20, scale: 1.4, people: 60 },
 }
 export function guessLevel() {
-  const touch = matchMedia("(pointer: coarse)").matches
-  if (touch) return (navigator.hardwareConcurrency || 4) >= 8 ? "medium" : "low"
+  if (LITE) return "low"
   const gl = document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ""
   gl?.getExtension("WEBGL_lose_context")?.loseContext()
   return /Intel|SwiftShader|llvmpipe|Mali|Adreno/i.test(name) && !/Arc/i.test(name) ? "medium" : "high"
@@ -171,19 +172,20 @@ export class View {
 
 const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "gravel", "grass", "water", "marks", "fallen"])
 export function toMesh(device, m) {
-  const mesh = new pc.Mesh(device), n = m.position.length / 3, uv = new Float32Array(n * 2), col = new Uint8Array(n * 4)
+  const mesh = new pc.Mesh(device), n = m.count, uv = m.uv.slice(), color = m.color, col = new Uint8Array(n * 4)
   for (let i = 0; i < n; i++) {
-    uv[i * 2] = m.uv[i * 2]
-    uv[i * 2 + 1] = 1 - m.uv[i * 2 + 1]
-    for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(255, m.color[i * 3 + k] * 255))
+    uv[i * 2 + 1] = 1 - uv[i * 2 + 1]
+    for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(255, color[i * 3 + k] * 255))
     col[i * 4 + 3] = 255
   }
-  mesh.setPositions(new Float32Array(m.position))
-  mesh.setNormals(new Float32Array(m.normal))
+  mesh.setPositions(m.position)
+  mesh.setNormals(m.normal)
   mesh.setUvs(0, uv)
   mesh.setColors32(col)
-  mesh.setIndices(n > 65535 ? new Uint32Array(m.index) : new Uint16Array(m.index))
+  mesh.setIndices(n > 65535 ? m.index : new Uint16Array(m.index))
   mesh.update(pc.PRIMITIVE_TRIANGLES)
+  // The graphics card has it now; the engine's own copy would only take the same room again.
+  for (const b of [mesh.vertexBuffer, ...mesh.indexBuffer]) if (b) b.storage = new ArrayBuffer(0)
   return mesh
 }
 export function addCollector(app, collector, materials, parent = app.root) {
@@ -191,6 +193,7 @@ export function addCollector(app, collector, materials, parent = app.root) {
     const e = new pc.Entity(`${material} ${cell}`), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), materials.get(material))
     e.addComponent("render", { meshInstances: [mi], castShadows: !NO_SHADOW.has(material), receiveShadows: true })
     parent.addChild(e)
+    mesh.clear()
   }
 }
 export function addInstances(app, mesh, material, matrices, shadows = true) {
