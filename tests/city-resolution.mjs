@@ -7,7 +7,18 @@ for (const [name, q] of Object.entries(LEVELS)) {
   const frame = { rendering: {}, update() {} }
   const view = Object.assign(Object.create(View.prototype), { q, frame })
   view.setScale(q.scale)
-  for (let i = 0; i < 800; i++) view.pace(0.033)
+  function windowAt(dt) {
+    for (let i = 0; i < 35; i++) assert(!view.pace(dt))
+    return view.pace(dt)
+  }
+  assert(!windowAt(0.033)) // reach floor
+  assert(!windowAt(0.033))
+  assert(!windowAt(1 / 60)) // isolated slowdown resets the streak
+  assert(!windowAt(0.033))
+  assert(!windowAt(0.033))
+  assert(windowAt(0.033))
+  assert(!view.pace(1)) // background tab
+  assert(!windowAt(0.033))
   assert.equal(frame.rendering.renderTargetScale, q.scale * 0.85, name)
   assert.equal(frame.rendering.sharpness, 0, name)
   assert.equal(q.samples, name === "safe" ? 1 : 4, name)

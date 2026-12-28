@@ -19,7 +19,7 @@ export class Interiors {
       m.room("glow-flame", { pattern: "c = vec3(6.5, 3.9, 1.4);" }); m.room("glow-crystal", { pattern: "c = vec3(0.5, 0.5, 0.52) + 2.6 * pow(roomHash1(floor(at.xz * 70.0) + floor(view.xy * 14.0)), 6.0);" })
       m.printed("r-picture", church.pictures(lite ? 0.5 : 1), { vertex: 3 })
     })
-    if (shops) { let set; this.add(city.buildings.find((b) => b.id === 82412536), (r) => novum.plan(r, shops), (b, room) => novum.build(room.tenants, set.uv, lite), (m, room) => { set = novum.boards(room.tenants, lite ? 0.5 : 1); novum.materials(m, set.canvas) }) }
+    if (shops) { let set; this.add(city.buildings.find((b) => b.id === 82412536), (r) => novum.plan(r, shops), (b, room) => novum.build(room.tenants, set.uv, lite), (m, room) => { set = novum.boards(room.tenants, lite ? 0.5 : 1); room.signUV = set.uv; novum.materials(m, set.canvas) }) }
   }
   add(b, plan, build, materials) {
     if (!b) return
@@ -32,24 +32,53 @@ export class Interiors {
       q.veil = new pc.Entity("veil"); q.veil.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, m)], castShadows: false, receiveShadows: false }); this.app.root.addChild(q.veil)
     }
   }
-  make(q) {
-    q.materials(this.mats, q.room); q.root = new pc.Entity(`inside ${q.room.id}`); this.app.root.addChild(q.root)
-    for (const { material, mesh } of q.build(q.b, q.room).entries()) {
-      const e = new pc.Entity(material), mi = new pc.MeshInstance(toMesh(this.app.graphicsDevice, mesh), this.mats.get(material)), sun = q.room.tone === "church" && !this.safe
-      e.addComponent("render", { meshInstances: [mi], castShadows: sun && (material === "r-stone" || material === "r-flat"), receiveShadows: sun }); q.root.addChild(e); q.items.push(this.sight.watch(mi, { still: false })); mesh.clear()
+  prepare(q) {
+    if (!q.prepared) { q.materials(this.mats, q.room); q.prepared = true }
+  }
+  prefetch(q) {
+    if (q.failed || q.worker || q.parts || typeof Worker === "undefined") return
+    this.prepare(q)
+    const fail = () => { q.worker?.terminate(); q.worker = null; q.failed = true }
+    try {
+      const worker = q.worker = new Worker(new URL("./interior-worker.js", import.meta.url), { type: "module" })
+      worker.onerror = fail
+      worker.onmessage = ({ data }) => {
+        worker.terminate()
+        if (q.worker === worker) { q.worker = null; q.parts = data }
+      }
+      worker.postMessage(q.room.tenants ? { tenants: q.room.tenants, uv: q.room.signUV, lite: this.lite } : { windows: q.b.windows })
+    } catch { fail() }
+  }
+  // Upload a little at a time behind the closed doorway. First load and
+  // teleports must still be able to finish the interior synchronously.
+  make(q, deadline = Infinity) {
+    this.prepare(q)
+    if (!q.root) {
+      q.worker?.terminate(); q.worker = null
+      q.parts ??= q.build(q.b, q.room).entries()
+      q.root = new pc.Entity(`inside ${q.room.id}`); q.root.enabled = false; this.app.root.addChild(q.root)
     }
+    while (q.parts.length) {
+      const { material, mesh } = q.parts.pop()
+      const e = new pc.Entity(material), mi = new pc.MeshInstance(toMesh(this.app.graphicsDevice, mesh), this.mats.get(material)), sun = q.room.tone === "church" && !this.safe
+      e.addComponent("render", { meshInstances: [mi], castShadows: sun && (material === "r-stone" || material === "r-flat"), receiveShadows: sun }); q.root.addChild(e); q.items.push(this.sight.watch(mi, { still: false }))
+      if (performance.now() >= deadline && q.parts.length) return
+    }
+    q.parts = null
   }
   // Called once per frame; returns the room the player is in.
   update(dt, hero) {
     const here = hero.riding || hero.aboard ? null : this.world.rooms.find((r) => !r.open && r.view(hero.x, hero.z, hero.level)) || null
     for (const q of this.list) {
       const near = q.room.near(hero.x, hero.z, this.lite ? 14 : 30)
-      if (near && !q.root) this.make(q)
+      if (near && (!q.root || q.parts)) this.make(q)
+      else if (!near && q.parts) this.make(q, performance.now() + 1.25)
+      else if (!q.root && q.room.near(hero.x, hero.z, this.lite ? 52 : 75)) this.prefetch(q)
       if (q.root && q.root.enabled !== near) q.root.enabled = near
       if (q.veil && q.veil.enabled === near) q.veil.enabled = !near
       // Phones give the memory back once the player has gone for good.
-      if (this.lite && q.root && !q.room.near(hero.x, hero.z, 45)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
-        q.items = []; q.root.destroy(); q.root = null }
+      if (this.lite && q.root && !q.room.near(hero.x, hero.z, 68)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
+        q.items = []; q.parts = null; q.root.destroy(); q.root = null }
     }
     this.mix += ((here ? 1 : 0) - this.mix) * (1 - Math.exp(-dt * 3)); if (here) this.last = here
     this.scope.resolve("uWithin").setValue(this.mix); this.scope.resolve("uWithinSun").setValue(this.mix)

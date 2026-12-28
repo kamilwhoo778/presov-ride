@@ -56,7 +56,7 @@ export class Crowd {
     this.stops = Object.values(city.transit || {}).flatMap((t) => t.stops.map(([, name, x, z]) => ({ name, x, z })))
     const seen = {}, add = (who, role) => {
       const me = book.people[who], i = this.list.length, n = (seen[who] = (seen[who] ?? -1) + 1), names = book.names[me.voice].map((x) => x[0]), at = names.indexOf(me.name)
-      const p = { who, me, role, name: names[(at + n) % names.length], avatar: cast.create(me.model, { seed: 2 + i * 1.7, size: 0.955 + ((i * 7) % 11) * 0.0085, tone: TONES[(n * 3 + (n ? i : 0)) % TONES.length] }), walker: new Walker(world), goal: null, pace: 0.62 + this.r() * 0.3, tick: i * 3, greeted: -99, wait: 0, late: 0, stared: 0 }
+      const p = { who, me, role, name: names[(at + n) % names.length], avatar: cast.create(me.model, { seed: 2 + i * 1.7, size: 0.955 + ((i * 7) % 11) * 0.0085, tone: TONES[(n * 3 + (n ? i : 0)) % TONES.length] }), walker: new Walker(world), goal: null, pace: 0.62 + this.r() * 0.3, tick: i * 7, greeted: -99, wait: 0, late: 0, stared: 0 }
       this.list.push(p); return p
     }
     for (const [k, role] of PAIRS) { const chat = book.chats[k], [a, b] = chat.who.map((w) => add(w, role)); a.mate = b; b.mate = a; a.lead = true; a.chat = chat; b.pace = a.pace = 0.55 + this.r() * 0.15 }
@@ -320,9 +320,12 @@ export class Crowd {
     let x = 0, z = 0
     if (p.goal) { const l = hypot(p.goal[0] - w.x, p.goal[1] - w.z) || 1; x = (p.goal[0] - w.x) / l; z = (p.goal[1] - w.z) / l }
     // Step aside for whoever comes the other way, wider for a bicycle that rang its bell.
-    for (const o of [...this.list, { walker: hero, hero: true }]) {
+    for (let i = 0; i <= this.list.length; i++) {
+      const o = i === this.list.length ? { walker: hero, hero: true } : this.list[i]
       const q = o.role === "cycle" ? o.bike : o.walker; if (!q || q === w || o.inside || o === p.mate) continue
-      const ex = q.x - w.x, ez = q.z - w.z, e = hypot(ex, ez), far = o.hero && hero.riding ? 4.5 + (p.alert > 0 ? 3 : 0) : 2.4
+      const ex = q.x - w.x, ez = q.z - w.z, far = o.hero && hero.riding ? 4.5 + (p.alert > 0 ? 3 : 0) : 2.4
+      if (ex * ex + ez * ez >= far * far) continue
+      const e = hypot(ex, ez)
       if (e < far && e > 0.01 && ex * x + ez * z > -0.3 * e) { const k = (far - e) / far, side = ex * z - ez * x > 0 ? -1 : 1; x += z * side * k * 1.4; z -= x * side * k * 1.4 }
     }
     if (p.shooed > 0) { p.shooed -= dt; const [sx, sz, sy] = p.shoo, s = (w.x - sx) * cos(sy) - (w.z - sz) * sin(sy) > 0 ? 1 : -1; x = cos(sy) * s; z = -sin(sy) * s; p.alert = 1 }

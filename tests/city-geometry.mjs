@@ -43,6 +43,17 @@ for (const flip of [false, true]) {
 
 // Random walks never end inside a building, including in concave corners.
 const world = new World(city)
+// Compare the spatial index against direct crossing tests at vertices and band seams.
+for (const [rings, tests] of [[world.bounds, world.boundTests], [world.road, world.roadTests]]) {
+  assert.equal(tests.length, rings.length)
+  rings.forEach(({ r, h }, i) => {
+    for (const [x, z] of r) {
+      for (const y of [z, Math.floor(z / 6) * 6, z - 0.001]) {
+        assert.equal(tests[i](x, y), inside(r, x, y) && !h?.some(hole => inside(hole, x, y)))
+      }
+    }
+  })
+}
 let seed = 7
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 let corners = 0

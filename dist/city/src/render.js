@@ -77,6 +77,12 @@ export class View {
   setLevel(name) {
     const q = (this.q = LEVELS[name]), l = this.sun.light, f = this.frame
     this.level = name
+    this.beat = null
+    // Native filtered depth comparisons avoid a blocker search per pixel on mobile.
+    const lean = name === "low" || name === "safe"
+    l.shadowType = lean ? pc.SHADOW_PCF3_16F : pc.SHADOW_PCSS_32F
+    l.shadowBias = lean ? 0.18 : 0.1
+    f.bloom.intensity = lean ? 0 : 0.085
     this.device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, q.ratio)
     this.camera.camera.farClip = q.far
     l.shadowResolution = q.shadow
@@ -113,7 +119,9 @@ export class View {
     // Radius of a 1.2-pixel cylinder at unit depth, including dynamic resolution.
     const height = Math.max(1, this.device.height * this.scale)
     this.device.scope.resolve("uLineRadius").setValue(1.2 * Math.tan(this.camera.camera.fov * Math.PI / 360) / height)
-    const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
+    const e = this.camera.getPosition(), eye = (this.eyePosition ??= new Float32Array(3))
+    eye[0] = e.x; eye[1] = e.y; eye[2] = e.z
+    this.device.scope.resolve("uEye").setValue(eye)
     this.turns.step(e, this.camera.forward)
     f.update()
   }
@@ -125,18 +133,21 @@ export class View {
   }
   // Holds sixty frames a second: the resolution gives way first, in small steps, and comes back when there is room.
   pace(dt) {
-    if (dt > 0.2) return
+    if (!(dt > 0 && dt < 0.2)) { this.beat = null; return }
     const p = (this.beat ??= { t: 0, n: 0, late: 0, good: 0, wait: 6 })
     p.t += dt; p.n++; if (dt > 0.0195) p.late++
-    if (p.n < 40) return
+    if (p.n < 36) return
     const mean = p.t / p.n, late = p.late / p.n; p.t = p.n = p.late = 0
     const floor = this.q.scale * 0.85
-    if (mean > 0.0181 && late > 0.2) {
+    // Only change presets after three consecutive slow windows at the scale floor.
+    p.slow = mean > 0.019 && late > 0.15 && this.scale <= floor + 0.01 ? (p.slow || 0) + 1 : 0
+    if (mean > 0.0176 && late > 0.11) {
       if (p.rose) { p.wait = Math.min(120, p.wait * 2.5); p.rose = false }
       p.good = 0
       if (this.scale > floor + 0.01) { this.setScale(Math.max(floor, this.scale * Math.max(0.84, Math.min(0.95, 0.0166 / mean)))); this.frame.update() }
-    } else if (late < 0.08 && this.scale < this.q.scale && (p.good += 40 * mean) > p.wait) { p.good = 0; p.rose = true; this.setScale(Math.min(this.q.scale, this.scale + 0.06)); this.frame.update() }
-    else if (late < 0.08) p.rose = p.good < p.wait * 0.5 && p.rose
+    } else if (late < 0.04 && this.scale < this.q.scale && (p.good += 36 * mean) > p.wait) { p.good = 0; p.rose = true; this.setScale(Math.min(this.q.scale, this.scale + 0.06)); this.frame.update() }
+    else if (late >= 0.04) p.good = 0
+    return p.slow >= 3
   }
   resize() { this.app.resizeCanvas(window.innerWidth, window.innerHeight) }
   async loadSky(base) {

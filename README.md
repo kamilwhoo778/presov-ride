@@ -29,6 +29,8 @@ Adjust the sizing and arc offsets in the touch section of `dist/city/city.css`. 
 
 ## Checking rendering changes
 
+Open `/city/?fps` and start playing to see FPS and the 95th percentile frame interval every two seconds. At 60 Hz aim for 16.7 ms. Check the square, cathedral approach and Novum entrance on the target device. Automatic quality steps down after three slow 36-frame windows at minimum render scale. Selecting a preset locks that tier while still allowing adaptive resolution.
+
 Run `node tests/city-resolution.mjs` for render scale and projected wire width. Run `node tests/city-materials.cjs` with Playwright for mip filtering, roughness conversion, normal filtering, surface wear and foliage coverage. Set `CHROMIUM_PATH` to use a local Chromium executable.
 
 For a repeatable camera check, open `/city/?lab&q=medium&lite=1` at 960 × 540. Run `lab.freeze(); lab.run(0.2)` at the square. For the trolley wires and sidewalk, run `lab.look(71, 1.77, 34, 52, 2.1, -16)`. At each location, take a reference frame and then rotate by `lab.view.camera.rotateLocal(0, 0.085, 0); lab.view.shoot(1/60)` twice, capturing each step. Look for changes in the paving joints, foliage gaps, spoke highlights and cable continuity. Keep the viewport, quality and asset tier fixed between runs.

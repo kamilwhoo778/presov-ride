@@ -51,6 +51,11 @@ async function main() {
   const [bikeModel] = await Promise.all([BikeModel.load(app, mats).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
   const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE })
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
+  // The cathedral is beside the spawn. Build it under the loading screen
+  // instead of blocking the first walk across the square.
+  for (const q of inner.list) if (q.room.near(start.x, start.z, 42)) {
+    inner.make(q)
+  }
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), level: 0, room: null, riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
   const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound, store)
@@ -59,7 +64,7 @@ async function main() {
   let talk = null, ear = null
   eye.snap(START.yaw)
   const locked = [false, false], scope = app.graphicsDevice.scope
-  let labels = true, playing = params.has("lab"), hold = false, slow = 0, frames = 0
+  let labels = true, playing = params.has("lab"), hold = false, automatic = !chosen
 
   // Getting on and off, sitting down: scripts that own the body until they are finished.
   function mount(now = false) {
@@ -234,7 +239,12 @@ async function main() {
     sight.update(view.camera.getPosition())
     shine += ((hero.room ? 0.6 : town.sunlit(hero.x, hero.z)) - shine) * (1 - Math.exp(-dt * 1.5))
     view.adapt(dt, { room: hero.room?.eye ?? 1, sunlit: shine, towards: hero.room ? 0 : Math.max(0, ear.f[0] * SUN[0] + ear.f[1] * SUN[1] + ear.f[2] * SUN[2]) ** 2 });  view.shoot(dt, face || 0)
-    if (playing && !params.has("lab")) view.pace(dt)
+    if (playing && !params.has("lab") && document.visibilityState === "visible") {
+      if (view.pace(dt) && automatic && (view.level === "high" || view.level === "medium")) {
+        view.setLevel(view.level === "high" ? "medium" : "low")
+        $("quality").value = view.level
+      }
+    }
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) {
       const action = offer(), bench = action?.bench
@@ -244,8 +254,6 @@ async function main() {
       }
       ui.prompt(action, bench ? promptPixel : null)
     }
-    // Step down once or twice if the device cannot keep up and nobody chose a level.
-    if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low" && view.level !== "safe") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
     input.flush()
   }
   const menu = { on: false, set(on) { this.on = on; for (const id of ["menu", "shade"]) $(id).classList.toggle("on", on); input.release(); if (on) { if (document.pointerLockElement) document.exitPointerLock(); $("shut").focus({ preventScroll: true }) } else { document.activeElement?.blur(); canvas.focus() } } }
@@ -259,7 +267,7 @@ async function main() {
   $("gear").addEventListener("click", () => menu.set(true)); for (const id of ["shut", "close"]) $(id).addEventListener("click", () => menu.set(false)); $("shade").addEventListener("pointerdown", (e) => { e.preventDefault(); menu.set(false) })
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
   $("music").addEventListener("change", (e) => setMusic(e.target.checked))
-  $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })
+  $("quality").value = view.level; $("quality").addEventListener("change", (e) => { automatic = false; store.set("quality", e.target.value); view.setLevel(e.target.value) })
   addEventListener("resize", () => view.resize())
   // Phones take the graphics card away from pages in the background: start again when the player is back.
   canvas.addEventListener("webglcontextlost", () => {
@@ -269,6 +277,21 @@ async function main() {
     guard.stop(); fail(new Error("Grafická karta prestala odpovedať. Obnovte stránku."))
   })
   let frozen = false
+  if (params.has("fps")) {
+    const meter = document.createElement("output"), samples = []
+    meter.style.cssText = "position:fixed;top:15px;left:50%;transform:translateX(-50%);background:#10141bc9;color:white;font:12px monospace;padding:6px;pointer-events:none;z-index:5"
+    document.body.appendChild(meter)
+    let last = 0, elapsed = 0
+    app.on("postrender", () => {
+      const now = performance.now(), ms = now - last; last = now
+      if (!playing || document.hidden || ms > 1000) { samples.length = elapsed = 0; return }
+      samples.push(ms); elapsed += ms
+      if (elapsed < 2000) return
+      samples.sort((a, b) => a - b)
+      meter.textContent = Math.round(samples.length * 1000 / elapsed) + " FPS · P95 " + samples[Math.ceil(samples.length * 0.95) - 1].toFixed(1) + " ms"
+      samples.length = elapsed = 0
+    })
+  }
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")

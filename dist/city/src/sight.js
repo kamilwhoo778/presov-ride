@@ -18,9 +18,10 @@ export class Sight {
   watch(mi, { reach = 1e9, shade = 2, box = null, still = true } = {}) {
     if (box) mi.setCustomAabb(box)
     const item = { mi, reach, hidden: false, still, d: 0, a: null }
-    if (shade < 2) mi.shadowCascadeMask = 3
+    if (shade < 2) mi.shadowCascadeMask = shade ? 1 : 0
     mi.isVisibleFunc = (cam) => {
       if (cam === this.main) return !item.hidden && cam.frustum.containsAabb(mi.aabb)
+      if (!shade) return false
       if (still) { const h = mi.aabb.halfExtents; if (item.d > reach || Math.max(h.x, h.y, h.z) < cam.orthoHeight * 0.012) return false }
       return cam.frustum.containsAabb(mi.aabb)
     }
@@ -30,7 +31,8 @@ export class Sight {
   forget(items) { const gone = new Set(items); this.items = this.items.filter((i) => !gone.has(i)) }
   // Is a thing of this size at this place covered by houses? Works on the horizon made in update().
   covered(x, z, r, top, near) {
-    const [ex, ey, ez] = this.at, dx = x - ex, dz = z - ez, d = Math.hypot(dx, dz)
+    if (!this.shells) return false
+    const [ex, ey, ez] = this.at, dx = x - ex, dz = z - ez, d = Math.sqrt(dx * dx + dz * dz)
     near ??= d - r; if (near < 3) return false
     const mid = Math.atan2(dx, dz), half = Math.asin(Math.min(1, r / d)) + 0.004, tan = (top - ey) / near
     const from = Math.floor((mid - half + Math.PI) * TURN), to = Math.ceil((mid + half + Math.PI) * TURN), shell = this.shell(near)
@@ -41,30 +43,49 @@ export class Sight {
   // The skyline of the houses around the eye, once for everything nearer than each of a few distances.
   update(eye, force = false) {
     const moved = Math.hypot(eye.x - this.at[0], eye.z - this.at[2]) + Math.abs(eye.y - this.at[1])
-    if (!force && (this.wait-- > 0 || moved < 0.25) && moved < 6) return
+    // Spread the static visibility tests across the two intervening frames.
+    if (!force && moved < 6 && this.wait > 0) {
+      this.scan(3 - this.wait--, 3)
+      return
+    }
+    if (!force && moved < 0.25) return
+    const refresh = force || moved >= 6
     this.wait = 2; this.at = [eye.x, eye.y, eye.z]
     this.steps ??= [0, 20, 32, 46, 62, 80, 100, 125, 155, 200, 260]
     this.shells ??= this.steps.map(() => new Float32Array(BINS))
     this.shells.forEach((s) => s.fill(-1e9))
     for (const h of this.houses) {
-      const away = Math.hypot(h.x - eye.x, h.z - eye.z); if (away - h.size > 200) continue
+      const x = h.x - eye.x, z = h.z - eye.z; if (h.b.hollow || x*x + z*z > (200 + h.size) ** 2) continue
       let far = 0, lo = 1e9, hi = -1e9, first = 0
-      for (const [i, p] of h.ring.entries()) {
-        const dx = p[0] - eye.x, dz = p[1] - eye.z; far = Math.max(far, Math.hypot(dx, dz))
+      for (let i = 0; i < h.ring.length; i++) {
+        const p = h.ring[i]
+        const dx = p[0] - eye.x, dz = p[1] - eye.z; far = Math.max(far, dx * dx + dz * dz)
         let a = Math.atan2(dx, dz); if (!i) first = a; else { while (a - first > Math.PI) a -= Math.PI * 2; while (a - first < -Math.PI) a += Math.PI * 2 }
         lo = Math.min(lo, a); hi = Math.max(hi, a)
       }
-      if (hi - lo > 2.9 || h.b.hollow) continue
+      if (hi - lo > 2.9) continue
+      far = Math.sqrt(far)
       let k = this.steps.findIndex((s) => s >= far); if (k < 0) continue
       const tan = (h.top - eye.y) / far, s = this.shells[k]
       for (let i = Math.round((lo + Math.PI) * TURN); i < Math.round((hi + Math.PI) * TURN); i++) { const j = ((i % BINS) + BINS) % BINS; if (s[j] < tan) s[j] = tan }
     }
     for (let k = 1; k < this.shells.length; k++) for (let i = 0; i < BINS; i++) if (this.shells[k][i] < this.shells[k - 1][i]) this.shells[k][i] = this.shells[k - 1][i]
-    for (const q of this.items) {
+    this.scan(0, refresh ? 1 : 3)
+    if (refresh) this.wait = 0
+  }
+  scan(offset, stride) {
+    const [x, , z] = this.at
+    for (let i = offset; i < this.items.length; i += stride) {
+      const q = this.items[i]
       if (!q.still) continue
-      const { center: c, halfExtents: h } = q.mi.aabb, dx = Math.max(0, Math.abs(c.x - eye.x) - h.x), dz = Math.max(0, Math.abs(c.z - eye.z) - h.z)
-      q.d = Math.hypot(dx, dz)
-      q.hidden = q.d > q.reach || (q.d > 6 && this.covered(c.x, c.z, Math.hypot(h.x, h.z), c.y + h.y, q.d))
+      // Only fixed city meshes use this path. Read bounds after instancing.
+      if (!q.a) {
+        const { center: c, halfExtents: h } = q.mi.aabb
+        q.a = { x: c.x, z: c.z, w: h.x, h: h.z, r: Math.hypot(h.x, h.z), top: c.y + h.y }
+      }
+      const a = q.a, dx = Math.max(0, Math.abs(a.x - x) - a.w), dz = Math.max(0, Math.abs(a.z - z) - a.h)
+      q.d = Math.sqrt(dx * dx + dz * dz)
+      q.hidden = q.d > q.reach || (q.d > 6 && this.covered(a.x, a.z, a.r, a.top, q.d))
     }
   }
 }

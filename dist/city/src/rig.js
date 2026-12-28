@@ -13,7 +13,7 @@ export const qrot = (q, v) => {
   return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]
 }
 export const qaxis = (x, y, z, a) => { const s = sin(a / 2); return [x * s, y * s, z * s, cos(a / 2)] }
-const qnorm = (q) => { const l = hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l] }
+const qnorm = (q) => { const l = sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l] }
 export const qnlerp = (a, b, t) => {
   const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -t : t, u = 1 - t
   return qnorm([a[0] * u + b[0] * s, a[1] * u + b[1] * s, a[2] * u + b[2] * s, a[3] * u + b[3] * s])
@@ -49,7 +49,13 @@ export class Clips {
     const a = (c.start + i) * this.stride, b = (c.start + j) * this.stride, d = this.data, k = 1 / 32767
     for (let m = 0; m < this.bones.length; m++) {
       const u = m * 4
-      out.q[m] = qnlerp([d[a + u] * k, d[a + u + 1] * k, d[a + u + 2] * k, d[a + u + 3] * k], [d[b + u] * k, d[b + u + 1] * k, d[b + u + 2] * k, d[b + u + 3] * k], t)
+      // Interpolate packed components directly into the reusable pose.
+      const ax = d[a + u], ay = d[a + u + 1], az = d[a + u + 2], aw = d[a + u + 3]
+      const bx = d[b + u], by = d[b + u + 1], bz = d[b + u + 2], bw = d[b + u + 3]
+      const s = ax * bx + ay * by + az * bz + aw * bw < 0 ? -t : t
+      const x = ax * (1 - t) + bx * s, y = ay * (1 - t) + by * s, z = az * (1 - t) + bz * s, w = aw * (1 - t) + bw * s
+      const inv = 1 / (sqrt(x*x + y*y + z*z + w*w) || 1), q = out.q[m]
+      q[0] = x * inv; q[1] = y * inv; q[2] = z * inv; q[3] = w * inv
     }
     const u = this.bones.length * 4
     for (let m = 0; m < 3; m++) out.p[m] = lerp(d[a + u + m], d[b + u + m], t) * k * 2
@@ -234,7 +240,12 @@ export class Rig {
     const k = (this.blend = 1 - this.fade ** 3 * (this.fade * (this.fade * 6 - 15) + 10))
     for (let i = 0; i < n; i++) this.pose.q[i] = k > 0 ? qmul(qnlerp([0, 0, 0, 1], this.offsetQ[i], k), target.q[i]) : target.q[i].slice()
     for (let i = 0; i < 3; i++) this.pose.p[i] = target.p[i] + this.offsetP[i] * k
-    this.previous = { q: this.pose.q.map((q) => q.slice()), p: this.pose.p.slice() }
+    this.previous ??= this.clips.pose()
+    for (let i = 0; i < n; i++) {
+      const dst = this.previous.q[i], src = this.pose.q[i]
+      dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2]; dst[3] = src[3]
+    }
+    for (let i = 0; i < 3; i++) this.previous.p[i] = this.pose.p[i]
   }
   secondary(dt, body) {
     const L = this.last, accel = dt ? clamp((body.speed - (L.v ?? body.speed)) / dt, -8, 8) : 0

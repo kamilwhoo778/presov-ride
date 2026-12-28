@@ -7,6 +7,37 @@ import { passages } from "./passages.js"
 const CELL = 6
 const key = (i, j) => i * 100003 + j
 
+// Exact same crossing rule as inside(), indexed by horizontal strips. The
+// main road alone has hundreds of edges and is sampled by every foot and tyre.
+function crossingTest(ring) {
+  const bands = new Map()
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [x, z] = ring[i], [u, v] = ring[j]
+    if (z === v) continue
+    for (let k = Math.floor(Math.min(z, v) / CELL); k < Math.ceil(Math.max(z, v) / CELL); k++) {
+      if (!bands.has(k)) bands.set(k, [])
+      bands.get(k).push(x, z, u, v)
+    }
+  }
+  return (x, z) => {
+    const edges = bands.get(Math.floor(z / CELL))
+    let hit = false
+    if (edges) for (let i = 0; i < edges.length; i += 4) {
+      const a = edges[i], b = edges[i + 1], c = edges[i + 2], d = edges[i + 3]
+      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
+    }
+    return hit
+  }
+}
+function polygonTest(p) {
+  const outer = crossingTest(p.r), holes = (p.h || []).map(crossingTest)
+  return (x, z) => {
+    if (!outer(x, z)) return false
+    for (const hole of holes) if (hole(x, z)) return false
+    return true
+  }
+}
+
 export class World {
   constructor(city) {
     this.grid = new Map()
@@ -25,13 +56,16 @@ export class World {
         this.polygons.get(k).push(b)
       })
     }
-    this.roads = new Map()
+    this.roadTests = []
     for (const p of city.ground?.road || []) {
       const xs = p.r.map((q) => q[0]), zs = p.r.map((q) => q[1])
+      this.roadTests.push(polygonTest(p))
       p.box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
     }
     this.road = city.ground?.road || []
     for (const [room, b] of passages(city)) this.addRoom(room, b)
+    // Passage preparation extends the map at Floriánova brána.
+    this.boundTests = this.bounds.map(polygonTest)
   }
   cells(x0, z0, x1, z1, f) {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
@@ -92,7 +126,7 @@ export class World {
     for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z) && ((this.closed && !b.room?.open) || !b.room?.has(x, z, 0))) return b
     return null
   }
-  inBounds(x, z) { return !this.bounds.length || this.bounds.some((b) => inside(b.r, x, z) && !b.h?.some((h) => inside(h, x, z))) }
+  inBounds(x, z) { return !this.bounds.length || this.boundTests.some((test) => test(x, z)) }
   free(x, z, r) {
     const c = this.contact(x, z, r)
     return (!c || c.depth < 0.002) && !this.insideBuilding(x, z) && this.inBounds(x, z)
@@ -133,8 +167,10 @@ export class World {
   }
   height(x, z) {
     for (const r of this.rooms) if ((r.open || !this.closed) && r.view(x, z, this.level)) return r.height(x, z, this.level)
-    for (const p of this.road)
-      if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inside(p.r, x, z) && !p.h.some((h) => inside(h, x, z))) return -0.12
+    for (let i = 0; i < this.road.length; i++) {
+      const p = this.road[i]
+      if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && this.roadTests[i](x, z)) return -0.12
+    }
     return raised(x, z)
   }
 }
