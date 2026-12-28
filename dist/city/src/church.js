@@ -31,7 +31,7 @@ export function plan(shell) {
     id: "church", shell, echo: 1,
     floors: [{ y: FLOOR, plus: [local(RING), pass, porch, [q(c - 0.95, -1.4), q(c + 0.95, -1.4), q(c + 0.95, 0.75), q(c - 0.95, 0.75)]], minus: furniture, walls: PILLARS.map(([u, v, big]) => octagon(u, v, big ? 1.12 : 0.92)), ceiling: 14.5 }],
   })
-  room.veil = { a: [ax - 1.7, az - 0.1], b: [ax + 1.7, az - 0.1], y0: 0.2, y1: 5.4, tone: [0.035, 0.03, 0.026] }
+  room.veil = { a: [ax - 2.6, az - 0.1], b: [ax + 2.6, az - 0.1], y0: 0.2, y1: 5.4, tone: [0.035, 0.03, 0.026] }
   room.eye = 1.55; room.glow = [0.5, 0.49, 0.48, 1]; room.tone = "church"
   room.nodes = [[7, 13], [12, 13], [18, 13], [22.6, 13], [26.8, 13], [28.6, 13], [7, 7.6], [12, 7.7], [22.6, 7.7], [26.8, 5], [31, 5], [7, 18.4], [9.4, 21], [13, 20], [14.4, 23.5], [16.4, 20.5], [22.9, 21], [26, 20], [30, 21], [34, 21.5], [37, 20], [36.5, 23]].map(([u, v]) => W(u, v))
   room.benches = PEWS.filter((_, i) => i % 3 !== 1).map(([u, a, b]) => { const [x, z] = W(u, (a + b) / 2); return { x, y: FLOOR, z, yaw: Math.PI / 2 + 0.06, room: "church" } })
@@ -207,7 +207,7 @@ export function build(windows) {
   for (const q of windows) { let best = null; ring.forEach((a, i) => { const f = new Frame(a, ring[(i + 1) % ring.length]), u = (q.x - a[0]) * f.u[0] + (q.z - a[1]) * f.u[1], d = Math.abs((q.x - a[0]) * f.n[0] + (q.z - a[1]) * f.n[1]); if (u > q.w / 2 && u < f.w - q.w / 2 && d < 3 && (!best || d < best.d)) best = { i, u, d } }); if (best) { if (!mine.has(best.i)) mine.set(best.i, []); mine.get(best.i).push({ u0: best.u - q.w / 2 - 0.25, u1: best.u + q.w / 2 + 0.25, v0: q.v0 - 0.3, v1: q.v1, arch: "gothic", sun: q.sun }) } }
   ring.forEach((a, i) => {
     const f = new Frame(a, ring[(i + 1) % ring.length]), mid = f.p(f.w / 2, 0), holes = [...(mine.get(i) || [])]; out.at(mid[0], mid[2])
-    if (i === 8) { const [x, z] = W(14.4, 26), u = (x - a[0]) * f.u[0] + (z - a[1]) * f.u[1]; holes.push({ u0: u - 1.6, u1: u + 1.6, v0: FLOOR, v1: 5.3, arch: 0.95, door: true }) }
+    if (i === 8) { const [x, z] = W(14.4, 26), u = (x - a[0]) * f.u[0] + (z - a[1]) * f.u[1]; holes.push({ u0: u - 1.6, u1: u + 1.6, v0: FLOOR - 0.03, v1: 5.3, arch: 0.95, door: true }) }
     holes.sort((p, q) => p.u0 - q.u0); let u = 0
     holes.forEach((o, k) => {
       const end = k < holes.length - 1 ? (o.u1 + holes[k + 1].u0) / 2 : f.w, q = f.p((o.u0 + o.u1) / 2, 0); out.at(q[0], q[2]); const m = out.get("r-wall"), t = pierced(f, m, u, end, FLOOR, TOP, o, o.door ? 0.55 : 0.34, WHITE, o.door ? STONE : WHITE)
