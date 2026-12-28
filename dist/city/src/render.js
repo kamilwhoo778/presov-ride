@@ -4,6 +4,7 @@ import { Film } from "./film.js"
 import { Turns } from "./sight.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
 import { LITE, APP } from "./device.js"
+import { weld } from "./geometry.js"
 
 export const LEVELS = {
   safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [8, 5], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
@@ -186,22 +187,28 @@ export class View {
 }
 
 const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "gravel", "grass", "water", "marks", "fallen"])
-export function toMesh(device, m) {
-  const mesh = new pc.Mesh(device), n = m.count, uv = m.uv.slice(), color = m.color, col = new Uint8Array(n * 4)
-  for (let i = 0; i < n; i++) {
-    uv[i * 2 + 1] = 1 - uv[i * 2 + 1]
-    for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(255, color[i * 3 + k] * 255))
-    col[i * 4 + 3] = 255
-  }
-  mesh.setPositions(m.position)
+export function toMesh(device, m, lean = false) {
+  // lean: the material never looks at the first pair of texture coordinates.
+  const mesh = new pc.Mesh(device), lists = [[m.position, 3], [m.normal, 3], [m.color, 3], [m.lit, 2]]; if (!lean) lists.push([m.uv, 2])
+  const { keep, index } = weld(m.count, lists, m.index), n = keep.length, pos = new Float32Array(n * 3), uv = lean ? null : new Float32Array(n * 2), lit = new Uint16Array(n * 2), col = new Uint8Array(n * 4)
   // A third of the usual size: directions need no more than a byte each on a phone, two elsewhere.
   const k = LITE ? 127 : 32767, dir = new (LITE ? Int8Array : Int16Array)(n * 4)
-  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) dir[i * 4 + a] = Math.round(Math.max(-1, Math.min(1, m.normal[i * 3 + a])) * k)
+  for (let i = 0; i < n; i++) {
+    const o = keep[i]
+    for (let a = 0; a < 3; a++) {
+      pos[i * 3 + a] = m.position[o * 3 + a]
+      col[i * 4 + a] = Math.max(0, Math.min(255, m.color[o * 3 + a] * 255))
+      dir[i * 4 + a] = Math.round(Math.max(-1, Math.min(1, m.normal[o * 3 + a])) * k)
+    }
+    col[i * 4 + 3] = 255; lit[i * 2] = m.lit[o * 2]; lit[i * 2 + 1] = m.lit[o * 2 + 1]
+    if (uv) { uv[i * 2] = m.uv[o * 2]; uv[i * 2 + 1] = 1 - m.uv[o * 2 + 1] }
+  }
+  mesh.setPositions(pos)
   mesh.setVertexStream(pc.SEMANTIC_NORMAL, dir, 4, n, LITE ? pc.TYPE_INT8 : pc.TYPE_INT16, true)
-  mesh.setUvs(0, uv)
-  mesh.setVertexStream(pc.SEMANTIC_TEXCOORD1, m.lit, 2, n, pc.TYPE_UINT16, true)
+  if (uv) mesh.setUvs(0, uv)
+  mesh.setVertexStream(pc.SEMANTIC_TEXCOORD1, lit, 2, n, pc.TYPE_UINT16, true)
   mesh.setColors32(col)
-  mesh.setIndices(n > 65535 ? m.index : new Uint16Array(m.index))
+  mesh.setIndices(n > 65535 ? index : new Uint16Array(index))
   mesh.update(pc.PRIMITIVE_TRIANGLES)
   // The graphics card has it now; the engine's own copy would only take the same room again.
   for (const b of [mesh.vertexBuffer, ...mesh.indexBuffer]) if (b) b.storage = new ArrayBuffer(0)
@@ -212,7 +219,7 @@ const DETAIL = { board: [120, 0], pane: [90, 0], paint: [170, 1], metal: [130, 1
 const rule = (name) => ({ reach: DETAIL[name]?.[0], shade: DETAIL[name]?.[1] })
 export function addCollector(app, collector, materials, parent = app.root) {
   for (const { material, cell, mesh } of collector.entries()) {
-    const e = new pc.Entity(`${material} ${cell}`), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), materials.get(material))
+    const e = new pc.Entity(`${material} ${cell}`), skin = materials.get(material), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh, skin.lean), skin)
     app.sight?.watch(mi, rule(material))
     e.addComponent("render", { meshInstances: [mi], castShadows: !NO_SHADOW.has(material), receiveShadows: true })
     parent.addChild(e)

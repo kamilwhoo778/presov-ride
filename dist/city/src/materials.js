@@ -359,6 +359,7 @@ export class Materials {
     const m = this.base()
     m.gloss = gloss
     m.metalness = metalness
+    m.lean = true
     if (emissive) m.emissive.set(...emissive); else this.baked(m)
     if (weather) this.weather(m, weather)
     m.update()

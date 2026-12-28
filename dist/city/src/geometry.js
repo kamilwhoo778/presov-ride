@@ -17,6 +17,23 @@ export const light = {
   },
   load({ size, charts }) { this.book = new Map(charts.map(([key, ax, az, ux, uz, u0, v0, x, y, k]) => [key, { a: [ax, az], u: [ux, uz], n: [-uz, ux], u0, v0, x: x / size[0], y: y / size[1], kx: k / size[0], ky: k / size[1] }])) },
 }
+// Corners that are the same in every respect are kept once: less to store and less to work out for the graphics card.
+// lists: [array, numbers per corner]. Returns the corners to keep and the index that goes with them.
+export function weld(count, lists, index) {
+  let size = 64; while (size < count * 2) size *= 2
+  const table = new Int32Array(size).fill(-1), to = new Uint32Array(count), keep = new Uint32Array(count), views = lists.map(([a, k]) => [a.BYTES_PER_ELEMENT === 4 ? new Uint32Array(a.buffer, a.byteOffset, a.length) : a, k])
+  let n = 0
+  for (let i = 0; i < count; i++) {
+    let h = 17; for (const [a, k] of views) for (let j = i * k; j < i * k + k; j++) h = Math.imul(h ^ a[j], 0x9e3779b1) ^ (h >>> 15)
+    let at = (h ^ (h >>> 13)) & (size - 1)
+    for (; ; at = (at + 1) & (size - 1)) {
+      const o = table[at]; if (o < 0) { table[at] = i; to[i] = n; keep[n++] = i; break }
+      let same = true; for (const [a, k] of views) for (let j = 0; j < k && same; j++) same = a[i * k + j] === a[o * k + j]
+      if (same) { to[i] = to[o]; break }
+    }
+  }
+  return { keep: keep.subarray(0, n), index: Uint32Array.from(index, (i) => to[i]) }
+}
 const grown = (a, size) => { const b = new a.constructor(size); b.set(a); return b }
 export class Mesh {
   constructor() { this.clear() }

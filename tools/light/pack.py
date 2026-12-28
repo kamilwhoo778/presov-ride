@@ -96,5 +96,5 @@ rgb[~known] = 0.2
 print("mean light", rgb[ok].mean(0), "known %.3f" % (ok.sum() / (owner >= 0).sum()), "p99", np.percentile(rgb[ok], 99))
 im = Image.fromarray((np.sqrt(np.clip(rgb / 2, 0, 1)) * 255 + 0.5).astype("u1"))  # value * value * 2 = light
 im.save(ROOT + "/dist/city/assets/tex/light.webp", quality=88, method=6)
-im.resize((WIDE // 2, TALL // 2), Image.BOX).save(ROOT + "/dist/city/assets/tex/lite/light.webp", quality=88, method=6)
+im.resize((WIDE * 3 // 8, TALL * 3 // 8), Image.BOX).save(ROOT + "/dist/city/assets/tex/lite/light.webp", quality=88, method=6)
 im.save(W + "/light.png")
