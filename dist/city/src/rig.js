@@ -315,26 +315,34 @@ export class Rig {
       ankle.p[1] -= this.lifted; toe.p[1] -= this.lifted
       const clearance = min(toe.p[1] - (body.y || 0), ankle.p[1] - (body.y || 0) - 0.07)
       // How fast the animated foot moves over the ground decides whether it is supporting weight.
-      const at = [ankle.p[0], ankle.p[2]], v = f.prev && dt ? hypot(at[0] - f.prev[0], at[1] - f.prev[1]) / dt : 0
+      // A runner lands and pushes off on the ball of the foot with the heel in the air, a walker on the whole sole.
+      const run = body.speed > 2.1, still = body.speed < 0.12, ref = run ? toe.p : ankle.p
+      if (f.run !== run) { f.run = run; f.prev = null; f.locked = false }
+      const at = [ref[0], ref[2]], v = f.prev && dt ? hypot(at[0] - f.prev[0], at[1] - f.prev[1]) / dt : 0
       f.prev = at
       f.slow = lerp(f.slow ?? 0, v, 1 - exp(-dt * 30))
-      const run = body.speed > 2.1, still = body.speed < 0.12
-      const down = clearance < (run ? 0.035 : 0.05) && (f.slow < 0.45 + body.speed * 0.42 || (still && !this.action))
+      const down = run ? toe.p[1] - (body.y || 0) < (f.locked ? 0.085 : 0.075) && v < (f.locked ? 1.6 : 1.2) : clearance < 0.05 && (f.slow < 0.45 + body.speed * 0.42 || (still && !this.action))
       if (down && !f.locked) {
         f.locked = true
         // Start from where the foot is shown now, so locking never pops.
-        f.pos = [ankle.p[0] + f.off[0], 0, ankle.p[2] + f.off[2]]
+        f.pos = [ref[0] + f.off[0], 0, ref[2] + f.off[2]]
         f.q = ankle.q
         f.yaw = body.yaw
       }
-      const drift = f.locked ? hypot(ankle.p[0] - f.pos[0], ankle.p[2] - f.pos[2]) : 0
+      // Walking: once the heel comes up, the foot turns about its ball instead of its ankle.
+      if (!f.locked) f.ball = run
+      else if (!f.ball && !still && ankle.p[1] - (body.y || 0) > 0.112) { f.ball = true; const t = qrot(f.q, this.offset[this.at[leg[3]]]); f.pos = [ankle.p[0] + f.off[0] + t[0], 0, ankle.p[2] + f.off[2] + t[2]] }
+      const hold = f.ball ? toe.p : ankle.p
+      const drift = f.locked ? hypot(hold[0] - f.pos[0], hold[2] - f.pos[2]) : 0
       if (f.locked && (!down || drift > (run ? 0.2 : 0.17) || abs(wrap(body.yaw - f.yaw)) > 0.75)) f.locked = false
       let ox, oz
-      if (f.locked) { ox = f.pos[0] - ankle.p[0]; oz = f.pos[2] - ankle.p[2]; f.off = [ox, 0, oz] }
+      if (f.locked) { ox = f.pos[0] - hold[0]; oz = f.pos[2] - hold[2]; f.off = [ox, 0, oz] }
       else { const k2 = exp(-dt * 13); f.off = [f.off[0] * k2, 0, f.off[2] * k2]; [ox, , oz] = f.off }
       f.ground = lerp(f.ground ?? g, g, 1 - exp(-dt * 22))
       const rise = f.ground - (body.y || 0)
       let y = ankle.p[1] + rise * clamp(1 - clearance * 2.5, 0.35, 1)
+      // The ball of a running foot is pressed onto the ground for as long as it carries the body.
+      f.press = lerp(f.press ?? 0, run && f.locked ? clamp(toe.p[1] - (body.y || 0) - 0.034, 0, 0.03) : 0, 1 - exp(-dt * 24)); y -= f.press
       y = max(y, f.ground + 0.062) // sole thickness
       const goal = [ankle.p[0] + ox, y, ankle.p[2] + oz], hip = W[this.at[leg[0]]].p, reach = hypot(...this.offset[this.at[leg[1]]]) + hypot(...this.offset[this.at[leg[2]]])
       const flat = hypot(goal[0] - hip[0], goal[2] - hip[2]), room = sqrt(max(0.01, (reach * 0.997) ** 2 - flat * flat))
@@ -352,7 +360,9 @@ export class Rig {
     LEGS.forEach((leg, k) => {
       const f = this.feet[k]
       let q = endings[k]
-      if (f.locked) f.q = qnlerp(f.q, q, 1 - exp(-dt * 14)), q = f.q
+      if (f.locked && !f.run) f.q = qnlerp(f.q, q, 1 - exp(-dt * (f.ball ? 45 : 14))), q = f.q
+      // The shown foot turns a little later than the captured one; its ball must still not move.
+      if (f.locked && f.ball && !f.run) { const o = this.offset[this.at[leg[3]]], a = qrot(q, o), b = qrot(endings[k], o); goals[k] = [goals[k][0] + b[0] - a[0], goals[k][1], goals[k][2] + b[2] - a[2]] }
       this.reach(leg, goals[k], poles[k], q)
     })
   }

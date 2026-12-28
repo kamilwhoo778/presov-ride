@@ -74,12 +74,12 @@ async function open(browser, options, query) {
         const bikes = c.list.filter((p) => p.role === "cycle" && p.bike); if (i > 120) bikes.forEach((a, k) => bikes.slice(k + 1).forEach((b) => { out.apart = Math.min(out.apart, Math.hypot(a.bike.x - b.bike.x, a.bike.z - b.bike.z)) }))
         for (const p of c.list) {
           if (p.inside || p.step) { last.delete(p); continue }
-          const r = p.avatar.rig, at = (n) => r.world[r.at[n]].p, w = p.role === "cycle" ? p.bike : p.walker, n = [...at("Bip01 Pelvis")], f = ["Bip01 L Foot", "Bip01 R Foot"].map((k) => [...at(k)]), o = last.get(p)
+          const r = p.avatar.rig, at = (n) => r.world[r.at[n]].p, w = p.role === "cycle" ? p.bike : p.walker, n = [...at("Bip01 Pelvis")], f = ["L", "R"].map((k, i) => [...at(`Bip01 ${k} ${r.feet[i].ball ? "Toe0" : "Foot"}`)]), o = last.get(p)
           if (o && Math.hypot(w.x - o.x, w.z - o.z) < 0.5 && Math.hypot(n[0] - o.n[0], n[2] - o.n[2]) < 5) {
             out.frames++; if (Math.hypot(n[0] - o.n[0] - w.x + o.x, n[1] - o.n[1], n[2] - o.n[2] - w.z + o.z) > 0.08) out.jerks++
-            f.forEach((q, k) => { const m = w.speed > 2.1 ? out.run : w.speed > 0.12 ? out.walk : null; if (m && p.role !== "cycle" && r.feet[k].locked && o.held[k]) { const mm = Math.hypot(q[0] - o.f[k][0], q[2] - o.f[k][2]) * 1000; m[0]++; m[1] += mm; m[2] = Math.max(m[2], mm) } })
+            f.forEach((q, k) => { const m = w.speed > 2.1 ? out.run : w.speed > 0.12 ? out.walk : null; if (m && p.role !== "cycle" && r.feet[k].locked && o.held[k] === r.feet[k].ball + 1) { const mm = Math.hypot(q[0] - o.f[k][0], q[2] - o.f[k][2]) * 1000; m[0]++; m[1] += mm; m[2] = Math.max(m[2], mm) } })
           }
-          last.set(p, { n, f, x: w.x, z: w.z, held: r.feet.map((q) => q.locked) })
+          last.set(p, { n, f, x: w.x, z: w.z, held: r.feet.map((q) => q.locked && q.ball + 1) })
         }
       }
       c.rate = rate; for (const m of [out.walk, out.run]) m[1] /= m[0] || 1; for (const p of c.list) out.roles[p.role] = (out.roles[p.role] || 0) + 1; return out
@@ -93,6 +93,17 @@ async function open(browser, options, query) {
       return { launch, median: a[150] }
     })
     console.log(JSON.stringify(cost)); assert(cost.launch < 45 && cost.median < 8, "no pauses from the game logic")
+    // Running: every landing is heard and the ball of the foot stays where it lands.
+    const run = await page.evaluate(() => {
+      const h = lab.hero, r = lab.avatar.rig, g = lab.world.nearestFree(44, 77.5, 0.4), step = lab.sound.step, out = { steps: 0, planted: 0, slide: 0 }; let last = null
+      Object.assign(h.walker, { x: g.x, z: g.z, px: g.x, pz: g.z, speed: 0 }); lab.eye.yaw = 2.6; lab.run(1.5, "KeyW ShiftLeft"); lab.sound.step = (v, at) => { if (!at) out.steps++ }
+      for (let i = 0; i < 180; i++) {
+        lab.run(1 / 60 - 1e-4, "KeyW ShiftLeft"); const now = ["L", "R"].map((s, k) => ({ p: [...r.world[r.at[`Bip01 ${s} Toe0`]].p], on: r.feet[k].locked }))
+        if (last) now.forEach((q, k) => { if (q.on && last[k].on) { out.planted++; out.slide = Math.max(out.slide, Math.hypot(q.p[0] - last[k].p[0], q.p[2] - last[k].p[2]) * 1000) } }); last = now
+      }
+      lab.sound.step = step; out.speed = h.walker.speed; return out
+    })
+    console.log(JSON.stringify(run)); assert(run.speed > 4 && run.steps >= 7 && run.steps <= 11 && run.planted > 60 && run.slide < 2, "runs on its feet")
     // Whoever answers the player is heard over everybody else talking around them.
     const ducked = await page.evaluate(async () => {
       const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)
