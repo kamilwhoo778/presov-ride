@@ -83,7 +83,7 @@ for step, strict in ((1, 0.35), (2, 0.22), (1, 0.16)):
     rgb = total / weight[..., None]
 # Grow every plane outwards over the points that lie inside walls and over the gap to the next plane.
 known = ok.copy()
-for _ in range(12):
+for _ in range(5):
     total, count = np.zeros_like(rgb), np.zeros(known.shape)
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         k = np.roll(known, (dy, dx), (0, 1)) & ((np.roll(owner, (dy, dx), (0, 1)) == owner) | (owner < 0))
@@ -92,7 +92,16 @@ for _ in range(12):
     new = ~known & (count > 0)
     rgb[new] = total[new] / count[new][:, None]
     known |= new
-rgb[~known] = 0.2
+# What is still open lies far from any point that is seen: it gets the usual light of its plane.
+flat, own, seen = rgb.reshape(-1, 3), owner.ravel(), ok.ravel()
+for c in range(3):
+    order = np.lexsort((flat[seen, c], own[seen]))
+    o, v = own[seen][order], flat[seen, c][order]
+    first = np.searchsorted(o, np.arange(owner.max() + 2))
+    middle = np.where(first[1:] > first[:-1], v[np.minimum((first[1:] + first[:-1]) // 2, len(v) - 1)], 0.3)
+    hole = ~known.ravel() & (own >= 0)
+    flat[hole, c] = middle[own[hole]]
+rgb[owner < 0] = np.where(known[owner < 0][:, None], rgb[owner < 0], 0.3)
 print("mean light", rgb[ok].mean(0), "known %.3f" % (ok.sum() / (owner >= 0).sum()), "p99", np.percentile(rgb[ok], 99))
 im = Image.fromarray((np.sqrt(np.clip(rgb / 2, 0, 1)) * 255 + 0.5).astype("u1"))  # value * value * 2 = light
 im.save(ROOT + "/dist/city/assets/tex/light.webp", quality=88, method=6)

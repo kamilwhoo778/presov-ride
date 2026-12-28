@@ -106,6 +106,9 @@ vec2 discPoint(int i, float n, float turn) {
   return vec2(cos(a), sin(a)) * r;
 }
 float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 cam, vec4 soft, vec3 lightDir) {
+  #ifndef THIN
+  if (dot(dVertexNormalW, uSun) < -0.32) return 0.0; // turned away from the sun: no need to look for shadows
+  #endif
   float range = cam.y - cam.z, uvPerMetre = 0.5 / cam.x, texel = 1.0 / (float(textureSize(shadowMap, 0).x) * uvPerMetre);
   // Where the graphics card tells rows apart, four neighbouring pixels share one random turn, each takes a different
   // quarter of it, and they average. Elsewhere every pixel turns on its own.
@@ -470,6 +473,12 @@ void getAlbedo() {
   lamp *= mix(vec3(1.0), vec3(1.12, 0.96, 0.76), a2); if (!shop) lamp = vec3(1.35, 0.9, 0.5);
   float lit = shop ? (shut ? 0.0 : (0.65 + 0.6 * exp(-abs(h.y - 2.4) * 0.9)) * (0.85 + 0.4 * a3) * (cafe ? 1.5 : 1.0)) : step(0.88, id) * 2.4;
   dRoomLight = lamp * (light * 4.5 + dAlbedo * lit); dAlbedo *= shop ? 0.4 : 0.8; // the sun hardly reaches the back of a shop
+  if (vUv0.x < -0.5) { // lead glass of the church: small panes, each a little different, before a dark nave
+    vec2 g = vUv0 / vec2(0.17, 0.21), e = fract(g), a = fwidth(g); float id = roomHash(floor(g)), near = 1.0 - smoothstep(0.15, 0.5, max(a.x, a.y));
+    float lead = max(smoothstep(0.07, 0.03, min(e.x, 1.0 - e.x)), smoothstep(0.06, 0.025, min(e.y, 1.0 - e.y)));
+    vec3 pane = mix(vec3(0.05, 0.058, 0.062), mix(vec3(0.075, 0.085, 0.07), vec3(0.09, 0.07, 0.045), step(0.72, id)), near * (0.35 + 0.65 * id));
+    dAlbedo = mix(pane, vec3(0.025), lead * near); dRoomLight = vec3(0.0);
+  }
 }`))
     this.chunk(m, "emissivePS", "void getEmission() { dEmission = dRoomLight; }\n")
     this.chunk(m, "normalMapPS", `
@@ -594,6 +603,7 @@ void getEmission() {
     m.cull = pc.CULLFACE_NONE
     m.gloss = 0.14
     m.twoSidedLighting = false
+    this.chunk(m, "shadowSoftPS", "#define THIN\n" + SHADOW)
     // Light shines through leaves when they hang between the viewer and the sun.
     this.chunk(m, "lightDiffuseLambertPS", `
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {

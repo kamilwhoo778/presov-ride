@@ -1,6 +1,7 @@
 // Parapets and gables of the houses in Hlavná, each drawn after a photograph of that house.
 // Every function gets the wall plane, the width of the front and the height of its eaves.
 import { Frame, outline, pierced, shade, mix } from "./facade.js"
+import { scratched } from "./bays.js"
 
 const SOOT = [0.2, 0.19, 0.18], STONE = [0.6, 0.57, 0.52]
 const oval = (c, v, a, b, n = 18) => Array.from({ length: n }, (_, i) => [c + Math.cos((i / n) * 6.2832) * a, v + Math.sin((i / n) * 6.2832) * b])
@@ -240,4 +241,16 @@ function battlement(f, out, w, H, wall, trim) {
   profile(f, m, [[-0.95, 1.2], [-0.8, 1.5], [-0.56, 1.6], [-0.5, 2.1], [-0.28, 2.25], [0, 2.6], [0.28, 2.25], [0.5, 2.1], [0.56, 1.6], [0.8, 1.5], [0.95, 1.2]].map(([u, v]) => [c + u, H + v]), H + 0.12, wall, trim, { d: 0.12, lip: 0.1, jut: 0.1 })
   f.prism(m, oval(c, H + 1.55, 0.24, 0.32), 0.12, 0.18, trim); turned(f, m, c, H + 2.55, -0.1, 0.6, URN, trim, 10)
 }
-export const PARAPETS = { palace, sgraffito, shells, arcade, horned, wreath, eagle, battlement }
+// 92: a gallery of small arches in threes with sgraffito in them, on a string of brackets under a dark edge.
+function gallery(f, out, w, H, wall, trim) {
+  const m = out.get("plaster"), n = Math.round(w / 2.7), q = w / n, T = H + 1.75, line = [[0, T], [w, T]]
+  for (let u = 0.3; u < w - 0.1; u += 0.9) for (const e of [0, 0.22]) bracket(f, m, u + e, 0.12, H - 0.62, H, 0.26, trim)
+  f.block(m, 0, w, H, H + 0.14, -0.3, 0.34, trim); f.block(out.get("sheet"), 0, w, H + 0.14, H + 0.17, -0.3, 0.37, [0.26, 0.21, 0.19])
+  profile(f, m, line, H + 0.14, wall, trim, { d: 0.06, lip: 0.14, jut: 0.16 })
+  for (let i = 0; i < n; i++) for (let k = -1; k < 2; k++) {
+    const c = (i + 0.5) * q + k * 0.56, top = outline(c - 0.2, c + 0.2, H + 1.42, 1)
+    f.fan(m, [[c - 0.2, H + 0.42], [c + 0.2, H + 0.42], ...top.slice().reverse()], 0.066, SOOT); scratched(f, m, c - 0.18, c + 0.18, H + 0.44, H + 0.92, 0.07)
+    for (const u of [c - 0.28, c + 0.28]) { f.block(m, u - 0.06, u + 0.06, H + 0.36, H + 1.2, 0.06, 0.14, trim); f.block(m, u - 0.09, u + 0.09, H + 1.2, H + 1.28, 0.06, 0.17, trim) }
+  }
+}
+export const PARAPETS = { gallery, palace, sgraffito, shells, arcade, horned, wreath, eagle, battlement }

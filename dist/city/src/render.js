@@ -9,8 +9,8 @@ import { weld } from "./geometry.js"
 export const LEVELS = {
   safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [8, 5], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
   low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [18, 8], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
-  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [26, 12], ssao: 0.5, fine: true, shafts: 8, scale: 1, people: 54 },
-  high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 16], ssao: 0.5, fine: true, shafts: 14, scale: 1, people: 60 },
+  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [26, 12], ssao: 0, fine: true, shafts: 8, scale: 1, people: 54 },
+  high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 16], ssao: 0, fine: true, shafts: 14, scale: 1, people: 60 },
 }
 export function guessLevel() {
   if (LITE) return "low"
@@ -113,7 +113,19 @@ export class View {
     f.dof.enabled = soft; f.dof.focusDistance = g.d; f.dof.focusRange = 7; f.dof.blurRadius = g.blur
     const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
     this.turns.step(e, this.camera.forward)
-    f.update()
+    f.update(); this.coarse()
+  }
+  // Light shafts need to know how far away things are, and the engine draws the whole town a second time for that. Half
+  // the resolution and a soft effect: walls, ground, crowns and people are enough, mouldings and window bars are not missed.
+  coarse() {
+    const p = this.frame.renderPassCamera?.prePass ?? this.frame.framePassCamera?.prePass; if (!p || p.thinned) return
+    const all = p.execute.bind(p), cam = this.camera.camera.camera, layers = this.app.scene.layers.layerList; p.thinned = true
+    p.execute = () => {
+      if (this.frame.dof.enabled) return all()
+      const kept = (p._qualifiedLayerIndices || []).map((i) => layers[i].getCulledInstances(cam)).map((c) => [c, c.opaque])
+      for (const [c, list] of kept) c.opaque = list.filter((m) => m.coarse || (m.skinInstance && m.material.name !== "hair"))
+      all(); for (const [c, list] of kept) c.opaque = list
+    }
   }
   // The eye gets used to the light: slowly in the dark, quickly in the sun. seen: { room, sunlit, towards }.
   adapt(dt, { room = 1, sunlit = 1, towards = 0 }) {
@@ -216,11 +228,12 @@ export function toMesh(device, m, lean = false) {
 }
 // How far away a material still matters, and whether its shadows do (see Sight).
 const DETAIL = { board: [120, 0], pane: [90, 0], paint: [170, 1], metal: [130, 1], thin: [170, 0], wood: [150, 1], sign: [170, 0], decal: [90, 0], marks: [150, 0], cloth: [200, 1], frame: [130, 1], lamp: [170, 0] }
+const COARSE = new Set(["plaster", "stone", "masonry", "tiles", "slate", "sheet", "asphalt", "slabs", "cobble", "setts", "grass", "gravel", "copper"])
 const rule = (name) => ({ reach: DETAIL[name]?.[0], shade: DETAIL[name]?.[1] })
 export function addCollector(app, collector, materials, parent = app.root) {
   for (const { material, cell, mesh } of collector.entries()) {
     const e = new pc.Entity(`${material} ${cell}`), skin = materials.get(material), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh, skin.lean), skin)
-    app.sight?.watch(mi, rule(material))
+    app.sight?.watch(mi, rule(material)); mi.coarse = COARSE.has(material)
     e.addComponent("render", { meshInstances: [mi], castShadows: !NO_SHADOW.has(material), receiveShadows: true })
     parent.addChild(e)
     mesh.clear()
@@ -263,7 +276,7 @@ export class Forest {
       const vb = new pc.VertexBuffer(d, pc.VertexFormat.getDefaultInstancingFormat(d), n, { data: data.buffer })
       const levels = meshes.map((list, k) => {
         const e = new pc.Entity("plants")
-        e.addComponent("render", { meshInstances: list.map(([mesh, mat]) => { const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb, true); this.app.sight?.watch(mi, { box }); return mi }), castShadows: true, receiveShadows: true })
+        e.addComponent("render", { meshInstances: list.map(([mesh, mat]) => { const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb, true); mi.coarse = mat.name === "leaves"; this.app.sight?.watch(mi, { box }); return mi }), castShadows: true, receiveShadows: true })
         e.render.customAabb = box
         for (const mi of e.render.meshInstances) mi.setCustomAabb(box)
         e.enabled = k === meshes.length - 1

@@ -25,7 +25,7 @@ export function wall(f, out, H, list, col, opt = {}) {
 // Lead glass behind stone mullions that split near the top.
 function tracery(f, out, o, top, d) {
   const w = o.u1 - o.u0, lo = top[0][1], n = w > 2 ? 3 : 2, stone = out.get("paint"), c = [0.5, 0.42, 0.3]
-  f.fan(out.get("glass"), [[o.u0, o.v0], [o.u1, o.v0], ...top.slice().reverse()], d, [0.05, 0.06, 0.08], (u, v) => [u, v])
+  f.fan(out.get("glass"), [[o.u0, o.v0], [o.u1, o.v0], ...top.slice().reverse()], d, [0.05, 0.06, 0.08], (u, v) => [-2 - u, v]) // below zero: lead glass, see glass() in materials.js
   for (let i = 1; i < n; i++) f.block(stone, o.u0 + (w * i) / n - 0.05, o.u0 + (w * i) / n + 0.05, o.v0, lo + 0.1, d, d + 0.14, c, false)
   for (let v = o.v0 + 1; v < lo; v += 1) f.block(out.get("metal"), o.u0, o.u1, v, v + 0.03, d, d + 0.03, IRON, false)
   const q = w / n

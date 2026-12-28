@@ -3,6 +3,7 @@ import { random, raise, light } from "./geometry.js"
 import { archway } from "./passages.js"
 
 import { PARAPETS } from "./attics.js"
+import { OWN } from "./bays.js"
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export const shade = (c, k) => c.map((v) => Math.max(0, Math.min(1, v * k)))
@@ -195,7 +196,7 @@ export function describe(b) {
     r, seed, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, own: b.own, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
@@ -370,6 +371,7 @@ function measured(f, out, s, sign, H) {
     for (const [x, y, q] of [[0, 0.62, 0.15], [-0.4, 0.42, 0.1], [0.4, 0.42, 0.1], [-0.42, -0.15, 0.09], [0.42, -0.15, 0.09], [0, -0.68, 0.1]]) f.prism(m, Array.from({ length: 8 }, (_, i) => [c + x + Math.cos(i * 0.785) * q, v + y + Math.sin(i * 0.785) * q]), 0, 0.09, trim)
   }
   if (s.balc) balcony(f, out, s.balc[1] * w, s.balc[2] * w, gh + (s.balc[0] - 1) * uh + 0.72, trim)
+  if (s.own) OWN[s.own](f, out, s)
   if (s.ori) oriel(f, out, s.ori * w, Math.min(w * 0.32, 2.3), gh + 0.35, Math.min(H - 0.55, gh + 3.35), wall, trim, s.frame, r)
   cornice(f, out, 0, w, H, trim, true)
   if (s.attic) crowning(s)(f, out, w, H, wall, trim)

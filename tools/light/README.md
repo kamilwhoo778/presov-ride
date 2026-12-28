@@ -5,7 +5,7 @@ sky light with real occlusion and the glow that sunlit paving and walls throw on
 
     node tools/light/export.mjs WORK          # triangles of the town and every wall plane, as the game builds them
     python tools/light/pack.py WORK           # gives each plane a place in one picture; writes dist/city/data/light.json
-    g++ -O3 -march=native -std=c++17 tools/light/trace.cpp -lembree4 -lpthread -o WORK/trace
+    g++ -O3 -march=native -std=c++17 $(node -e 'import("./dist/city/src/sun.js").then((m) => console.log("XYZ".split("").map((a, i) => `-DSUN${a}=${m.SUN[i]}f`).join(" ")))') tools/light/trace.cpp -lembree4 -lpthread -o WORK/trace
     WORK/trace WORK 192                       # paths per point
     python tools/light/pack.py WORK finish    # denoises and writes dist/city/assets/tex/light.webp
 

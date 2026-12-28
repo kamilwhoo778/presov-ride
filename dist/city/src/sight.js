@@ -68,21 +68,20 @@ export class Sight {
     }
   }
 }
-// Shadow maps of the sun: the nearest one is drawn in every frame, those further out take turns, because a shadow at
-// eighty metres that is two frames old looks the same.
+// Shadow maps of the sun: one is drawn per frame. The nearest gets every other frame, those further out share the rest,
+// because a shadow at eighty metres that is a few frames old looks the same.
 export class Turns {
   constructor(light) { this.light = light; this.n = 0; this.last = [] }
   step(eye, forward) {
     const l = this.light, count = l.numCascades, now = [eye.x, eye.z, Math.atan2(forward.x, forward.z), forward.y], old = (l.shadowUpdateOverrides ??= [])
     this.n++
-    let left = 1
-    const due = [...Array(count).keys()].slice(1).map((i) => {
+    const due = [...Array(count).keys()].map((i) => {
       const o = this.last[i]; if (!o) return [i, 1e9]
       let turn = Math.abs(now[2] - o[2]) % (Math.PI * 2); if (turn > Math.PI) turn = Math.PI * 2 - turn
-      return [i, (this.n - o[4]) / (1 << i) + (turn + Math.abs(now[3] - o[3])) * 9 + Math.hypot(now[0] - o[0], now[1] - o[1]) / (1 + i * 2)]
+      return [i, (this.n - o[4]) / (2 << i) + (turn + Math.abs(now[3] - o[3])) * 9 + Math.hypot(now[0] - o[0], now[1] - o[1]) / (1 + i * 2)]
     }).sort((a, b) => b[1] - a[1])
-    old.length = count; old[0] = pc.SHADOWUPDATE_REALTIME
-    for (const [i, need] of due) { const go = need >= 1e9 || (need >= 1 && left-- > 0); old[i] = go ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE; if (go) this.last[i] = [...now, this.n] }
+    old.length = count; let left = 1
+    for (const [i, need] of due) { const go = need >= 1e9 || (need >= (i ? 1 : 0.9) && left-- > 0); old[i] = go ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE; if (go) this.last[i] = [...now, this.n] }
   }
   reset() { this.last = [] }
 }

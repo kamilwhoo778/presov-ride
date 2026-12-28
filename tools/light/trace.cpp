@@ -88,8 +88,16 @@ int main(int, char** v) {
     for (size_t a; (a = next.fetch_add(4096)) < list.size();) for (size_t i = a; i < std::min(list.size(), a + 4096); i++) {
       Point& q = list[i]; Rng r{uint32_t(i * 2654435761u + 77)}; bool ground = q.n.y > 0.5f; V n = q.n, p = q.p; Hit h;
       // The surface that is really seen here: mouldings and frames stand out from the plane, panes lie behind it.
-      float out_ = ground ? 2.2f : 1.0f; V o = p + n * out_; { Hit g; if (!ground && trace(p + n * 0.03f, n, 1.0f, g, r) && !g.back && g.id >= 0) o = p + n * (g.t * 0.8f); }
-      if (trace(o, n * -1, out_ + (ground ? 0.6f : 0.5f), h, r) && h.id >= 0 && !h.back && dot(h.n, n) > 0.3f) p = o + n * -h.t; else if (ground) continue;
+      // Looked for from outside; where that starting point lies inside a neighbour, from closer by.
+      bool seen = false;
+      for (float far : {ground ? 2.2f : 1.72f, 1.0f, 0.45f, 0.15f}) {
+        V o = p + n * far; if (!trace(o, n * -1, far + (ground ? 0.6f : 0.5f), h, r) || h.id < 0 || h.back || dot(h.n, n) < 0.3f) continue;
+        // Panes and gates lie deep in their openings. Their dark points would smear over the wall beside them, so the
+        // light of the wall is spread over them instead (see pack.py).
+        if (!ground && far - h.t < -0.05f) break;
+        p = o + n * -h.t; seen = true; break;
+      }
+      if (!seen) continue;
       p = p + n * 0.012f; V sum{0, 0, 0}; int lost = 0; float s0 = r(), s1 = r();
       for (int k = 0; k < paths; k++) { bool l = false; float u = s0 + k * 0.7548777f, w = s1 + k * 0.5698403f; V c = arriving(p, around(n, u - std::floor(u), w - std::floor(w)), r, l); if (l) lost++; else sum = sum + c; }
       if (lost > paths * 0.45f) continue;

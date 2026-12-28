@@ -187,6 +187,21 @@ export function pictures(k = 1) {
   })
   return c
 }
+// The nave is a little wider than the outer walls leave room for in the choir. Whatever comes closer to the outside than
+// 1.2 m is drawn in, the more the further out it stands, so that nothing shows in the windows from the street. The
+// porch stays as it is.
+const SHELL = [[1.9, 16], [2.9, 25.2], [4.7, 43], [43.6, 40.2], [46.9, 35.3], [48.1, 28.1], [47.9, 24], [44.9, 19.4], [41.2, 16.3], [37.6, 14.3]]
+  .map((a, i, l) => { const b = l[(i + 1) % l.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0], a[1], (b[1] - a[1]) / w, -(b[0] - a[0]) / w] })
+function within(out) {
+  for (const { mesh: m } of out.entries()) for (let i = 0; i < m.count * 3; i += 3) {
+    if (m.p[i] > 14 && m.p[i] < 23.5 && m.p[i + 2] > 39.5) continue
+    for (let k = 0; k < 2; k++) {
+      let d = 1e9, e = null; for (const q of SHELL) { const l = (m.p[i] - q[0]) * q[2] + (m.p[i + 2] - q[1]) * q[3]; if (l < d) { d = l; e = q } }
+      if (d >= 1.2) break
+      const to = 0.8 + 0.4 * Math.exp((d - 1.2) / 0.4); m.p[i] += e[2] * (to - d); m.p[i + 2] += e[3] * (to - d); if (k === 0 && d > 0.9) break
+    }
+  }
+}
 // windows: [{ x, z, w, v0, v1, sun }] as the outer walls have them.
 export function build(windows) {
   const lamps = windows.map((q) => ({ p: [q.x, (q.v0 + q.v1) / 2, q.z], n: q.n, e: (q.sun ? [30, 27, 23] : [15, 17, 20]).map((v) => (v * (q.v1 - q.v0) * q.w) / 26), r: 9, far: 1600 }))
@@ -268,5 +283,6 @@ export function build(windows) {
   // Font, candle stand, confessional, stations of the cross, board with the songs.
   { const [x, z] = W(9.9, 25.4), f = south(25.95, 8.8, 10.9), m = out.at(x, z).get("r-flat"); f.block(m, 0, f.w, FLOOR, 2.5, 0, 0.95, OAK); f.block(m, -0.06, f.w + 0.06, 2.5, 2.7, 0, 1.05, OAK); for (const i of [0, 1, 2]) f.block(m, 0.1 + i * 0.66, 0.68 + i * 0.66, FLOOR + 0.1, 2.35, 0.95, 0.97, i === 1 ? [0.32, 0.06, 0.07] : shade(OAK, 1.6)) }
   for (let i = 0; i < 10; i++) { const s = i < 5, f = s ? north(1.18, 5 + i * 3.1 + (i > 3 ? 8 : 0), 5.7 + i * 3.1 + (i > 3 ? 8 : 0)) : south(25.95, 17.6 + (i - 5) * 3.2, 18.3 + (i - 5) * 3.2), p = f.p(0, 0); out.at(p[0], p[2]); f.block(out.get("r-gold"), 0, f.w, 2.1, 3.1, 0, 0.06, GOLD); const k = i % 8, x = (k % 4) / 4, y = 1 - Math.floor(k / 4) / 2; f.rect(out.get("r-picture"), 0.06, f.w - 0.06, 2.16, 3.04, 0.065, [1, 1, 1], [[x, y - 0.5], [x + 0.25, y - 0.5], [x + 0.25, y], [x, y]]) }
+  within(out)
   return out
 }
