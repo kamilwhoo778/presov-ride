@@ -112,7 +112,7 @@ export class Crowd {
   mouth(p) { return p.line && !p.line.done ? p.line.mouth : null }
   say(p, line, wave) {
     if (p.line && !p.line.done) return
-    p.line = this.sound.say(line, () => { const h = p.avatar.bones["Bip01 Head"].getPosition(); return [h.x, h.y, h.z] })
+    p.line = this.sound.say(line, () => { const h = p.avatar.bones["Bip01 Head"].getPosition(); return [h.x, h.y, h.z] }, p)
     if (wave) p.avatar.rig.gesture(p.avatar.rig.set === "f" ? "fwave" : "wave", { mask: "right" })
     return p.line
   }

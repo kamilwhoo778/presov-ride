@@ -83,6 +83,15 @@ async function open(browser, options, query) {
       c.rate = rate; out.slide /= out.planted; return out
     })
     console.log(JSON.stringify(crowd)); assert(crowd.frames > 50000 && crowd.jerks / crowd.frames < 1e-4 && crowd.slide < 1 && crowd.apart > 1.2, "passers-by move smoothly")
+    // Whoever answers the player is heard over everybody else talking around them.
+    const ducked = await page.evaluate(async () => {
+      const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)
+      const p = lab.crowd.list.filter((q) => q.role === "walk" && !q.inside)[0], g = lab.world.nearestFree(p.walker.x + 0.9, p.walker.z + 0.9, 0.35)
+      Object.assign(h.walker, { x: g.x, z: g.z, px: g.x, pz: g.z, speed: 0, yaw: Math.atan2(p.walker.x - g.x, p.walker.z - g.z) }); lab.run(0.1)
+      const before = s.others.gain.value; lab.offer().run(); lab.run(0.3); await wait(1500); const during = s.others.gain.value, who = !!s.focus
+      return { before, during, who }
+    })
+    console.log(JSON.stringify(ducked)); assert(ducked.before > 0.9 && ducked.during < 0.2 && ducked.who, "other voices step back during a conversation")
     // Every sound and every spoken line decodes.
     const heard = await page.evaluate(async () => {
       lab.sound.start(); const s = lab.sound, book = await (await fetch("./data/voices.json")).json(), keys = new Set(JSON.stringify(book).match(/[MF]\d[0-9a-f]{8}/g).filter((_, i) => i % 6 === 0))

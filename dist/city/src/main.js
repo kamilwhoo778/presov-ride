@@ -187,6 +187,7 @@ async function main() {
       if (talk && !body.sit && body.speed < 0.1) { body.talking = line ? 1 : 0; body.listening = !line }
       else if (talk && body.sit) { if (line) avatar.rig.gesture("talk", { mask: "right", loop: true, weight: 0.8 }); else avatar.rig.rest() }
       if (hero.aboard) avatar.hideHead(true)
+      sound.focus = talk ? talk.p : null
       subject = { ...body, riding: false, lean: 0, seated: !!body.sit, talking: !!talk, partner: talk ? [talk.p.walker.x, talk.p.walker.z] : null }
       const b = hero.bike; b.step(0, { gas: 0, brake: 1, steer: 0 })
       bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true)
