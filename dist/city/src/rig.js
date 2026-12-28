@@ -342,7 +342,7 @@ export class Rig {
       const rise = f.ground - (body.y || 0)
       let y = ankle.p[1] + rise * clamp(1 - clearance * 2.5, 0.35, 1)
       // The ball of a running foot is pressed onto the ground for as long as it carries the body.
-      f.press = lerp(f.press ?? 0, run && f.locked ? clamp(toe.p[1] - (body.y || 0) - 0.034, 0, 0.03) : 0, 1 - exp(-dt * 24)); y -= f.press
+      f.press = lerp(f.press ?? 0, run && f.locked ? clamp(toe.p[1] - (body.y || 0) - (f.sole ?? 0.02) - 0.006, 0, 0.03) : 0, 1 - exp(-dt * 24)); y -= f.press
       y = max(y, f.ground + 0.062) // sole thickness
       const goal = [ankle.p[0] + ox, y, ankle.p[2] + oz], hip = W[this.at[leg[0]]].p, reach = hypot(...this.offset[this.at[leg[1]]]) + hypot(...this.offset[this.at[leg[2]]])
       const flat = hypot(goal[0] - hip[0], goal[2] - hip[2]), room = sqrt(max(0.01, (reach * 0.997) ** 2 - flat * flat))
@@ -363,6 +363,11 @@ export class Rig {
       if (f.locked && !f.run) f.q = qnlerp(f.q, q, 1 - exp(-dt * (f.ball ? 45 : 14))), q = f.q
       // The shown foot turns a little later than the captured one; its ball must still not move.
       if (f.locked && f.ball && !f.run) { const o = this.offset[this.at[leg[3]]], a = qrot(q, o), b = qrot(endings[k], o); goals[k] = [goals[k][0] + b[0] - a[0], goals[k][1], goals[k][2] + b[2] - a[2]] }
+      // The ball of the foot never sinks into the paving; how high it sits in this person's shoe is learned while they stand.
+      const ball = goals[k][1] + qrot(q, this.offset[this.at[leg[3]]])[1] - f.ground
+      if (f.locked && body.speed < 0.05 && !this.action) f.sole = lerp(f.sole ?? ball, clamp(ball, 0, 0.04), 0.1)
+      const sunk = (f.sole ?? 0.012) - 0.008 - ball
+      if (sunk > 0) goals[k] = [goals[k][0], goals[k][1] + sunk, goals[k][2]]
       this.reach(leg, goals[k], poles[k], q)
     })
   }
