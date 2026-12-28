@@ -36,6 +36,16 @@ export class Crowd {
         if (!this.driven(x, z) && !onBank(x, z) && world.free(x, z, 0.7)) this.nodes.push([x, z])
       }
     }
+    // And beside the streets the trolleybuses take, as far as the last stop.
+    const cells = new Set(this.nodes.map(([x, z]) => Math.round(x / 4) * 1e4 + Math.round(z / 4)))
+    for (const { p } of Object.values(city.transit || {})) for (let i = 0, d = 0; i < p.length - 1; i++) {
+      const [a, b] = [p[i], p[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]); if (!l) continue
+      for (; d < l; d += 6) for (const o of [-14, -10, -6.5, 6.5, 10, 14]) {
+        const x = a[0] + ((b[0] - a[0]) * d) / l - ((b[1] - a[1]) / l) * o, z = a[1] + ((b[1] - a[1]) * d) / l + ((b[0] - a[0]) / l) * o, cell = Math.round(x / 4) * 1e4 + Math.round(z / 4)
+        if (!cells.has(cell) && !this.driven(x, z) && !onBank(x, z) && world.height(x, z) > -0.05 && world.free(x, z, 0.7)) { cells.add(cell); this.nodes.push([x, z]) }
+      }
+      d -= l
+    }
     this.stops = Object.values(city.transit || {}).flatMap((t) => t.stops.map(([, name, x, z]) => ({ name, x, z })))
     const seen = {}, add = (who, role) => {
       const me = book.people[who], i = this.list.length, n = (seen[who] = (seen[who] ?? -1) + 1), names = book.names[me.voice].map((x) => x[0]), at = names.indexOf(me.name)
@@ -55,8 +65,10 @@ export class Crowd {
   road(ax, az, bx, bz) { let n = 0; for (let i = 1; i < 10; i++) if (this.driven(ax + ((bx - ax) * i) / 10, az + ((bz - az) * i) / 10)) n++; return n > 2 ? n / 9 : 0 }
   // Nobody appears out of thin air in front of the camera.
   sees(x, z) { if (!this.eye || this.time < 1) return false; const { p, f } = this.eye, dx = x - p[0], dz = z - p[2]; return (dx * f[0] + dz * f[2]) / (hypot(dx, dz) || 1) / (hypot(f[0], f[2]) || 1) > 0.5 }
+  ring(x, z, near, far) { return this.nodes.filter((n) => { const d = hypot(n[0] - x, n[1] - z); return d >= near && d <= far }) }
   spot(px, pz, near, far) {
-    for (let k = 0; k < 80; k++) { const n = this.nodes[Math.floor(this.r() * this.nodes.length)], d = hypot(n[0] - px, n[1] - pz); if (d >= near && d <= far && !(d < 75 && this.sees(n[0], n[1])) && !this.list.some((o) => hypot(o.walker.x - n[0], o.walker.z - n[1]) < 3)) return n }
+    const ring = this.ring(px, pz, near, far)
+    for (let k = 0; k < 80 && ring.length; k++) { const n = ring[Math.floor(this.r() * ring.length)], d = hypot(n[0] - px, n[1] - pz); if (d >= near && d <= far && !(d < 75 && this.sees(n[0], n[1])) && !this.list.some((o) => hypot(o.walker.x - n[0], o.walker.z - n[1]) < 3)) return n }
     return null
   }
   seat(px, pz, near, far, both, hidden) {
@@ -101,8 +113,9 @@ export class Crowd {
   next(p, near = 6, far = 34) {
     const w = p.role === "cycle" ? p.bike : p.walker, ahead = [sin(w.yaw), cos(w.yaw)]
     let best = null, score = -1e9
-    for (let k = 0; k < 26; k++) {
-      const n = this.nodes[Math.floor(this.r() * this.nodes.length)], dx = n[0] - w.x, dz = n[1] - w.z, d = hypot(dx, dz)
+    const ring = this.ring(w.x, w.z, near, far)
+    for (let k = 0; k < 26 && ring.length; k++) {
+      const n = ring[Math.floor(this.r() * ring.length)], dx = n[0] - w.x, dz = n[1] - w.z, d = hypot(dx, dz)
       if (d < near || d > far) continue
       const s = (dx * ahead[0] + dz * ahead[1]) / d + this.r() * 0.7 + (this.clear(w.x, w.z, n[0], n[1]) ? 1.5 : 0) - this.road(w.x, w.z, n[0], n[1]) * 3.5
       if (s > score) { score = s; best = n }

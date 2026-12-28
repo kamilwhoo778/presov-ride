@@ -66,7 +66,9 @@ async function open(browser, options, query) {
     assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.choices.length >= 3 && r.mine === "Ty" && r.where, "conversation goes both ways"); assert(r.people >= 50, "a busy street"); assert(/^Nastúpiť/.test(r.board) && r.rode > 300 && r.home, "rides the trolleybus"); assert(r.hop < 0.12 && r.air < 0.2, "no jumps in the animation"); assert(r.foot === 1, "foot on the ground when standing still")
     // Half a minute in the life of everybody else: nobody jerks, feet do not slide, cyclists do not ride through each other.
     const crowd = await page.evaluate(() => {
-      const c = lab.crowd, h = lab.hero, rate = c.rate, last = new Map(), out = { frames: 0, jerks: 0, slide: 0, planted: 0, apart: 9 }; c.rate = () => 1
+      const c = lab.crowd, h = lab.hero, rate = c.rate, last = new Map(), out = { frames: 0, jerks: 0, walk: [0, 0, 0], run: [0, 0, 0], apart: 99, hero: [h.x, h.z].map(Math.round), roles: {} }; c.rate = () => 1
+      out.ends = Object.values(lab.city.transit).map((t) => c.ring(...t.p.filter((q) => lab.world.inBounds(...q)).at(-1), 0, 80).length) // people have somewhere to walk at every last stop
+      const g0 = lab.world.nearestFree(44, 77.5, 0.4); Object.assign(h.walker, { x: g0.x, z: g0.z, px: g0.x, pz: g0.z, speed: 0 }); lab.run(3)
       for (let i = 0; i < 1800; i++) {
         c.update(1 / 60, h, null); lab.transit.update(1 / 60, h, c.list)
         const bikes = c.list.filter((p) => p.role === "cycle" && p.bike); if (i > 120) bikes.forEach((a, k) => bikes.slice(k + 1).forEach((b) => { out.apart = Math.min(out.apart, Math.hypot(a.bike.x - b.bike.x, a.bike.z - b.bike.z)) }))
@@ -75,14 +77,14 @@ async function open(browser, options, query) {
           const r = p.avatar.rig, at = (n) => r.world[r.at[n]].p, w = p.role === "cycle" ? p.bike : p.walker, n = [...at("Bip01 Pelvis")], f = ["Bip01 L Foot", "Bip01 R Foot"].map((k) => [...at(k)]), o = last.get(p)
           if (o && Math.hypot(w.x - o.x, w.z - o.z) < 0.5 && Math.hypot(n[0] - o.n[0], n[2] - o.n[2]) < 5) {
             out.frames++; if (Math.hypot(n[0] - o.n[0] - w.x + o.x, n[1] - o.n[1], n[2] - o.n[2] - w.z + o.z) > 0.08) out.jerks++
-            f.forEach((q, k) => { if (r.feet[k].locked && o.held[k]) { out.planted++; out.slide += Math.hypot(q[0] - o.f[k][0], q[2] - o.f[k][2]) * 1000 } })
+            f.forEach((q, k) => { const m = w.speed > 2.1 ? out.run : w.speed > 0.12 ? out.walk : null; if (m && p.role !== "cycle" && r.feet[k].locked && o.held[k]) { const mm = Math.hypot(q[0] - o.f[k][0], q[2] - o.f[k][2]) * 1000; m[0]++; m[1] += mm; m[2] = Math.max(m[2], mm) } })
           }
           last.set(p, { n, f, x: w.x, z: w.z, held: r.feet.map((q) => q.locked) })
         }
       }
-      c.rate = rate; out.slide /= out.planted; return out
+      c.rate = rate; for (const m of [out.walk, out.run]) m[1] /= m[0] || 1; for (const p of c.list) out.roles[p.role] = (out.roles[p.role] || 0) + 1; return out
     })
-    console.log(JSON.stringify(crowd)); assert(crowd.frames > 50000 && crowd.jerks / crowd.frames < 1e-4 && crowd.slide < 1 && crowd.apart > 1.2, "passers-by move smoothly")
+    console.log(JSON.stringify(crowd)); assert(crowd.frames > 50000 && crowd.jerks / crowd.frames < 1e-4 && crowd.walk[0] > 10000 && crowd.walk[1] < 0.3 && crowd.run[1] < 2 && Math.min(...crowd.ends) > 20 && crowd.apart > 1.2, "passers-by move smoothly")
     // Whoever answers the player is heard over everybody else talking around them.
     const ducked = await page.evaluate(async () => {
       const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)
