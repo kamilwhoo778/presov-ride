@@ -2,7 +2,7 @@
 // wherever floor meets something solid there is an edge nobody can cross.
 import { inside, Mesh } from "./geometry.js"
 
-const within = (rings, x, z) => rings.some((r) => inside(r, x, z))
+export const within = (rings = [], x, z) => rings.some((r) => inside(r, x, z))
 export class Room {
   // floors: [{ y, plus: [rings], minus: [furniture, holes], walls: [pillars], posts: [[x, z, r]], ceiling }], ramps: [{ a, b, w, y0, y1, from, to, drive }] where a and b
   // are the middle of the lower and the upper end; the floor changes halfway. shell: outline of the house.

@@ -4,6 +4,9 @@ import { Frame, describe, eaves, streetFront, plainWall, cornice, shade, mix, rg
 import { landmarks } from "./landmarks.js"
 import { lift, inPark } from "./terrain.js"
 import { park } from "./park.js"
+import { square, theatre } from "./south.js"
+import { shell as novum } from "./novum.js"
+Object.assign(landmarks, { 82142672: theatre, 82412536: novum })
 
 const TILE = [[1, 1, 1], [0.92, 0.88, 0.86], [1.05, 0.98, 0.92], [0.82, 0.76, 0.74]].map((c) => c.map((v) => Math.min(1, v)))
 
@@ -20,6 +23,7 @@ export function buildCity(city, options = {}) {
   }
   ground(city, out)
   if (options.world) park(out, options.world, options.sculpture)
+  square(out, options.world)
   return out
 }
 function building(b, out, options) {
@@ -32,7 +36,7 @@ function building(b, out, options) {
   }
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
   out.at(cx, cz)
-  if (landmarks[b.nr]?.(b, ring, faces, out, options)) return
+  if ((landmarks[b.nr] || landmarks[b.id])?.(b, ring, faces, out, options)) return
   const s = describe(b), edges = ring.map((a, i) => ({ f: new Frame(a, ring[(i + 1) % ring.length]), kind: faces[i] })).filter((e) => e.f.w > 0.05)
   if (b.small) { s.levels = 1; s.gh = 2.7 }
   const H = eaves(s) - (b.small ? 0.3 : 0); b.top = H

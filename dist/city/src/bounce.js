@@ -25,7 +25,7 @@ function blur(map, r) {
 }
 export function bounce(city) {
   const high = new Float32Array(W * H), rooms = new Float32Array(W * H), sunny = new Float32Array(W * H)
-  for (const b of city.buildings) { fill(high, b.r, (b.top || 6) + (b.small ? 0 : 1.5)); if (b.room) fill(rooms, b.r, 1) }
+  for (const b of city.buildings) { fill(high, b.r, (b.top || b.high || 6) + (b.small ? 0 : 1.5)); if (b.nr === "141" || b.id === 82412536) fill(rooms, b.r, 1) }
   for (const [x, z, needle] of city.trees) { const r = needle ? 2.4 : 2; fill(high, [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], needle ? 5 : 3) }
   const flat = Math.hypot(SUN[0], SUN[2]), rise = (SUN[1] / flat) * AREA.cell, dx = SUN[0] / flat, dz = SUN[2] / flat
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {

@@ -83,7 +83,10 @@ function cathedral(b, ring, faces, out) {
   const H = 18.2, col = CREAM, tilt = -0.066
   const body = [[1.9, 16], [2.9, 25.2], [4.7, 43], [43.6, 40.2], [46.9, 35.3], [48.1, 28.1], [47.9, 24], [44.9, 19.4], [41.2, 16.3], [37.6, 14.3]]
   const win = (c, w = 2.5, v0 = 4.6, v1 = 15.2) => ({ c, w, v0, v1, arch: "gothic", depth: 0.75 })
-  const holes = [[], [], [win(6.6, 1.7), win(21.6), win(27.5), win(34.3)], [win(2.9, 2.2)], [win(3.6)], [], [win(2.8, 2.2)], [], [], [win(5.5), win(12.2), win(19.6), win(26.5)]]
+  const holes = [[], [], [win(6.6, 1.7), win(21.6), win(27.5), win(34.3)], [win(2.9, 2.2)], [win(3.6)], [], [win(2.8, 2.2)], [], [], [win(5.5, 2.2, 6), win(14.8), win(22.1, 2.5, 8), win(29)]]
+  // The same windows light the nave: middle, size and the direction the light goes.
+  b.windows = []; b.high = 18
+  frames(body).forEach((f, i) => { for (const o of holes[i]) { const p = f.p(o.c, 0); b.windows.push({ x: p[0], z: p[2], w: o.w, v0: o.v0, v1: o.v1, n: [-f.n[0], 0, -f.n[1]], sun: f.n[0] * -0.82 + f.n[1] * 0.57 > 0.3 }) } })
   frames(body).forEach((f, i) => wall(f, out, H, holes[i], col, { base: 1.4, cornice: true }))
   ridgeRoof(out, body, [1.6, 29.4], [38.8, 27.5], H, 27.6, [1, 0.94, 0.88], "tiles", 0.45, (i) => (i > 7 ? ["sheet", COPPER] : ["tiles", [1, 0.94, 0.88]]))
   // West gable stands behind the tower.
@@ -99,7 +102,8 @@ function cathedral(b, ring, faces, out) {
   // Facing wall: portal below, great window above.
   const s = pf[1], m = out.get("plaster"), cu = s.w / 2, portal = { u0: cu - 0.95, u1: cu + 0.95, v0: 0.3, v1: 3.4, arch: 0.95 }, big = { u0: cu - 1.55, u1: cu + 1.55, v0: 6.2, v1: 14.2, arch: "gothic" }
   const pt = pierced(s, m, 0, s.w, 0, 5.4, portal, 0.7, col, SAND)
-  door(s, out, portal, pt, -0.6, [0.22, 0.13, 0.08], () => 0.5)
+  // The leaves stand open: people come and go all day.
+  void pt; for (const [u, k] of [[cu - 0.95, 1], [cu + 0.95, -1]]) { const l = new Frame([s.p(u, 0, -0.62)[0], s.p(u, 0, -0.62)[2]], [s.p(u + k * 0.1, 0, -1.56)[0], s.p(u + k * 0.1, 0, -1.56)[2]]), w = out.get("wood"), c = [0.2, 0.12, 0.075]; for (const [a, d, col] of [[l, 0.03, c], [new Frame([l.p(l.w, 0)[0], l.p(l.w, 0)[2]], l.a), 0.03, c]]) { a.block(w, 0, a.w, 0.32, 2.7, -d, d, col); for (const [v0, v1] of [[0.45, 1.1], [1.25, 1.9], [2.02, 2.58]]) a.block(w, 0.1, a.w - 0.1, v0, v1, d, d + 0.03, shade(col, 0.85)) } }
   tracery(s, out, big, pierced(s, m, 0, s.w, 5.4, H - 1, big, 0.8, col, SAND), -0.7)
   for (let k = 1; k <= 3; k++) { const arc = outline(cu - 0.95 - k * 0.24, cu + 0.95 + k * 0.24, 3.4 + k * 0.24, 0.95); for (let i = 0; i < arc.length - 1; i++) { const [a, c] = [arc[i], arc[i + 1]]; out.get("stone").quad(s.p(a[0], a[1] - 0.2, k * 0.06), s.p(c[0], c[1] - 0.2, k * 0.06), s.p(...c, k * 0.06), s.p(...a, k * 0.06), shade(SAND, 1.05 - k * 0.06)) } for (const e of [-1, 1]) s.block(out.get("stone"), cu + e * (0.95 + k * 0.24) - 0.1, cu + e * (0.95 + k * 0.24) + 0.1, 0, 2.45, 0, k * 0.06, shade(SAND, 1.05 - k * 0.06)) }
   s.block(out.get("stone"), 0, s.w, 5.3, 5.55, 0, 0.16, SAND)
@@ -118,14 +122,18 @@ function cathedral(b, ring, faces, out) {
   // Tower
   const tx = 3.1, tz = 30.4, h = 5.2, sides = frames(square(tx, tz, h, tilt)), quoin = shade(SAND, 0.98), base = 40.4
   sides.forEach((f, i) => {
+    // The nave begins inside the tower's footprint: below its roof nothing of the tower may stand in the church.
+    const inner = f.n[0] > 0.7 ? 1 : f.n[0] < -0.7 ? 0 : f.u[0] > 0 ? 3 : 2, cut0 = inner === 2 ? 5.6 : 0, cut1 = inner === 3 ? f.w - 5.6 : f.w
     const slit = (v0, v1, w) => ({ u0: h - w / 2, u1: h + w / 2, v0, v1, arch: "gothic" })
     const parts = [[0, 12.4, i === 0 ? { u0: h - 1.3, u1: h + 1.3, v0: 0.2, v1: 5, arch: "gothic", d: 1 } : null], [12.4, 22.6, slit(15, 18.4, 1)], [22.6, 32, slit(25, 29.6, 1.5)], [32, base, slit(33.2, 36, 1.3)]]
     for (const [v0, v1, o] of parts) {
+      if (v0 < 12 && inner === 1) continue
+      if (v0 < 12 && inner > 1) { f.rect(m, cut0, cut1, v0, v1, 0, col); continue }
       if (!o) f.rect(m, 0, f.w, v0, v1, 0, col)
       else { const t = pierced(f, m, 0, f.w, v0, v1, o, 0.8, col, SAND); if (o.d) door(f, out, o, t, -0.7, [0.24, 0.14, 0.08], () => 0.5); else { f.fan(out.get("paint"), [[o.u0, o.v0], [o.u1, o.v0], ...t.slice().reverse()], -0.7, [0.1, 0.09, 0.08]); for (let v = o.v0 + 0.15; v < t[0][1]; v += 0.3) f.block(out.get("wood"), o.u0, o.u1, v, v + 0.05, -0.7, -0.45, [0.35, 0.28, 0.2]) } }
       if (v0) { f.block(out.get("stone"), -0.05, f.w + 0.05, v0 - 0.12, v0 + 0.18, 0, 0.22, SAND) }
     }
-    for (let v = 0.1, k = 0; v < base - 0.6; v += 0.62, k++) { const q = k % 2 ? 0.55 : 0.95, t = shade(quoin, 0.88 + ((k * 5) % 4) * 0.06); f.rect(out.get("stone"), 0, q, v, v + 0.58, 0.02, t); f.rect(out.get("stone"), f.w - q, f.w, v, v + 0.58, 0.02, t) }
+    for (let v = 0.1, k = 0; v < base - 0.6; v += 0.62, k++) { const q = k % 2 ? 0.55 : 0.95, t = shade(quoin, 0.88 + ((k * 5) % 4) * 0.06), low = v < 17.4; if (!(low && (inner === 1 || inner === 2))) f.rect(out.get("stone"), 0, q, v, v + 0.58, 0.02, t); if (!(low && (inner === 1 || inner === 3))) f.rect(out.get("stone"), f.w - q, f.w, v, v + 0.58, 0.02, t) }
     // Clock
     disc(f, out.get("paint"), h, 38.5, 1.55, 0.1, [0.2, 0.17, 0.14], 32)
     disc(f, out.get("paint"), h, 38.5, 1.42, 0.13, [0.93, 0.9, 0.82], 32)

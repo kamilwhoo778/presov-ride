@@ -22,7 +22,7 @@ export class Film extends pc.CameraFrameEffect {
         c = mix(raw, c, uFilm.y);
         vec2 p = floor(gl_FragCoord.xy) + uFilm.z;
         float g = filmNoise(p) + filmNoise(p + 17.3) - 1.0, m = dot(c, vec3(0.3, 0.6, 0.1));
-        return max(c + g * uFilm.x * (0.35 + 2.6 * m * (1.0 - m)), 0.0);
+        return max(c + g * uFilm.x * (0.18 + 2.7 * m * (1.0 - m)), 0.0);
       }` })
     this.v = new Float32Array([0.026, 1, 0, 0]); this.n = 0
   }

@@ -130,6 +130,9 @@ void getAlbedo() {
     dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
   #endif
   vec3 wn = abs(dVertexNormalW);
+  #ifdef STD_DIFFUSE_TEXTURE
+    dAlbedo *= 0.9 + 0.2 * texture2D(uNoise, {STD_DIFFUSE_TEXTURE_UV} * 5.3).g;
+  #endif
   vec2 flat_ = wn.y > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
   float a = texture2D(uNoise, flat_ * 0.021).r, b = texture2D(uNoise, flat_ * 0.137).g;
   dAlbedo *= 1.0 + uWeather.x * ((a - 0.5) * 1.1 + (b - 0.5) * 0.6);
@@ -212,10 +215,17 @@ const SETS = {
   stone: ["granite", 1.8, 0.5, 0.8, [0.4, 0.6, 0.35, 0], [1, 1, 1]],
   masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [1, 1, 1]],
   wood: ["wood", 1.6, 0.6, 0.9, [0.2, 0.4, 0, 0], [1, 1, 1]],
+  slabbed: ["travertine", 2.4, 0.9, 0.7, [0.25, 0.4, 0.22, 0], [1, 1, 1]],
+  timber: ["oak", 2.2, 0.8, 0.75, [0.25, 0.25, 0.12, 0], [1, 1, 1]],
+  concrete: ["concrete", 3.4, 1, 0.6, [0.4, 0.55, 0.45, 0], [1, 1, 1]],
   bark: ["bark", 1.2, 1, 0.5, [0.2, 0.2, 0, 0], [1, 1, 1]],
 }
 // Average brightness of the source textures, so façade colours come out as specified.
-const LEVEL = { plaster: 0.86, granite: 0.5, wood: 0.42, stone: 0.5 }
+const LEVEL = { plaster: 0.86, granite: 0.5, wood: 0.42, stone: 0.5, travertine: 0.6, oak: 0.6, concrete: 0.6, parquet: 0.6 }
+// Joints and grain that belong to a surface; p: place on it in metres.
+const JOINTS = {
+  slabbed: "vec2 s = p / vec2(1.2, 0.6); s.x += 0.5 * mod(floor(s.y), 2.0); vec2 d = abs(fract(s + 0.5) - 0.5) * vec2(1.2, 0.6), e = max(fwidth(p), 1e-4) + 0.004; dAlbedo *= (0.9 + 0.2 * fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5)) * (1.0 - 0.55 * max(smoothstep(e.x, 0.0, d.x) * min(1.0, 0.012 / e.x), smoothstep(e.y, 0.0, d.y) * min(1.0, 0.012 / e.y)));",
+}
 
 export class Materials {
   constructor(app, quality) {
@@ -239,7 +249,7 @@ export class Materials {
     scope.resolve("uShot").setValue(0)
   }
   async load(base, progress = () => {}) {
-    const names = [...new Set(Object.values(SETS).map((s) => s[0]))], d = this.device
+    const names = [...new Set(Object.values(SETS).map((s) => s[0])), "parquet"], d = this.device
     this.tex = {}
     const jobs = names.flatMap((n) => [["diff", true], ["nor", false], ["arm", false]].map(async ([k, srgb]) => { this.tex[`${n}_${k}`] = await loadTexture(d, `${base}/${n}_${k}.webp`, srgb); progress() }))
     jobs.push(loadTexture(d, `${base}/leaf.webp`, true).then((t) => { this.tex.leaf = t; progress() }))
@@ -274,17 +284,17 @@ export class Materials {
     return m
   }
   chunk(m, name, code) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set(name, code); m.shaderChunksVersion = pc.CHUNKAPI_2_8 ?? "2.8" }
-  weather(m, w) { this.chunk(m, "diffusePS", uniformsFirst(WEATHER)); m.setParameter("uWeather", w) }
+  weather(m, w, more) { this.chunk(m, "diffusePS", uniformsFirst(more ? WEATHER.replace(/\}\s*$/, `  vec2 p = wn.y > 0.6 ? vPositionW.xz : vec2(dot(vPositionW.xz, normalize(vec2(-dVertexNormalW.z, dVertexNormalW.x) + 1e-5)), vPositionW.y);\n  ${more}\n}`) : WEATHER)); m.setParameter("uWeather", w) }
   surface(name, set, metres, bump, gloss, weather, tint) {
     const m = this.base(), k = 1 / metres, g = 1 / (LEVEL[set] || 1)
     m.name = name
     m.diffuse.set(...tint.map((v) => Math.min(2.4, Math.pow(g, 1) * v)))
-    for (const [slot, key] of [["diffuseMap", "diff"], ["normalMap", "nor"], ["glossMap", "arm"], ["aoMap", "arm"]]) { m[slot] = this.tex[`${set}_${key}`]; m[slot + "Tiling"] = new pc.Vec2(k, k) }
+    for (const [slot, key] of [["diffuseMap", "diff"], ["normalMap", "nor"], ["glossMap", "arm"], ["aoMap", "arm"]]) { m[slot] = this.tex[`${set}_${key}`]; m[slot + "Tiling"] = new pc.Vec2(set === "travertine" ? k / 4 : k, k) }
     m.glossMapChannel = "g"
     m.aoMapChannel = "r"
     m.bumpiness = bump
     m.gloss = gloss
-    this.weather(m, weather)
+    this.weather(m, weather, JOINTS[name])
     m.update()
     return m
   }
@@ -409,14 +419,17 @@ void getEmission() {
   // Surfaces inside buildings. Their light is stored in the corners of the mesh (see rooms.js), so they cost next to
   // nothing; pattern: what makes a floor or a wall, written for q, the place on the surface in metres. sun: sunbeams
   // that fall in through the windows are added by the real sun.
-  room(name, { set, metres = 2, pattern = "", turn = 0, sun = false, back = false } = {}) {
+  room(name, { set, metres = 2, pattern = "", turn = 0, sun = false, back = false, relief = 0 } = {}) {
     if (this.map.has(name)) return this.map.get(name)
     const m = new pc.StandardMaterial(), t = set && this.tex[`${set}_diff`]
-    m.name = name; m.diffuse.set(sun ? 1.6 : 0, sun ? 1.6 : 0, sun ? 1.6 : 0); m.specular.set(0, 0, 0); m.useMetalness = false
+    m.name = name; m.diffuse.set(sun ? 4 : 0, sun ? 4 : 0, sun ? 4 : 0); m.specular.set(0, 0, 0); m.useMetalness = false
     m.emissive.set(1, 1, 1); m.emissiveVertexColor = true; m.vertexColorGamma = true; if (sun) m.diffuseVertexColor = true
     m.useSkybox = false; m.useLighting = sun; m.useFog = false; m.gloss = 0.2; if (back) m.cull = pc.CULLFACE_NONE
+    if (sun) this.chunk(m, "ambientModifierPS", "vec3 modifyAmbient(vec3 ambient, vec3 n) { return vec3(0.0); }\nfloat getReflectionOcclusion() { return 0.0; }\n")
     this.chunk(m, "emissivePS", uniformsFirst(`
 uniform sampler2D uRoomMap;
+uniform sampler2D uRoomNor;
+uniform float uTime;
 uniform vec4 uRoom;
 uniform vec3 uEye;
 float roomHash1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -424,13 +437,17 @@ float seam(float x, float w) { float d = abs(fract(x + 0.5) - 0.5), a = max(fwid
 void getEmission() {
   vec3 at = vPositionW, n = normalize(cross(dFdx(at), dFdy(at))), view = normalize(at - uEye), c = saturate(vVertexColor.rgb) * 3.0;
   if (dot(n, view) > 0.0) n = -n;
+  float turn = floor(atan(n.z, n.x) * 150.0 + 0.5) / 150.0; // steady although n is measured on the screen
   vec2 g = vec2(at.x * uRoom.z + at.z * uRoom.w, at.z * uRoom.z - at.x * uRoom.w);
-  vec2 q = abs(n.y) > 0.6 ? g : vec2(dot(at, normalize(vec3(-n.z, 1e-4, n.x))), at.y);
+  vec2 q = abs(n.y) > 0.6 ? g : vec2(dot(at.xz, vec2(-sin(turn), cos(turn))), at.y);
   ${t ? "vec3 tex = texture2D(uRoomMap, q * uRoom.x).rgb; c *= tex * uRoom.y;" : ""}
+  vec3 bump = vec3(0.0, 0.0, 1.0);
+  ${t && relief ? `bump = texture2D(uRoomNor, q * uRoom.x).xyz * 2.0 - 1.0; c *= 1.0 + ${relief.toFixed(2)} * (bump.x * 0.5 + bump.y * 0.8);` : ""}
   ${pattern}
   dEmission = c;
 }`))
     if (t) m.setParameter("uRoomMap", t)
+    if (t && relief) m.setParameter("uRoomNor", this.tex[`${set}_nor`])
     m.setParameter("uRoom", [1 / metres, 1 / (LEVEL[set] || 1) ** 2.2, Math.cos(turn), Math.sin(turn)])
     m.update(); this.map.set(name, m); return m
   }
@@ -439,9 +456,10 @@ void getEmission() {
     const m = this.base(); m.gloss = 0.96; m.reflectivity = 0.6; m.opacity = 0.16; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.opacityFadesSpecular = false; m.update()
     return m
   }
-  printed(name, canvas, lit = false) {
+  printed(name, canvas, { lit = 0, vertex = 0, cut = false } = {}) {
     const m = this.base(), t = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })
-    if (lit) { m.diffuse.set(0, 0, 0); m.diffuseVertexColor = false; m.emissiveMap = t; m.emissive.set(lit, lit, lit); m.useLighting = m.useSkybox = m.useFog = false } else { m.diffuseMap = t; m.gloss = 0.7 }
+    if (lit || vertex) { const k = lit || vertex; m.diffuse.set(0, 0, 0); m.diffuseVertexColor = false; m.emissiveMap = t; m.emissive.set(k, k, k); m.emissiveVertexColor = !!vertex; m.useLighting = m.useSkybox = m.useFog = false } else { m.diffuseMap = t; m.gloss = 0.7 }
+    if (cut) { m.opacityMap = t; m.opacityMapChannel = "a"; m.alphaTest = 0.5 }
     m.update(); this.map.set(name, m); return m
   }
   town(map) { this.device.scope.resolve("uTown").setValue(texture(this.device, map.w, map.h, map.data, { mipmaps: false, minFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, once: true })) }

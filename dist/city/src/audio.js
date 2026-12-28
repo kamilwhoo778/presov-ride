@@ -16,7 +16,7 @@ class Line {
 
 // The soundtrack. Songs are streamed, never decoded as a whole, so phones have room for the rest. Each place has its
 // own; between two songs the street has a moment to itself.
-const SONGS = { foot: ["ulica"], ride: ["bicykel"], church: ["kostol"], novum: ["novum"] }
+const SONGS = { foot: ["ulica", "ulica2"], ride: ["bicykel", "bicykel2"], church: ["kostol"], novum: ["novum"] }
 class Music {
   constructor(ctx, out) { this.ctx = ctx; this.gain = ctx.createGain(); this.gain.gain.value = 1; this.gain.connect(out); this.tracks = new Map(); this.on = true; this.mood = null; this.wait = 3; this.held = 0 }
   track(name) {

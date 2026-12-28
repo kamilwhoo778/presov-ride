@@ -59,27 +59,41 @@ export class Crowd {
     // Most are near the start, the rest are spread along the whole street.
     this.list.forEach((p, i) => { if (i > 1) this.settle(p, 58, 100, 6, i % 4 ? 48 : 90) })
   }
+  // Places inside a building: nodes [x, z, floor] to walk between and seats.
+  addRoom(room) { (this.rooms ??= []).push(room); for (const b of room.benches || []) this.benches.push({ ...b, inn: room, taken: [null, null] }) }
+  // Shortly before the player comes in, some of those who are far away or out of sight take their places inside.
+  fill(room, hero) {
+    const n = room.crowd || 12, away = (p) => hypot(p.walker.x - hero.x, p.walker.z - hero.z), free = this.list.filter((p) => !p.room && !p.inside && !p.step && !p.sitGoal && !["cycle", "stop", "jog"].includes(p.role) && (!p.mate || p.lead) && away(p) > 14 && !(away(p) < 60 && this.sees(p.walker.x, p.walker.z))).sort((a, b) => away(b) - away(a))
+    let k = this.list.filter((p) => p.room === room).length; this.blind = true
+    for (const p of free) { if (k >= n) break; p.settled = true; this.settle(p, hero.x, hero.z, 0, 200, room); k += p.mate ? 2 : 1 }
+    this.blind = false
+  }
   clear(ax, az, bx, bz, r = 0.45) { const l = hypot(bx - ax, bz - az), n = Math.ceil(l / 0.8); for (let i = 1; i <= n; i++) if (!this.world.free(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, r)) return false; return true }
   driven(x, z) { return this.world.height(x, z) < 0 || this.lanes.has(Math.round(x) * 1e4 + Math.round(z)) }
   // Share of a way that runs along the carriageway: crossing it is fine, walking on it is not.
   road(ax, az, bx, bz) { let n = 0; for (let i = 1; i < 10; i++) if (this.driven(ax + ((bx - ax) * i) / 10, az + ((bz - az) * i) / 10)) n++; return n > 2 ? n / 9 : 0 }
   // Nobody appears out of thin air in front of the camera.
-  sees(x, z) { if (!this.eye || this.time < 1) return false; const { p, f } = this.eye, dx = x - p[0], dz = z - p[2]; return (dx * f[0] + dz * f[2]) / (hypot(dx, dz) || 1) / (hypot(f[0], f[2]) || 1) > 0.5 }
-  ring(x, z, near, far) { return this.nodes.filter((n) => { const d = hypot(n[0] - x, n[1] - z); return d >= near && d <= far }) }
+  sees(x, z) { if (this.blind || !this.eye || this.time < 1) return false; const { p, f } = this.eye, dx = x - p[0], dz = z - p[2]; return (dx * f[0] + dz * f[2]) / (hypot(dx, dz) || 1) / (hypot(f[0], f[2]) || 1) > 0.5 }
+  ring(x, z, near, far) { const at = this.within, floor = this.world.level; return (at ? at.nodes : this.nodes).filter((n) => { if (at && (n[2] || 0) !== floor) return false; const d = hypot(n[0] - x, n[1] - z); return d >= near && d <= far }) }
   spot(px, pz, near, far) {
     const ring = this.ring(px, pz, near, far)
     for (let k = 0; k < 80 && ring.length; k++) { const n = ring[Math.floor(this.r() * ring.length)], d = hypot(n[0] - px, n[1] - pz); if (d >= near && d <= far && !(d < 75 && this.sees(n[0], n[1])) && !this.list.some((o) => hypot(o.walker.x - n[0], o.walker.z - n[1]) < 3)) return n }
     return null
   }
   seat(px, pz, near, far, both, hidden) {
-    const list = this.benches.filter((b) => { const d = hypot(b.x - px, b.z - pz); return d >= near && d <= far && !(hidden && d < 75 && this.sees(b.x, b.z)) && (both ? !b.taken[0] && !b.taken[1] : !b.taken[0] || !b.taken[1]) && this.world.free(b.x + sin(b.yaw) * 0.9, b.z + cos(b.yaw) * 0.9, 0.3) })
+    const list = this.benches.filter((b) => { if ((b.inn || null) !== (this.within || null) || (b.level || 0) !== this.world.level) return false; const d = hypot(b.x - px, b.z - pz); return d >= near && d <= far && !(hidden && d < 75 && this.sees(b.x, b.z)) && (both ? !b.taken[0] && !b.taken[1] : !b.taken[0] || !b.taken[1]) && this.world.free(b.x + sin(b.yaw) * 0.9, b.z + cos(b.yaw) * 0.9, 0.3) })
     return list[Math.floor(this.r() * list.length)] || null
   }
   leave(p) { if (p.bench) { p.bench.taken[p.slot] = null; p.bench = p.sitting = null } if (p.block) p.block = null }
   sit(p, bench, slot, instant) { this.leave(p); bench.taken[slot] = p; p.bench = bench; p.slot = slot; p.sitting = new Sitting(bench, SEATS[slot], p.avatar.rig, p.walker, instant); p.until = this.time + 25 + this.r() * 40 }
   // Put somebody where their role belongs, out of the player's sight.
-  settle(p, px, pz, near, far) {
+  settle(p, px, pz, near, far, room = null) {
     if (p.mate && !p.lead) return
+    const w = this.world, was = w.level, inn = this.within; this.within = room; w.level = room ? Math.floor(this.r() * room.floors.length) : 0
+    for (const o of p.mate ? [p, p.mate] : [p]) { o.room = room; o.level = w.level }
+    this.place(p, px, pz, near, far); w.level = was; this.within = inn
+  }
+  place(p, px, pz, near, far) {
     const q = p.mate; this.leave(p); if (q) this.leave(q)
     if (p.role === "bench" || p.role === "sit") {
       const b = this.seat(px, pz, near, far, true, true)
@@ -132,7 +146,7 @@ export class Crowd {
   hush(p) { this.sound.stop(p.line); p.line = null }
   nearest(x, z, yaw, reach = 2.4) {
     let best = null, d = reach
-    for (const p of this.list) { if (p.role === "cycle" || p.inside || p.step) continue; const e = hypot(p.walker.x - x, p.walker.z - z), f = abs(wrap(atan2(p.walker.x - x, p.walker.z - z) - yaw)); if (e + max(0, f - 1) * 0.5 < d) { d = e + max(0, f - 1) * 0.5; best = p } }
+    for (const p of this.list) { if (p.role === "cycle" || p.inside || p.step || (p.level || 0) !== this.world.level) continue; const e = hypot(p.walker.x - x, p.walker.z - z), f = abs(wrap(atan2(p.walker.x - x, p.walker.z - z) - yaw)); if (e + max(0, f - 1) * 0.5 < d) { d = e + max(0, f - 1) * 0.5; best = p } }
     return best && { p: best, d }
   }
   common(p, key) { const l = this.book.say[p.me.voice][key]; return l[Math.floor(this.r() * l.length)] }
@@ -159,12 +173,14 @@ export class Crowd {
   update(dt, hero, partner) {
     this.time += dt; this.bark -= dt
     let near = 0
+    for (const r of this.rooms || []) { const by = r.near(hero.x, hero.z, 14) && !hero.riding; if (by && !r.busy) this.fill(r, hero); r.busy = by }
     for (const p of this.list) {
+      this.world.level = p.level || 0; this.within = p.room || null
       if (p.role === "cycle") { this.cycle(p, dt, hero); continue }
       const w = p.walker, d = hypot(w.x - hero.x, w.z - hero.z)
       if (p.inside && this.aboard(p, hero)) continue
       if (d < 22) near++
-      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled)) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15); p.settled = true; continue }
+      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled)) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15, p.room && hero.room === p.room ? p.room : null); p.settled = true; continue }
       const at = wrap(atan2(hero.x - w.x, hero.z - w.z) - w.yaw), talking = p === partner, still = talking || (p.mate && p.mate === partner)
       let body
       if (p.step) body = this.board(p, dt)
@@ -204,13 +220,13 @@ export class Crowd {
       // Far away or unseen people move at a lower rate, nobody can tell.
       p.tick++; p.late += dt
       if (d > 40 !== p.plain) { p.plain = d > 40; p.avatar.shadows(!p.plain) }
-      const sight = this.cast.app.sight; if (sight && p.tick % 3 === 0) { p.covered = d > 8 && sight.covered(w.x, w.z, 0.5, body.y + 1.9); p.avatar.cover(p.covered) }
+      const sight = this.cast.app.sight; if (sight && p.tick % 3 === 0) { p.covered = d > 8 && (p.room || hero.room ? (p.room || null) !== hero.room && d > 16 : sight.covered(w.x, w.z, 0.5, body.y + 1.9)); p.avatar.cover(p.covered) }
       if (p.tick % (p.covered ? 12 : this.rate(d, w))) continue
       p.avatar.mouth = this.mouth(p); p.avatar.happy = p.happy > this.time ? 1 : 0
       p.avatar.update(p.late, body, d < 16); p.late = 0
       if (d < 14 && body.speed > 0.4) p.avatar.rig.feet.forEach((f, k) => { if (f.locked && !p[`f${k}`]) this.sound.step(body.speed * 0.8, [w.x, 0, w.z]); p[`f${k}`] = f.locked })
     }
-    this.near = near
+    this.near = near; this.within = null
   }
   // Walking side by side with a friend.
   along(p, dt) {

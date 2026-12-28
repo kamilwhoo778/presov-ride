@@ -11,12 +11,14 @@ Run `python3 -m http.server 8080 --directory dist` and open http://localhost:808
 Open http://localhost:8080/city/. You start on Hlavná ulica in front of the co-cathedral and can walk, run or ride through the centre. It runs on PlayCanvas and needs no build step.
 
 - Ground plan, street widths, tree and lamp positions and house outlines come from OpenStreetMap and aerial imagery at 1:1 scale. Fronts on Hlavná were set by hand from photographs. Side streets are simpler.
+- The Co-Cathedral of St Nicholas and the shopping centre Novum can be entered. Novum has two floors, moving stairs, a food court and 113 shops where OpenStreetMap has them; shops whose floor is not mapped were placed by judgement and the basement is left out. The south has the Jonáš Záborský Theatre and its square.
 - About sixty people walk, sit, jog, cycle, chat and wait for the trolleybus. Press E next to somebody and pick a reply, type any Slovak sentence or use the microphone (speech recognition is a service of the browser, where it has one). Answers come from a fixed set of recorded lines, there is no language model behind them. What people remember about you stays in the browser.
 - Articulated trolleybuses and buses of the city transport company run along Hlavná in their own lanes and stop at Na Hlavnej and Trojica. You can get on when the doors are open.
 - Controls: WASD, mouse, Shift to run, E for everything within reach (bike, bench, people, trolleybus), 1 to 4 and T in a conversation, B to wave or ring, V for the view, H to hide the display, M for sound, R if you get stuck. Touch controls appear on phones.
 - `python3 tools/city/extract.py <osm.json> tools/city/facades.json dist/city/data/city.json` rebuilds the city data. House overrides live in `tools/city/facades.json`.
+- `tools/city/shops.py` reads the shops of Novum from the map, `scans.py` prepares surface scans, `lite.py` makes the small copies for phones.
 - `python tools/city/voices.py tools/city/voices.json dist/city` speaks new or changed lines (Supertonic 3, runs offline).
-- Tests: `node tests/city-data.cjs`, `node tests/city-talk.mjs`, `node tests/city-drive.mjs`, `node tests/city-geometry.mjs`, `node tests/city-movement.mjs`, `node tests/city-browser.cjs` (needs Playwright).
+- Tests: `node tests/city-data.cjs`, `node tests/city-talk.mjs`, `node tests/city-drive.mjs`, `node tests/city-geometry.mjs`, `node tests/city-movement.mjs`, `node tests/city-rooms.mjs`, `node tests/city-phone.cjs` and `node tests/city-browser.cjs` (need Playwright).
 - Sources and licences: `dist/city/CREDITS.txt`.
 
 ## Deploy on Cloudflare Pages

@@ -22,6 +22,8 @@ import { LITE, mode, watchdog } from "./device.js"
 import { Sight } from "./sight.js"
 import { bounce } from "./bounce.js"
 import { SUN } from "./sun.js"
+import { Interiors } from "./inside.js"
+import { letters } from "./south.js"
 import { stops, stopBoards } from "./stops.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
@@ -36,9 +38,10 @@ async function main() {
   mode.half = LITE && level === "safe"
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 60)})` }
-  const [city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const [malls, city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/novum.json"), json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
-  const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
+  const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), words = letters(LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, art: words.art, world, sculpture })
+  mats.printed("letters", words.canvas, { cut: true })
   mats.signs(atlas.canvas)
   const sight = (app.sight = new Sight(city)); sight.camera = view.camera.camera.camera
   const town = bounce(city); mats.town(town); let shine = 1
@@ -46,12 +49,13 @@ async function main() {
   const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
   const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
+  const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE })
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
-  const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), riding: false, leaving: false, x: start.x, z: start.z }
+  const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), level: 0, room: null, riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
   const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound, store)
   sound.places = spots.sounds
-  const transit = new Transit(app, mats, city, world, sound); crowd.transit = transit
+  const transit = new Transit(app, mats, city, world, sound); crowd.transit = transit; inner.list.forEach((q) => crowd.addRoom(q.room))
   let talk = null, ear = null
   eye.snap(START.yaw)
   const locked = [false, false], scope = app.graphicsDevice.scope
@@ -138,6 +142,7 @@ async function main() {
       if (input.pressed("KeyN")) setMusic(!sound.music)
     }
     let subject, body
+    world.level = hero.level; world.closed = hero.riding
     const go = Math.hypot(ax, ay) > 0.3
     if (talk) {
       const line = talk.step(dt), q = talk.p.walker
@@ -204,10 +209,18 @@ async function main() {
     }
     avatar.mouth = talk?.heroLine ? talk.heroLine.mouth : null
     hero.x = subject.x; hero.z = subject.z; hero.yaw = subject.yaw; hero.speed = subject.speed
+    world.closed = false
+    if (!hero.riding && !hero.aboard) {
+      hero.level = world.level = world.track(hero.x, hero.z, hero.level)
+      // Moving stairs carry whoever stands on them.
+      const r = hero.sitting || hero.boarding ? null : world.stairs(hero.x, hero.z)
+      if (r) { const w = hero.walker, m = world.move(w.x, w.z, r.ux * r.drive * dt, r.uz * r.drive * dt, 0.3); w.px += m.x - w.x; w.pz += m.z - w.z; w.x = m.x; w.z = m.z }
+    } else hero.level = world.level = 0
+    hero.room = inner.update(dt, hero); subject.level = hero.level || hero.room ? 1 : 0
     avatar.update(dt, body)
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
     crowd.eye = ear; transit.update(dt, hero, crowd.list)
-    crowd.update(dt, hero, talk?.p)
+    crowd.update(dt, hero, talk?.p); world.level = hero.level
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near, hero.room?.id)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
@@ -245,7 +258,7 @@ async function main() {
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
-  window.game = { sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
+  window.game = { inner, town, sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); sight.update(view.camera.getPosition(), true); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }

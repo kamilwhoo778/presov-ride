@@ -28,6 +28,8 @@ Music
   Instrumental pieces generated from written descriptions; no existing recording was used.
 Textures, sky and leaves
   Poly Haven, CC0 https://polyhaven.com
+  Surfaces: asphalt_02, beige_wall_002, castle_wall_slates, concrete_wall_008, granite_tile,
+  herringbone_parquet, oak_veneer_01, painted_plaster_wall, roof_slates_03, square_cobblestone, wood_planks and others.
   Sky: kloppenheim_06_puresky. Leaves: tree_small_02, fir_sapling_medium, others drawn for the game.
 Bicycle
   "Vintage Bicycle" by VladNeko, CC BY 4.0, optimised and rigged
@@ -37,6 +39,8 @@ Engine and libraries
   PlayCanvas, MIT licence, https://github.com/playcanvas/engine
   earcut, ISC licence, https://github.com/mapbox/earcut
 
+Interiors were modelled for the game from published photographs; shop names and places are
+OpenStreetMap data. Names and signs belong to their owners, who are not connected with the game.
 The fountain, its figures and the park were modelled from photographs on
 Wikimedia Commons and aerial imagery. Sign colours follow the shops' own logos.
 Trolleybuses and buses were modelled from published dimensions and press photographs.

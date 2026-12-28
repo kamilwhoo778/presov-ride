@@ -191,7 +191,10 @@ export function toMesh(device, m) {
     col[i * 4 + 3] = 255
   }
   mesh.setPositions(m.position)
-  mesh.setNormals(m.normal)
+  // A third of the usual size: directions need no more than a byte each on a phone, two elsewhere.
+  const k = LITE ? 127 : 32767, dir = new (LITE ? Int8Array : Int16Array)(n * 4)
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) dir[i * 4 + a] = Math.round(Math.max(-1, Math.min(1, m.normal[i * 3 + a])) * k)
+  mesh.setVertexStream(pc.SEMANTIC_NORMAL, dir, 4, n, LITE ? pc.TYPE_INT8 : pc.TYPE_INT16, true)
   mesh.setUvs(0, uv)
   mesh.setColors32(col)
   mesh.setIndices(n > 65535 ? m.index : new Uint16Array(m.index))

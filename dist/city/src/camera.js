@@ -46,7 +46,7 @@ export class Eye {
     const room = Math.max(0.45, this.world.ray(px, pz, -sx, -sz, want + 0.4) - 0.4)
     this.clear = room < this.clear ? room : mix(this.clear, room, damp(dt, 3))
     const d = Math.min(want, this.clear)
-    const sway = 0.006, x = px - sx * cp * d, z = pz - sz * cp * d, y = Math.max(0.22, this.target[1] + 0.1 + Math.sin(this.pitch) * d)
+    const sway = 0.006, x = px - sx * cp * d, z = pz - sz * cp * d, y = Math.min(this.world.lid(px - sx * cp * d, pz - sz * cp * d) - 0.25, Math.max(0.22 + (s.level ? s.y : 0), this.target[1] + 0.1 + Math.sin(this.pitch) * d))
     const talk = this.converse(dt, s), t = this.near * this.near * (3 - 2 * this.near), at = talk ? [mix(x, talk[0], t), mix(y, talk[1], t), mix(z, talk[2], t)] : [x, y, z]
     this.entity.setPosition(at[0], at[1] + Math.sin(this.time * 0.9) * sway, at[2])
     this.aim(yaw, this.pitch, s.riding ? -s.lean * 0.12 : 0)

@@ -1,4 +1,5 @@
 // 2D collision against building outlines and round obstacles.
+import { within } from "./rooms.js"
 import { inside } from "./geometry.js"
 import { raised } from "./terrain.js"
 
@@ -57,9 +58,12 @@ export class World {
     room.walls = room.floors.map((f, level) => { const map = new Map(); for (const [a, q] of room.edges(level)) file(map, { ax: a[0], az: a[1], bx: q[0], bz: q[1], r: 0 }); for (const [x, z, r] of f.posts || []) file(map, { ax: x, az: z, bx: x, bz: z, r }); return map })
     return room
   }
+  // Height of the ceiling for the camera.
+  lid(x, z) { for (const r of this.rooms) if (r.view(x, z, this.level)) { const f = r.floors[this.level]; return within(f.tall, x, z) ? 1e9 : f.ceiling } return 1e9 }
   roomAt(x, z, level = this.level) { for (const r of this.rooms) if (r.has(x, z, level)) return r; return null }
   // Which floor somebody is on after a step: stairs and escalators change it halfway.
   track(x, z, level) { for (const r of this.rooms) { const q = r.near(x, z) && r.ramp(x, z, level); if (q && q.r.from !== q.r.to) return q.s > q.r.l / 2 ? q.r.to : q.r.from } return level }
+  stairs(x, z) { for (const r of this.rooms) { const q = r.near(x, z) && r.ramp(x, z, this.level); if (q && q.r.drive) return q.r } return null }
   // Deepest contact with a disc of radius r: distance and outward direction.
   contact(x, z, r) {
     let best = null

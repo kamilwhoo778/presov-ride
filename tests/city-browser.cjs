@@ -112,13 +112,13 @@ async function open(browser, options, query) {
       return out
     })
     console.log(JSON.stringify(wheels)); assert(wheels.others < 0.12 && wheels.player < 0.05 && wheels.moving > 0.6, "wheels stay out of walls")
-    // Close to walls: people stop instead of walking on the spot, and getting on and off the bicycle stays smooth.
+    // Close to walls (out of doors, bicycles cannot get into a house): people stop instead of walking on the spot, and getting on and off the bicycle stays smooth.
     const tight = await page.evaluate(() => {
       const w = lab.world, h = lab.hero, hip = () => lab.avatar.bone("Bip01 Pelvis"), walls = [], out = { idle: 0, hop: 0, rides: 0, stuck: 0 }, tick = (k = "") => lab.run(1 / 60 - 1e-4, k)
       const put = (x, z, yaw) => { Object.assign(h.walker, { x, z, px: x, pz: z, yaw, speed: 0 }); lab.eye.yaw = yaw; lab.run(0.4) }
       for (let k = 0; k < 400 && walls.length < 8; k++) {
         const a = k * 2.4, r = 8 + k * 0.25, dx = Math.cos(a) * r, dz = Math.sin(a) * r; if (!w.insideBuilding(44 + dx, 77 + dz)) continue
-        for (let t = 1; t > 0; t -= 0.01) if (w.free(44 + dx * t, 77 + dz * t, 0.35)) { if (w.insideBuilding(44 + dx * (t + 0.8 / r), 77 + dz * (t + 0.8 / r))) walls.push([44 + dx * t, 77 + dz * t, Math.atan2(dx, dz)]); break }
+        for (let t = 1; t > 0; t -= 0.01) if (w.free(44 + dx * t, 77 + dz * t, 0.35) && !w.roomAt(44 + dx * t, 77 + dz * t)) { if (w.insideBuilding(44 + dx * (t + 0.8 / r), 77 + dz * (t + 0.8 / r))) walls.push([44 + dx * t, 77 + dz * t, Math.atan2(dx, dz)]); break }
       }
       for (const [x, z, y] of walls) {
         put(x, z, y); lab.run(1.2, "KeyW"); let q = [h.x, h.z], far = 0, legs = 0; for (let i = 0; i < 40; i++) { tick("KeyW"); far += Math.hypot(h.x - q[0], h.z - q[1]); legs += h.walker.speed / 60; q = [h.x, h.z] } out.idle = Math.max(out.idle, (legs - far) * 1.5)
