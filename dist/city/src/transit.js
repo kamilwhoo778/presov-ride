@@ -45,6 +45,9 @@ export class Transit {
     const d = app.graphicsDevice, parts = (m) => Object.entries(m).filter(([, g]) => g.index.length).map(([k, g]) => [k, toMesh(d, g)])
     this.shape = { leaf: { 1: parts(leaf(1)), "-1": parts(leaf(-1)) }, wheel: { front: parts(wheel(1)), twin: parts(wheel(1, true)) }, fold: parts(fold()) }
     this.make = { true: () => [front(true), rear()], false: () => [front(false)] }; this.parts = parts
+    // Two trolleybuses and a bus wait ready, so that one turning up never costs a visible pause.
+    this.pool.true.push(this.build(true), this.build(true)); this.pool.false.push(this.build(false))
+    for (const v of [...this.pool.true, ...this.pool.false]) v.root.enabled = false
   }
   node(parent, parts, own) {
     const e = new pc.Entity("coach"); e.addComponent("render", { meshInstances: parts.map(([k, m]) => new pc.MeshInstance(m, own?.[k] || this.look[k])), castShadows: true, receiveShadows: true })

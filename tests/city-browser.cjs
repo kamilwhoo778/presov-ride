@@ -85,6 +85,14 @@ async function open(browser, options, query) {
       c.rate = rate; for (const m of [out.walk, out.run]) m[1] /= m[0] || 1; for (const p of c.list) out.roles[p.role] = (out.roles[p.role] || 0) + 1; return out
     })
     console.log(JSON.stringify(crowd)); assert(crowd.frames > 50000 && crowd.jerks / crowd.frames < 1e-4 && crowd.walk[0] > 10000 && crowd.walk[1] < 0.3 && crowd.run[1] < 2 && Math.min(...crowd.ends) > 20 && crowd.apart > 1.2, "passers-by move smoothly")
+    // The game's own work fits easily into a frame, even when a trolleybus turns up.
+    const cost = await page.evaluate(() => {
+      const t = lab.transit, c = lab.crowd, h = lab.hero, time = (f) => { const s = performance.now(); f(); return performance.now() - s }, a = []
+      t.list.slice().forEach((v) => t.retire(v)); const launch = Math.max(...["south-west", "north-west", "south-east"].map((w, i) => time(() => t.launch(w, i < 2, 14))))
+      for (let i = 0; i < 300; i++) a.push(time(() => { c.update(1 / 60, h, null); t.update(1 / 60, h, c.list) })); a.sort((x, y) => x - y)
+      return { launch, median: a[150] }
+    })
+    console.log(JSON.stringify(cost)); assert(cost.launch < 45 && cost.median < 8, "no pauses from the game logic")
     // Whoever answers the player is heard over everybody else talking around them.
     const ducked = await page.evaluate(async () => {
       const s = lab.sound, h = lab.hero, wait = (t) => new Promise((r) => setTimeout(r, t)); s.start(); await s.ctx.resume(); await wait(1500)
