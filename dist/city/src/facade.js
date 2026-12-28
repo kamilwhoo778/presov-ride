@@ -196,7 +196,7 @@ export function describe(b) {
     r, seed, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, own: b.own, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, own: b.own, porch: b.porch, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55

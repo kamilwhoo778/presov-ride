@@ -34,8 +34,13 @@ function straighten(q, ring) {
   }
 }
 // Finds the houses, gives them their ways and returns one room for each of them.
+// Hlavná 144: the map draws the terrace on columns as part of the house; one can walk under it.
+function porches(city) {
+  const b = (city.buildings || []).find((b) => b.id === 82142834); if (!b || b.porch) return
+  b.porch = [b.r[3], b.r[4]]; b.r = b.r.filter((_, i) => i < 2 || i > 5); b.f = [0, 2, 1, 0, 1]
+}
 export function passages(city) {
-  prepare(city)
+  prepare(city); porches(city)
   const rooms = new Map()
   for (const [nr, a, c, w, h, name = "", look = ""] of WAYS) {
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]), u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], q = { a, u, l, w, h, name, look }, mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]

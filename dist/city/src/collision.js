@@ -32,6 +32,7 @@ export class World {
     }
     this.road = city.ground?.road || []
     for (const [room, b] of passages(city)) this.addRoom(room, b)
+    for (const { porch: q } of city.buildings || []) if (q) for (const k of [0.045, 0.345, 0.655, 0.955]) { const l = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), n = [-(q[1][1] - q[0][1]) / l, (q[1][0] - q[0][0]) / l]; this.addCircle(q[0][0] + (q[1][0] - q[0][0]) * k - n[0] * 0.32, q[0][1] + (q[1][1] - q[0][1]) * k - n[1] * 0.32, 0.33) }
   }
   cells(x0, z0, x1, z1, f) {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
