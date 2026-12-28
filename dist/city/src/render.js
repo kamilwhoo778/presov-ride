@@ -1,11 +1,12 @@
 // Engine set-up: device, camera, sun, sky, post-processing and quality levels.
 import * as pc from "../lib/playcanvas.min.mjs"
+import { MotionBlur, Film } from "./film.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
 
 export const LEVELS = {
-  low: { ratio: 1, samples: 1, shadow: 1024, cascades: 2, distance: 60, far: 260, ssao: false, bloom: true, fog: false, scale: 0.8, people: 7 },
-  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 100, far: 420, ssao: false, bloom: true, fog: false, scale: 1, people: 11 },
-  high: { ratio: 1.75, samples: 4, shadow: 2048, cascades: 4, distance: 170, far: 700, ssao: true, bloom: true, fog: false, scale: 1, people: 16 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 300, soft: [8, 8], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 7 },
+  medium: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 520, soft: [16, 12], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 11 },
+  high: { ratio: 2, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 20], ssao: 1, taa: true, shafts: 20, scale: 1.4, people: 16 },
 }
 export function guessLevel() {
   const touch = matchMedia("(pointer: coarse)").matches
@@ -30,11 +31,12 @@ export class View {
     const scene = app.scene
     scene.ambientLight = new pc.Color(0, 0, 0)
     scene.exposure = 0.62
+    scene.skyboxIntensity = 0.86
     this.camera = new pc.Entity("camera")
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, normalOffsetBias: 0.06, shadowBias: 0.12, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5.7, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -44,7 +46,7 @@ export class View {
     f.rendering.toneMapping = pc.TONEMAP_ACES2
     f.bloom.intensity = 0.014
     f.bloom.blurLevel = 14
-    f.vignette.intensity = 0.32
+    f.vignette.intensity = 0.42
     f.vignette.inner = 0.55
     f.vignette.outer = 1.25
     f.vignette.curvature = 0.6
@@ -58,6 +60,17 @@ export class View {
     f.ssao.power = 2.2
     f.ssao.minAngle = 8
     f.ssao.scale = 1
+    // The lens: far things fall slightly out of focus, colours part at the edge of the picture.
+    f.fringing.intensity = 0.8
+    f.dof.highQuality = true
+    f.dof.nearBlur = false
+    this.focus = { d: 8, range: 150, blur: 1.5 }
+    // Light shafts: sunlight caught by the evening haze between the shadows of houses and trees.
+    const v = f.volumetricFog
+    Object.assign(v, { light: this.sun, density: 0.008, heightBase: 0, heightFalloff: 0.045, extinction: 0.25, anisotropy: 0.72, intensity: 0.7, ambientIntensity: 0, maxDistance: 160, scale: 0.5 })
+    v.tint = new pc.Color(1, 0.86, 0.68)
+    this.motion = new MotionBlur(this.device); this.film = new Film(this.device)
+    f.addEffect(this.motion); f.addEffect(this.film)
     f.enabled = true
     this.setLevel(level)
   }
@@ -69,13 +82,42 @@ export class View {
     l.shadowResolution = q.shadow
     l.numCascades = q.cascades
     l.shadowDistance = q.distance
+    l.shadowSamples = q.soft[0]
+    l.shadowBlockerSamples = q.soft[1]
+    l.penumbraSize = 0.014
+    l.penumbraFalloff = 0.6
     f.rendering.samples = q.samples
-    f.rendering.renderTargetScale = q.scale
-    f.rendering.sharpness = q.scale < 1 ? 0.5 : 0.15
+    // Screens with few pixels get more samples per pixel, dense ones do not need them.
+    this.scale = q.scale > 1 ? Math.max(1, Math.min(q.scale, 2 / this.device.maxPixelRatio)) : q.scale
+    this.setScale(this.scale)
+    f.taa.enabled = q.taa
+    f.dof.enabled = this.motion.enabled = q.taa
+    f.volumetricFog.enabled = q.shafts > 0
+    f.volumetricFog.steps = q.shafts || 8
     f.ssao.type = q.ssao ? pc.SSAOTYPE_LIGHTING : pc.SSAOTYPE_NONE
+    f.ssao.scale = q.ssao || 1
     f.ssao.blurEnabled = true
     f.update()
     this.resize()
+  }
+  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.5 : 0.12 }
+  // Once a frame, when the camera stands where it should. subject: what the camera follows, close: distance of a face
+  // that is being talked to.
+  shoot(dt, subject, close = 0) {
+    const f = this.frame, want = close ? [close, 2.6, 3.6] : [8, 170, 1.4], k = 1 - Math.exp(-dt * 3.5), g = this.focus, log = (a, b) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k)
+    g.d = log(g.d, want[0]); g.range = log(g.range, want[1]); g.blur = log(g.blur, want[2])
+    f.dof.focusDistance = g.d; f.dof.focusRange = g.range; f.dof.blurRadius = g.blur
+    this.shot = ((this.shot || 0) + 1) % 64
+    this.device.scope.resolve("uShot").setValue(this.q.taa ? this.shot : 0)
+    const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
+    if (this.motion.enabled) this.motion.shoot(this.camera, dt, subject)
+    f.update()
+  }
+  // Drops the resolution a little whenever the machine cannot keep up.
+  pace(dt) {
+    this.slow = (this.slow ?? 0) + (dt > 1 / 40 && dt < 0.2 ? 1 : -0.7)
+    if (this.slow < 0) this.slow = 0
+    if (this.slow > 90 && this.scale > 0.7) { this.setScale(Math.max(0.7, this.scale - 0.12)); this.frame.update(); this.slow = 0 }
   }
   resize() { this.app.resizeCanvas(window.innerWidth, window.innerHeight) }
   async loadSky(base) {
@@ -87,7 +129,7 @@ export class View {
     env.addressV = pc.ADDRESS_CLAMP_TO_EDGE
     const source = pc.EnvLighting.generateLightingSource(env)
     this.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source)
-    this.app.scene.skyboxIntensity = 1
+    this.app.scene.skyboxIntensity = 0.82
     // The engine's own sky is replaced by the photograph below.
     source.destroy()
     this.app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = false

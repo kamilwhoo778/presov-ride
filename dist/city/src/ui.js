@@ -6,7 +6,7 @@ const PLACES = [
   [22, 122, 13, "Mestská radnica", "radnica s balkónom"], [24, -20, 20, "Evanjelický kostol", "kostol Svätej Trojice"], [-14.5, -123, 16, "Mariánske súsošie", "horná časť Hlavnej"],
   [97, 163, 13, "Obelisk", "Hlavná ulica"], [238, 464, 34, "Katedrála sv. Jána Krstiteľa", "gréckokatolícka katedrála"],
 ]
-const SCALE = 2, X0 = -200, Z0 = -340, W = 540, H = 920
+const SCALE = 1.7, X0 = -470, Z0 = -790, W = 1080, H = 1590
 
 export class UI {
   constructor(city, input) {

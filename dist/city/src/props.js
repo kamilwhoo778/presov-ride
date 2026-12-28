@@ -91,10 +91,20 @@ export function trees() {
 
 // ---- Furniture
 export function furniture() {
-  const bench = { wood: new Mesh(), metal: new Mesh() }, slat = [0.4, 0.21, 0.11]
-  for (let i = 0; i < 5; i++) bench.wood.box(-0.9, 0.43, -0.2 + i * 0.1, 0.9, 0.47, -0.12 + i * 0.1, slat)
-  for (let i = 0; i < 3; i++) { const y = 0.58 + i * 0.12; bench.wood.box(-0.9, y, -0.27 - i * 0.03, 0.9, y + 0.09, -0.235 - i * 0.03, slat) }
-  for (const x of [-0.7, 0.7]) { bench.metal.box(x - 0.03, 0, -0.24, x + 0.03, 0.43, -0.18, IRON); bench.metal.box(x - 0.03, 0, 0.2, x + 0.03, 0.43, 0.26, IRON); bench.metal.box(x - 0.03, 0.39, -0.24, x + 0.03, 0.43, 0.26, IRON); bench.metal.bar([x, 0.4, -0.22], [x, 0.94, -0.36], 0.025, 0.025, 6, IRON) }
+  // Slatted bench on cast-iron sides, and the same without a back.
+  const bench = { wood: new Mesh(), metal: new Mesh() }, stool = { wood: new Mesh(), metal: new Mesh() }, slat = [0.4, 0.21, 0.11]
+  const seat = [[-0.2, 0.425], [-0.115, 0.432], [-0.03, 0.44], [0.055, 0.448], [0.14, 0.455], [0.22, 0.45]], back = [[-0.262, 0.56], [-0.29, 0.67], [-0.32, 0.78], [-0.352, 0.89]]
+  for (const [i, [z, y]] of seat.entries()) for (const b of [bench, stool]) b.wood.slat([-0.92, y, z], [0.92, y, z], [0, 0.034 + (i === 5 ? 0.004 : 0), 0], [0, 0, 0.068], slat.map((v) => v * (0.92 + 0.05 * ((i * 7) % 4))))
+  for (const [i, [z, y]] of back.entries()) bench.wood.slat([-0.92, y, z], [0.92, y, z], [0, 0.088, -0.026], [0, 0.007, 0.028], slat.map((v) => v * (0.94 + 0.05 * ((i * 5) % 3))))
+  const run = (m, x, pts, r) => { for (let i = 0; i < pts.length - 1; i++) m.bar([x, pts[i][1], pts[i][0]], [x, pts[i + 1][1], pts[i + 1][0]], r, r, 8, IRON) }
+  for (const x of [-0.74, 0.74]) {
+    for (const b of [bench, stool]) {
+      run(b.metal, x, [[-0.3, 0.02], [-0.23, 0.06], [-0.185, 0.2], [-0.2, 0.33], [-0.23, 0.4], [-0.05, 0.415], [0.12, 0.43], [0.23, 0.42], [0.2, 0.3], [0.2, 0.17], [0.25, 0.05], [0.31, 0.02]], 0.019)
+      run(b.metal, x, [[-0.185, 0.2], [-0.06, 0.27], [0.08, 0.27], [0.2, 0.2]], 0.012)
+    }
+    run(bench.metal, x, [[-0.23, 0.4], [-0.275, 0.55], [-0.335, 0.74], [-0.385, 0.94], [-0.41, 0.99]], 0.018)
+    run(bench.metal, x, [[-0.3, 0.63], [-0.12, 0.655], [0.06, 0.65], [0.17, 0.615], [0.2, 0.55], [0.17, 0.48], [0.19, 0.42]], 0.016)
+  }
   const lamp = { metal: new Mesh(), lamp: new Mesh() }, L = lamp.metal
   L.lathe(0, 0, 0, [[0.24, 0], [0.24, 0.1], [0.17, 0.16], [0.17, 0.75], [0.2, 0.8], [0.12, 0.95], [0.1, 1.1], [0.09, 3.2], [0.12, 3.25], [0.075, 3.35], [0.06, 6.3], [0.1, 6.36], [0.03, 6.5], [0.05, 6.62], [0, 6.75]], 12, GREEN)
   for (const s of [-1, 1]) {
@@ -121,7 +131,7 @@ export function furniture() {
     cafe.wood.quad(T(-0.21, 0.46, 0.21), T(0.21, 0.46, 0.21), T(0.21, 0.46, -0.21), T(-0.21, 0.46, -0.21), slat)
     for (const y of [0.62, 0.74]) { cafe.wood.quad(T(0.21, y, -0.2), T(0.21, y, 0.2), T(0.22, y + 0.08, 0.2), T(0.22, y + 0.08, -0.2), slat); cafe.wood.quad(T(0.225, y, 0.2), T(0.225, y, -0.2), T(0.235, y + 0.08, -0.2), T(0.235, y + 0.08, 0.2), slat) }
   }
-  return { bench, lamp, globe, bin, fence, bollard, cafe }
+  return { bench, stool, lamp, globe, bin, fence, bollard, cafe }
 }
 
 // ---- Placement
@@ -185,7 +195,7 @@ export function place(city, world) {
   for (const [x, z] of ROUND) put("globe", x, z, r() * 6, 0.92 + r() * 0.3, 0.16, 0.25, 2.2)
   const walk = city.axis.filter((l) => l.length > 9)
   for (const l of walk) along(l, 24, (x, z, dx, dz) => { for (const o of [5.2, -5.2]) if (put("globe-lamp", x - dz * o, z + dx * o, 0, 1, 0.12, 0.8, 3)) break })
-  for (const [x, z, yaw] of city.benches) if (world.height(x, z) >= 0 && !onBank(x, z) && !world.contact(x, z, 0.35)) { add("bench", x, z, Math.PI / 2 - yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.sin(Math.PI / 2 - yaw + Math.PI / 2) * k, z + Math.cos(Math.PI / 2 - yaw + Math.PI / 2) * k, 0.28); taken.push([x, z]) }
+  for (const [x, z, yaw, bare] of city.benches) if (world.height(x, z) >= 0 && !onBank(x, z) && !world.contact(x, z, 0.35)) { add(bare ? "stool" : "bench", x, z, yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, 0.28); taken.push([x, z]) }
   for (const [x, z] of city.bins) add("bin", x, z, 0, 1, 0.22)
   for (const [x, z] of city.bollards) add("bollard", x, z, 0, 1, 0.1)
   // Flower towers around the church and the town hall.

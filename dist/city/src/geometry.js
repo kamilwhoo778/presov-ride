@@ -42,6 +42,13 @@ export class Mesh {
     this.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), col)
     this.quad(p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0), p(x0, y1, z0), col)
   }
+  // Board from a to b with softened edges; h and w are its height and depth as vectors.
+  slat(a, b, h, w, col, bevel = 0.007) {
+    const H = Math.hypot(...h), W = Math.hypot(...w), p = 0.5 - bevel / H, q = 0.5 - bevel / W
+    const ring = [[-p, 0.5], [p, 0.5], [0.5, q], [0.5, -q], [p, -0.5], [-p, -0.5], [-0.5, -q], [-0.5, q]], at = (o, k) => [0, 1, 2].map((i) => o[i] + h[i] * ring[k % 8][0] + w[i] * ring[k % 8][1])
+    for (let k = 0; k < 8; k++) this.quad(at(a, k), at(b, k), at(b, k + 1), at(a, k + 1), col)
+    for (const [o, s] of [[a, 1], [b, -1]]) for (let k = 1; k < 7; k++) { const t = [at(o, 0), at(o, k + (s > 0 ? 0 : 1)), at(o, k + (s > 0 ? 1 : 0))], n = normalOf(...t); if (n) this.tri(...t, n, [[0, 0], [1, 0], [1, 1]], col) }
+  }
   // Surface of revolution. profile: [radius, y] from bottom to top.
   lathe(x, y, z, profile, sides, col, phase = 0) {
     for (let j = 0; j < profile.length - 1; j++) {

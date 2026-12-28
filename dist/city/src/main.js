@@ -173,6 +173,9 @@ async function main() {
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
+    const face = talk && view.camera.getPosition().distance(talk.p.avatar.bones["Bip01 Head"].getPosition())
+    view.shoot(dt, eye.first && !talk ? null : subject, face || 0)
+    if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
     // Step down once or twice if the device cannot keep up and nobody chose a level.
@@ -202,15 +205,15 @@ function furnish(app, city, world, mats, bust) {
   props.monuments(c, world, bust)
   addCollector(app, c, mats)
   const shed = city.trees.filter((t) => !t[2]).map((t) => [t[0], t[1], 3.2, 22]).concat([[60, 100, 30, 420], [10, 60, 25, 260]])
-  for (const [mat, m] of [["paint", props.markings(city)], ["metal", spots.wires], ["cloth", props.fallen(shed)]]) addInstances(app, m, mats.get(mat), one(), false)
+  for (const [mat, m] of [["paint", props.markings(city)], ["thin", spots.wires], ["cloth", props.fallen(shed)]]) addInstances(app, m, mats.get(mat), one(), false)
   const benches = []; for (let i = 0; i < (spots.items.bench || []).length; i += 16) { const m = spots.items.bench; benches.push({ x: m[i + 12], y: m[i + 13], z: m[i + 14], yaw: Math.atan2(m[i + 8], m[i + 10]) }) }
   const pick = (k) => city.trees.filter((t, i) => i % 7 === k && t[0] > -60 && t[0] < 160 && t[1] > -200 && t[1] < 300).slice(0, 4)
   const sounds = {
     fountain: [[BASIN.x, 1.2, BASIN.z, 1.5, 4.5]], birds: pick(1).map(([x, z]) => [x, 6, z, 1, 9]), coo: [[31, 17, 44, 0.9, 10], [18, 14, 122, 0.8, 8]],
     traffic: [[-60, 2, -330, 1.4, 45], [330, 2, 560, 1.4, 45], [150, 2, 60, 0.8, 35]],
   }
-  const kinds = { ...trees, bench: kit.bench, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
-  for (const [kind, list] of Object.entries(spots.items)) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(part === "leaf" ? "tree" : part === "wood" && trees[kind] ? "bark" : part), new Float32Array(list), part !== "lamp")
+  const kinds = { ...trees, bench: kit.bench, stool: kit.stool, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
+  for (const [kind, list] of Object.entries(spots.items)) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(kind === "fence" && part === "metal" ? "thin" : part === "leaf" ? "tree" : part === "wood" && trees[kind] ? "bark" : part), new Float32Array(list), part !== "lamp")
   return { benches, sounds }
 }
 function fail(e) { console.error(e); $("start").disabled = true; $("start").textContent = "Hru sa nepodarilo spustiť"; $("error").textContent = e.message || String(e); document.body.classList.remove("playing") }

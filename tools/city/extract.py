@@ -54,7 +54,7 @@ def pack(shape, tolerance=0.05):
 
 street = [LineString(pts(w)) for w in ways.values() if tags(w).get("name") == "Hlavná" and "highway" in tags(w) and tags(w).get("area") != "yes"]
 axis = unary_union(street)
-near, far = axis.buffer(75), axis.buffer(230)
+near, far = axis.buffer(130), axis.buffer(430)
 
 # Buildings
 sources = []
@@ -115,7 +115,7 @@ for index, (osm, t, poly) in enumerate(sources):
         faces.append(kind)
     if not main and 2 in faces and poly.distance(axis) > 45:
         faces = [min(f, 1) for f in faces]
-    if not main and 2 not in faces and not poly.intersects(axis.buffer(170)):
+    if not main and 2 not in faces and not poly.intersects(axis.buffer(400)):
         continue
     nr = t.get("addr:streetnumber", "")
     entry = {"id": osm, "nr": nr if t.get("addr:street") == "Hlavná" else "", "r": outline, "h": [ring(h.coords) for h in poly.interiors], "f": faces}
@@ -161,7 +161,7 @@ for w in ways.values():
                     crossings.append([round(p[0], 2), round(p[1], 2), round(math.atan2(b.y - a.y, b.x - a.x), 4), width])
     elif kind == "service":
         yard.append(line.buffer(2.2))
-extent = axis.buffer(170).envelope
+extent = axis.buffer(330).envelope
 road = unary_union(road).intersection(extent).buffer(1.5).buffer(-1.5).difference(solid)
 green = []
 for w in ways.values():
@@ -180,6 +180,7 @@ rest = rest.difference(yards)
 
 points = {"trees": [], "benches": [], "statues": [], "bins": [], "bollards": []}
 open_ground = unary_union([road.buffer(-0.4), solid])
+benches = []
 for e in nodes.values():
     t, p = tags(e), Point(xz(e))
     if not t or not p.within(near) or p.within(solid):
@@ -188,9 +189,7 @@ for e in nodes.values():
     if t.get("natural") == "tree" and not p.within(open_ground):
         points["trees"].append(at + [1 if t.get("leaf_type") == "needleleaved" else 0])
     elif t.get("amenity") == "bench" and not p.within(open_ground):
-        q = nearest_points(p, axis)[1]
-        facing = math.radians(float(t["direction"])) if t.get("direction", "").isdigit() else None
-        points["benches"].append(at + [round(math.atan2(q.x - p.x, q.y - p.y) if facing is None else math.pi - facing, 3)])
+        benches.append((p, None, t.get("backrest") == "no"))
     elif t.get("amenity") == "waste_basket":
         points["bins"].append(at)
     elif t.get("barrier") == "bollard":
@@ -198,13 +197,97 @@ for e in nodes.values():
     elif (t.get("memorial") in ("statue", "bust", "sculpture", "obelisk") or t.get("artwork_type") in ("statue", "sculpture", "bust")) and solid.distance(p) > 0.8:
         points["statues"].append({"p": at, "name": t.get("name", ""), "kind": t.get("memorial") or t.get("artwork_type"), "material": t.get("material", "")})
 
+# Benches. The map gives their places, the photographs show the habit: along the walks of the park they look at the
+# walk, elsewhere their back is to the green, the wall or the kerb and they look at the open pavement. Benches in one
+# row all look the same way.
+for w in ways.values():
+    if tags(w).get("amenity") == "bench" and len(w["nodes"]) > 1:
+        line = LineString(pts(w))
+        if line.within(near) and line.length < 14:
+            box_ = line.minimum_rotated_rectangle
+            q = list(box_.exterior.coords) if box_.geom_type == "Polygon" else [line.coords[0], line.coords[-1]] * 2
+            u, v = max(zip(q, q[1:]), key=lambda k: math.dist(*k))
+            benches.append((line.centroid, math.atan2(v[1] - u[1], v[0] - u[0]), tags(w).get("backrest") == "no"))
+walks = [LineString(pts(w)) for w in ways.values() if tags(w).get("highway") in ("footway", "path", "pedestrian") and len(w["nodes"]) > 1]
+park_walks = unary_union([l for l in walks if l.length > 3 and l.intersection(green).length > 0.5 * l.length])
+barrier = unary_union([*polygons(green, 150), solid, road])
+squares = [Point(36, 68).buffer(27)]  # the paved square south of St Nicholas: its benches look inwards
+spots = [p for p, _, _ in benches]
+
+
+def outlook(p, a):
+    """How far one can see over pavement from p in direction a, and how close something stands behind."""
+    d = (math.cos(a), math.sin(a))
+    ahead = LineString([(p.x + d[0] * 0.8, p.y + d[1] * 0.8), (p.x + d[0] * 16, p.y + d[1] * 16)]).intersection(barrier)
+    back = LineString([p, (p.x - d[0] * 4, p.y - d[1] * 4)]).intersection(barrier)
+    return (16 if ahead.is_empty else ahead.distance(p)), (4 if back.is_empty else back.distance(p))
+
+
+facing = []
+for i, (p, along, _) in enumerate(benches):
+    walk = nearest_points(p, park_walks)[1]
+    row = sorted((q for j, q in enumerate(spots) if j != i and 1.5 < q.distance(p) < 13), key=p.distance)[:2]
+    edge = nearest_points(p, barrier.boundary)[1]
+    if along is not None:
+        pair = [along + math.pi / 2, along - math.pi / 2]
+    elif p.buffer(1.5).intersects(green) and walk.distance(p) < 5:
+        w = min((l for l in walks if l.distance(p) < 5.01), key=p.distance)
+        t0 = w.project(p)
+        a, b = w.interpolate(max(0, t0 - 2)), w.interpolate(min(w.length, t0 + 2))
+        n = math.atan2(b.y - a.y, b.x - a.x) + math.pi / 2
+        to = math.atan2(walk.y - p.y, walk.x - p.x)
+        facing.append((n if math.cos(n - to) > 0 else n + math.pi, 9))
+        continue
+    elif square := next((q for q in squares if p.within(q)), None):
+        n = math.atan2(row[0].y - p.y, row[0].x - p.x) if row else 0
+        c = square.centroid
+        a = max((n + math.pi / 2, n - math.pi / 2), key=lambda a: math.cos(a) * (c.x - p.x) + math.sin(a) * (c.y - p.y))
+        facing.append((a, 9))
+        continue
+    elif edge.distance(p) > 1.4 and p.distance(axis) < 24:
+        # Among the trees of the promenade: parallel to the street, looking at the people walking by.
+        l = min(street, key=p.distance)
+        t0 = l.project(p)
+        a, b, q = l.interpolate(max(0, t0 - 6)), l.interpolate(min(l.length, t0 + 6)), l.interpolate(t0)
+        n = math.atan2(b.y - a.y, b.x - a.x) + math.pi / 2
+        facing.append((n if math.cos(n - math.atan2(q.y - p.y, q.x - p.x)) > 0 else n + math.pi, 9))
+        continue
+    elif edge.distance(p) < 3.2:
+        # Parallel to the edge next to it.
+        best = min((g for g in getattr(barrier.boundary, "geoms", [barrier.boundary])), key=p.distance)
+        t0 = best.project(p)
+        a, b = best.interpolate(t0 - 1.2 if t0 > 1.2 else 0), best.interpolate(min(best.length, t0 + 1.2))
+        n = math.atan2(b.y - a.y, b.x - a.x)
+        pair = [n + math.pi / 2, n - math.pi / 2]
+    elif row:
+        n = math.atan2(row[0].y - p.y, row[0].x - p.x)
+        pair = [n + math.pi / 2, n - math.pi / 2]
+    else:
+        q = nearest_points(p, axis)[1]
+        n = math.atan2(q.y - p.y, q.x - p.x)
+        pair = [n, n + math.pi]
+    score = [(lambda o: o[0] - 2.2 * o[1])(outlook(p, a)) for a in pair]
+    k = 0 if score[0] >= score[1] else 1
+    facing.append((pair[k], abs(score[0] - score[1])))
+# The clearer case decides for its neighbours that stand parallel.
+for _ in range(3):
+    for i, p in enumerate(spots):
+        for j, q in enumerate(spots):
+            if i != j and p.distance(q) < 9 and facing[j][1] > facing[i][1] + 1 and math.cos(facing[i][0] - facing[j][0]) < -0.86:
+                side = math.sin(facing[j][0]) * (q.y - p.y) + math.cos(facing[j][0]) * (q.x - p.x)
+                if abs(side) < 1.2:
+                    facing[i] = (facing[i][0] + math.pi, facing[j][1] - 1)
+for (p, _, bare), (a, _) in zip(benches, facing):
+    # Stored as the engine turns things: zero looks south, a quarter turn looks east.
+    points["benches"].append([round(p.x, 2), round(p.y, 2), round(math.atan2(math.cos(a), math.sin(a)), 3), int(bare)])
+
 city = {
     "source": "OpenStreetMap contributors, ODbL 1.0",
     "origin": [LAT, LON],
     "buildings": buildings,
     "ground": {k: pack(v) for k, v in {"road": road, "grass": grass, "gravel": gravel, "plaza": plaza, "yard": yards, "rest": rest}.items()},
     "roads": lines, "crossings": crossings,
-    "bounds": pack(axis.buffer(62), 1.5),
+    "bounds": pack(axis.buffer(118), 1.5),
     "axis": [[[round(v, 2) for v in p] for p in s.coords] for s in street],
     **points,
 }

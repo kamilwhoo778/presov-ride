@@ -33,6 +33,52 @@ vec3 addFog(vec3 color) {
   return mix(color, airColor(normalize(dir)) * dBlendModeFogFactor, airAmount(view_position, vPositionW));
 }
 `
+// Sunlight: a shadow is sharp where it touches its object and softens with distance, because the sun is a disc and
+// not a point. Thin cloud drifts across the light. Lengths are in metres; the light passes (samples, search samples,
+// width of the penumbra per metre, widest penumbra).
+const SHADOW = `
+uniform sampler2D uNoise;
+uniform float uTime;
+uniform vec3 uSun;
+uniform float uCloud;
+uniform float uShot;
+float cloudShade() {
+  vec2 p = (vPositionW.xz - uSun.xz / uSun.y * vPositionW.y) * 0.0021 + uTime * vec2(0.0016, 0.0007);
+  float c = texture2DLod(uNoise, p, 0.0).r * 0.65 + texture2DLod(uNoise, p * 2.7 + 0.37, 0.0).g * 0.35;
+  return 1.0 - uCloud * smoothstep(0.5, 0.78, c);
+}
+vec2 discPoint(int i, float n, float turn) {
+  float r = sqrt((float(i) + 0.5) / n), a = float(i) * 2.399963 + turn;
+  return vec2(cos(a), sin(a)) * r;
+}
+float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 cam, vec4 soft, vec3 lightDir) {
+  float range = cam.y - cam.z, uvPerMetre = 0.5 / cam.x, texel = 1.0 / (float(textureSize(shadowMap, 0).x) * uvPerMetre);
+  float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShot * 0.618034);
+  float facing = clamp(abs(dot(dVertexNormalW, uSun)), 0.12, 1.0), slope = sqrt(1.0 - facing * facing) / facing;
+  float z = min(at.z, 0.9999), search = soft.w;
+  vec2 found = vec2(0.0);
+  for (int i = 0; i < int(soft.y); i++) {
+    vec2 o = discPoint(i, soft.y, turn);
+    o *= length(o); // most of the samples stay close, so that fine contact shadows are not missed
+    float r = length(o) * search, d = texture2DLod(shadowMap, at.xy + o * search * uvPerMetre, 0.0).r;
+    float gap = (z - d) * range;
+    // Only something high enough above this spot can throw its half-shadow this far.
+    if (gap > (r + texel) * slope * 0.5 + 0.004 && gap * soft.z * 1.7 + texel * 2.5 > r) found += vec2(gap, 1.0);
+  }
+  float radius = clamp(found.x / max(found.y, 0.01) * soft.z, texel * 1.3, search), lit = 1.0;
+  if (found.y > 0.1) {
+    lit = 0.0;
+    for (int i = 0; i < int(soft.x); i++) {
+      vec2 o = discPoint(i, soft.x, turn + 1.7);
+      float d = texture2DLod(shadowMap, at.xy + o * radius * uvPerMetre, 0.0).r;
+      lit += step((z - d) * range, length(o) * radius * slope * 0.75 + texel * slope * 0.5 + 0.006);
+    }
+    lit /= soft.x;
+  }
+  lit = clamp(lit, 0.0, 1.0);
+  return mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.5) * cloudShade();
+}
+`
 // Large-scale variation hides tiling; walls pick up grime near the pavement and rain streaks below ledges.
 const WEATHER = `
 uniform sampler2D uNoise;
@@ -60,6 +106,18 @@ void getAlbedo() {
   }
 }
 `
+// The haze between the houses lies in the shadow of the same clouds as the ground.
+const cloudyHaze = (code) => code.replace("void main() {", `
+  uniform sampler2D uNoise;
+  uniform float uTime;
+  uniform vec3 uSun;
+  uniform float uCloud;
+  float hazeLight(vec3 at) {
+    vec2 p = (at.xz - uSun.xz / uSun.y * at.y) * 0.0021 + uTime * vec2(0.0016, 0.0007);
+    float c = texture2DLod(uNoise, p, 0.0).r * 0.65 + texture2DLod(uNoise, p * 2.7 + 0.37, 0.0).g * 0.35;
+    return 1.0 - min(1.0, uCloud * 1.8) * smoothstep(0.5, 0.78, c);
+  }
+  void main() {`).replace("vec3 radiance = sunLight * shadow", "vec3 radiance = sunLight * shadow * hazeLight(pos)")
 const uniformsFirst = (body) => "uniform vec3 material_diffuse;\n" + body
 
 function noiseTexture(device) {
@@ -123,6 +181,12 @@ export class Materials {
     scope.resolve("uTime").setValue(0)
     scope.resolve("uNoise").setValue(noiseTexture(this.device))
     pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).set("fogPS", FOG)
+    const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL), set = chunks.set.bind(chunks)
+    chunks.set = (name, code) => set(name, name === "volumetricFogPS" ? cloudyHaze(code) : code) // the engine registers it late
+    set("shadowSoftPS", SHADOW)
+    scope.resolve("uEye").setValue([0, 0, 0])
+    scope.resolve("uCloud").setValue(0.38)
+    scope.resolve("uShot").setValue(0)
   }
   async load(base, progress = () => {}) {
     const names = [...new Set(Object.values(SETS).map((s) => s[0]))], d = this.device
@@ -133,6 +197,7 @@ export class Materials {
     for (const [name, s] of Object.entries(SETS)) this.map.set(name, this.surface(name, ...s))
     this.map.set("paint", this.plain({ gloss: 0.55, weather: [0.1, 0.4, 0.25, 0] }))
     this.map.set("metal", this.plain({ gloss: 0.62, metalness: 0.25, weather: [0.25, 0.2, 0, 0] }))
+    this.map.set("thin", this.thin(this.plain({ gloss: 0.5, metalness: 0.2, weather: [0.25, 0.2, 0, 0] })))
     this.map.set("copper", this.plain({ gloss: 0.35, weather: [0.5, 0, 0.75, 0] }))
     this.map.set("sheet", this.plain({ gloss: 0.45, metalness: 0.1, weather: [0.6, 0, 0.4, 0] }))
     this.map.set("gold", this.plain({ gloss: 0.8, metalness: 1, weather: [0.05, 0, 0, 0] }))
@@ -317,6 +382,17 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
   return max(d * 0.72 + 0.28, 0.0) * 0.85 + through * 0.9;
 }`)
     if (tree) this.sway(m)
+    m.update()
+    return m
+  }
+  // Wires and railings never get thinner than about a pixel, so they stay whole lines in the distance.
+  thin(m, least = 0.00055) {
+    this.chunk(m, "normalVS", `
+      uniform vec3 uEye;
+      ${pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("normalVS").replace("return normalize(dNormalMatrix * localNormal);", `
+        vec3 n = normalize(dNormalMatrix * localNormal);
+        gl_Position = matrix_viewProjection * vec4(dPositionW + n * clamp(distance(dPositionW, uEye) * ${least} - 0.006, 0.0, 0.05), 1.0);
+        return n;`)}`)
     m.update()
     return m
   }
