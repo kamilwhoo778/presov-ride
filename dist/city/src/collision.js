@@ -1,6 +1,6 @@
 // 2D collision against building outlines and round obstacles.
 import { within } from "./rooms.js"
-import { inside } from "./geometry.js"
+import { inside, strips } from "./geometry.js"
 import { raised } from "./terrain.js"
 import { passages } from "./passages.js"
 
@@ -28,6 +28,7 @@ export class World {
     this.roads = new Map()
     for (const p of city.ground?.road || []) {
       const xs = p.r.map((q) => q[0]), zs = p.r.map((q) => q[1])
+      p.in = strips(p.r); p.out = p.h.map(strips)
       p.box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
     }
     this.road = city.ground?.road || []
@@ -93,7 +94,7 @@ export class World {
     for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z) && ((this.closed && !b.room?.open) || !b.room?.has(x, z, 0))) return b
     return null
   }
-  inBounds(x, z) { return !this.bounds.length || this.bounds.some((b) => inside(b.r, x, z) && !b.h?.some((h) => inside(h, x, z))) }
+  inBounds(x, z) { return !this.bounds.length || this.bounds.some((b) => (b.in ||= strips(b.r))(x, z) && !(b.out ||= (b.h || []).map(strips)).some((f) => f(x, z))) }
   free(x, z, r) {
     const c = this.contact(x, z, r)
     return (!c || c.depth < 0.002) && !this.insideBuilding(x, z) && this.inBounds(x, z)
@@ -135,7 +136,7 @@ export class World {
   height(x, z) {
     for (const r of this.rooms) if ((r.open || !this.closed) && r.view(x, z, this.level)) return r.height(x, z, this.level)
     for (const p of this.road)
-      if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inside(p.r, x, z) && !p.h.some((h) => inside(h, x, z))) return -0.12
+      if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && p.in(x, z) && !p.out.some((f) => f(x, z))) return -0.12
     return raised(x, z)
   }
 }

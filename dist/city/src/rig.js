@@ -211,8 +211,9 @@ export class Rig {
   // Bend a captured sit-down or stand-up so that it meets this particular seat.
   // The hips are raised to its height, the feet stay on the ground (see plant).
   lower({ hip }, name) {
-    const c = this.clips.clips[name], [s, e] = name === "standup" ? [c.hips[1], c.hips[0]] : c.hips
-    if (!c.hips) return
+    const c = this.clips.clips[name]
+    if (!c.hips) return // still turning round: only sitting down and standing up know a seat
+    const [s, e] = name === "standup" ? [c.hips[1], c.hips[0]] : c.hips
     const w = smooth((s[1] - this.a.p[1]) / (s[1] - e[1]))
     for (let i = 0; i < 3; i++) this.a.p[i] += w * (hip[i] / (i === 1 ? 1 : this.hipScale) - e[i])
     this.lift = w * (hip[1] - e[1]) * this.hipScale

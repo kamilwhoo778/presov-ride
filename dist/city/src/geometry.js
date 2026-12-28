@@ -172,6 +172,20 @@ export function area(ring) {
   return s / 2
 }
 export const counterClockwise = (ring) => (area(ring) < 0 ? ring : ring.slice().reverse())
+// The same test for large rings asked many times a frame: edges are filed by strips of 2 m, so only a few are looked at.
+export function strips(ring) {
+  const map = new Map()
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j], q = [a[0], a[1], b[0], b[1]]
+    for (let k = Math.floor(Math.min(a[1], b[1]) / 2); k <= Math.floor(Math.max(a[1], b[1]) / 2); k++) { if (!map.has(k)) map.set(k, []); map.get(k).push(q) }
+  }
+  return (x, z) => {
+    const list = map.get(Math.floor(z / 2)); if (!list) return false
+    let c = false
+    for (const e of list) if (e[1] > z !== e[3] > z && x < ((e[2] - e[0]) * (z - e[1])) / (e[3] - e[1]) + e[0]) c = !c
+    return c
+  }
+}
 export function inside(ring, x, z) {
   let c = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

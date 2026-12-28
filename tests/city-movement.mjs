@@ -54,4 +54,11 @@ assert(stats.walk.n > 200 && (1000 * stats.walk.slide) / stats.walk.n < 6, "feet
 assert((1000 * stats.idle.slide) / stats.idle.n < 0.8, "feet slide while standing")
 assert(low > -0.03 && high < 1.95 && high > 1.5)
 for (const s of Object.values(stats)) assert(s.jump < 14, "pose pops")
+// Somebody who is sent to a seat while still turning round must not stop the game.
+{
+  const r = new Rig(clips, offsets, parents), turn = Object.keys(clips.clips).find((n) => n.startsWith("turn"))
+  r.action = { name: turn, frame: 0, end: 20, speed: 1 }
+  for (let i = 0; i < 90; i++) r.update(dt, { x: 0, z: 0, yaw: 0, speed: 0, sit: { hip: [0, 0.5, 0] } })
+  assert(r.action === null && r.a.p.every(Number.isFinite), "sitting down while turning")
+}
 console.log("Movement and animation tests passed")
