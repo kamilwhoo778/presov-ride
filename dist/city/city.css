@@ -23,6 +23,27 @@ button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{ou
 #say{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100vw - 48px));padding:12px 18px;border-radius:14px;background:rgba(24,25,27,.62);font-size:19px;line-height:1.4;text-align:center;text-wrap:balance;opacity:0;transition:opacity .2s}
 #say.on{opacity:1}
 #say b{display:block;font-size:14px;font-weight:600;color:#f1c98b}
+#talk{position:absolute;right:28px;bottom:104px;width:min(380px,calc(100vw - 36px));display:none;flex-direction:column;gap:8px;pointer-events:auto}
+#talk.on{display:flex}
+#options{display:flex;flex-direction:column;gap:8px;min-height:216px;justify-content:flex-end}
+#options button{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px 8px 10px;border-radius:12px;background:rgba(24,25,27,.66);text-align:left;font-size:17px;line-height:1.3}
+#options button:hover{background:rgba(24,25,27,.86)}
+#options kbd{flex:none}
+#ask{display:flex;gap:8px;margin:0}
+#words{flex:1;min-width:0;height:46px;padding:0 14px;font:inherit;font-size:16px;color:#24201a;background:rgba(255,253,248,.94);border:0;border-radius:12px;-webkit-user-select:text;user-select:text}
+#words::placeholder{color:#6d6558}
+#ask button{flex:none;height:46px;min-width:46px;padding:0 14px;border-radius:12px;background:#1f6f63;color:#fffdf8;font-weight:600}
+#ask button[hidden]{display:none}
+#mic{display:grid;place-items:center}
+#mic.on{background:#c8402b}
+.talking:not(.touch) #where{opacity:0}
+.talking:not(.touch) #say{left:auto;right:436px;transform:none;max-width:min(560px,calc(100vw - 464px))}
+.touch #talk{right:18px;left:18px;width:auto;bottom:auto;top:216px}
+.touch #options{min-height:0}
+.touch #options kbd{display:none}
+.touch #options button{padding-left:16px}
+.touch.talking #pads button:not(.main),.touch.talking #stick,.talking #speed{visibility:hidden}
+.bare #talk{display:none}
 kbd{font:600 15px/1 var(--sans);text-shadow:none;color:#24201a;background:var(--ink);border-radius:6px;padding:7px 10px;box-shadow:0 2px 0 #b9ad98}
 #gear{position:absolute;top:18px;right:18px;width:44px;height:44px;pointer-events:auto;filter:drop-shadow(0 1px 3px rgba(20,14,8,.7))}
 .bare #where,.bare #speed,.bare #title,.bare #prompt,.bare #say{opacity:0}

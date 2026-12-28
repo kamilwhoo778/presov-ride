@@ -5,7 +5,7 @@ import { Rig, qaxis, qmul, qrot, qnlerp, wrap } from "./rig.js"
 const load = (app, url) => new Promise((ok, no) => app.assets.loadFromUrl(url, "container", (e, a) => (e ? no(new Error(`${url}: ${e}`)) : ok(a.resource))))
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 
-const BALD = new Set(["m14", "m17"]) // no separate hair mesh
+const BALD = new Set(["m13", "m14", "m16", "m17"]) // no separate hair mesh
 export class Cast {
   constructor(app, materials, clips, height) { Object.assign(this, { app, materials, clips, height, models: new Map() }) }
   async load(name, hero = false) {
@@ -16,7 +16,7 @@ export class Cast {
 }
 
 export class Avatar {
-  constructor(cast, name, { seed = 1 } = {}) {
+  constructor(cast, name, { seed = 1, size = 1, tone = null } = {}) {
     const { model, mats } = cast.models.get(name), female = name[0] === "f"
     this.entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true })
     this.entity.name = name
@@ -26,7 +26,7 @@ export class Avatar {
     const offsets = {}, parents = {}
     const visit = (e, parent) => {
       const p = e.getLocalPosition()
-      offsets[e.name] = [p.x, p.y, p.z]
+      offsets[e.name] = [p.x * size, p.y * size, p.z * size]
       if (parent) parents[e.name] = parent.name
       if (e.name.startsWith("Bip01")) this.bones[e.name] = e
       for (const c of e.children) if (c instanceof pc.Entity) visit(c, e)
@@ -35,6 +35,9 @@ export class Avatar {
     this.rig = new Rig(cast.clips, offsets, parents, { set: female ? "f" : "m", seed, height: cast.height })
     // Everything above the pelvis becomes identity: the rig works in world space.
     for (let e = this.bones["Bip01 Pelvis"].parent; e; e = e === this.entity ? null : e.parent) { e.setLocalPosition(0, 0, 0); e.setLocalRotation(0, 0, 0, 1); e.setLocalScale(1, 1, 1) }
+    // Taller and shorter people: the skeleton scales from the pelvis, the rig already works with scaled bones.
+    this.bones["Bip01 Pelvis"].setLocalScale(size, size, size)
+    if (tone) for (const mi of this.meshes) if (mi.part === "body") mi.setParameter("uTone", tone)
     this.morphs = this.meshes.map((m) => m.morphInstance).filter(Boolean)
     this.time = seed * 1.7
     this.blinkAt = 1 + seed
@@ -43,12 +46,13 @@ export class Avatar {
     this.mix = 1
     cast.app.root.addChild(this.entity)
   }
-  show(on) { this.entity.enabled = on }
+  show(on) { if (this.entity.enabled !== on) this.entity.enabled = on }
+  shadows(on) { for (const m of this.meshes) m.castShadow = on }
   hideHead(on) { for (const m of this.meshes) if (m.part !== "body") m.visible = !on }
   morph(name, v) { for (const m of this.morphs) { try { m.setWeight(name, v) } catch { /* this face has no such shape */ } } }
   // Blend from the pose on screen to whatever comes next, for getting on and off the bicycle.
   crossfade(seconds) { this.from = { ...this.now }; this.fromRoot = this.root; this.mix = 0; this.mixTime = seconds }
-  update(dt, body) {
+  update(dt, body, close = true) {
     this.time += dt
     this.rig.update(dt, body)
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / this.mixTime)
@@ -64,13 +68,13 @@ export class Avatar {
       if (this.mix >= 1 || !this.from) this.now[name] = q
       this.bones[name].setLocalRotation(q[0], q[1], q[2], q[3])
     })
-    this.face(body)
+    if (close) this.face(body)
   }
   face(body) {
     if (this.time > this.blinkAt + 0.2) this.blinkAt = this.time + (Math.sin(this.time * 91) > 0.82 ? 0.12 : 1.8 + 2.6 * Math.abs(Math.sin(this.time * 37)))
     const b = this.time - this.blinkAt, lid = b < 0 ? 0 : b < 0.07 ? b / 0.07 : Math.max(0, 1 - (b - 0.07) / 0.13)
     this.morph("blinkL", lid); this.morph("blinkR", lid)
-    const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), smile = 0.16 + 0.1 * Math.sin(this.time * 0.23)
+    const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), glad = (this.glad = (this.glad || 0) + ((this.happy ? 1 : 0) - (this.glad || 0)) * 0.08), smile = 0.16 + 0.1 * Math.sin(this.time * 0.23) + glad * 0.55
     this.morph("squintL", 0.12 + effort * 0.18); this.morph("squintR", 0.12 + effort * 0.18)
     this.morph("smileL", smile); this.morph("smileR", smile * 0.9)
     const m = this.mouth

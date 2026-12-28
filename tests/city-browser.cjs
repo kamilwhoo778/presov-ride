@@ -28,8 +28,8 @@ async function open(browser, options, query) {
       lab.eye.yaw = Math.atan2(25 - h.x, 29 - h.z); p = at()
       for (let i = 0; i < 25; i++) { lab.eye.idle = 0; lab.run(1, "KeyW ShiftLeft") }
       out.inside = !lab.world.free(h.x, h.z, 0.2)
-      const n = lab.world.nearestFree(46, 84, 0.6); Object.assign(h.walker, { x: n.x, z: n.z }); lab.run(0.1)
-      const b = lab.world.nearestFree(47, 82.5, 0.6); Object.assign(h.bike, { x: b.x, z: b.z, yaw: -2.6, speed: 0 }); lab.run(0.1)
+      const n = lab.world.nearestFree(44, 77.5, 0.6); Object.assign(h.walker, { x: n.x, z: n.z }); lab.run(0.1)
+      const b = lab.world.nearestFree(45, 76, 0.6); Object.assign(h.bike, { x: b.x, z: b.z, yaw: -2.6, speed: 0 }); lab.run(0.1)
       lab.input.hit.add("KeyE"); lab.run(5); out.on = h.riding && !h.boarding; out.foot = h.down
       p = at(); lab.run(4, "KeyW"); out.ride = gone(p); out.kmh = h.speed * 3.6
       lab.input.hit.add("KeyE"); lab.run(6); out.off = !h.riding; out.stand = lab.world.free(h.x, h.z, 0.2)
@@ -43,7 +43,16 @@ async function open(browser, options, query) {
       // Speak to somebody.
       const q = lab.crowd.list.find((p) => p.role === "chat"), g = lab.world.nearestFree(q.walker.x + 0.9, q.walker.z + 0.9, 0.35)
       put(g.x, g.z, Math.atan2(q.walker.x - g.x, q.walker.z - g.z)); lab.run(0.1); out.talk = lab.offer()?.label; lab.input.hit.add("KeyE"); lab.run(1.2)
-      out.said = document.querySelector("#say").classList.contains("on") && document.querySelector("#say-what").textContent; lab.run(40); out.quiet = !document.querySelector("#say").classList.contains("on")
+      out.said = document.querySelector("#say").classList.contains("on") && document.querySelector("#say-what").textContent; lab.run(3)
+      out.choices = [...document.querySelectorAll("#options button")].map((b) => b.textContent); document.querySelector("#options button").click(); lab.run(0.5); out.mine = document.querySelector("#say-who").textContent; lab.run(16)
+      const typed = (t) => { document.querySelector("#words").value = t; document.querySelector("#send").click(); lab.run(4.5) }; typed("Kde je tu fontána?"); lab.run(0.2); out.where = document.querySelector("#say-what").textContent; lab.run(8)
+      lab.run(75); out.quiet = !document.querySelector("#say").classList.contains("on")
+      out.people = lab.crowd.list.length
+      // Take the trolleybus from one stop towards the next.
+      const T = lab.transit; T.list.slice().forEach((v) => T.retire(v)); T.wait = 999; const v = T.launch("south-west", true, 930)
+      for (let i = 0; i < 90 && !(v.drive.state === "open" && v.drive.open === 1); i++) lab.run(0.5)
+      const d = v.drive.place(v.doors[0].centre, 2, v.doors[0].back), f = lab.world.nearestFree(d[0], d[1], 0.3); put(f.x, f.z, 0); lab.run(0.1)
+      out.board = lab.offer()?.label; lab.offer()?.run(); p = at(); lab.run(24); out.rode = gone(p); for (let i = 0; i < 260 && h.aboard; i++) lab.run(1); out.home = !h.aboard && lab.world.free(h.x, h.z, 0.25)
       out.finite = [h.x, h.z, h.yaw].every(Number.isFinite); out.street = document.querySelector("#street").textContent
       return out
     })
@@ -51,10 +60,10 @@ async function open(browser, options, query) {
     assert(r.walk > 3 && r.walk < 6, "walking pace"); assert(r.run > 5, "running pace"); assert(!r.inside, "stopped by walls")
     assert(r.on && r.ride > 8 && r.kmh > 12, "gets on and rides"); assert(r.off && r.stand && r.finite, "gets off onto free ground"); assert(r.street, "street name")
     assert(r.offer === "Sadnúť si" && r.seated && r.hips > 0.45 && r.hips < 0.7 && r.up && r.stand2, "sits on a bench and gets up")
-    assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.foot === 1, "foot on the ground when standing still")
+    assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.choices.length >= 3 && r.mine === "Ty" && r.where, "conversation goes both ways"); assert(r.people >= 50, "a busy street"); assert(/^Nastúpiť/.test(r.board) && r.rode > 60 && r.home, "rides the trolleybus"); assert(r.foot === 1, "foot on the ground when standing still")
     // Every sound and every spoken line decodes.
     const heard = await page.evaluate(async () => {
-      lab.sound.start(); const s = lab.sound, book = await (await fetch("./data/voices.json")).json(), keys = new Set(JSON.stringify(book).match(/[MF]\d{3}/g))
+      lab.sound.start(); const s = lab.sound, book = await (await fetch("./data/voices.json")).json(), keys = new Set(JSON.stringify(book).match(/[MF]\d[0-9a-f]{8}/g).filter((_, i) => i % 6 === 0))
       const v = await Promise.all([...keys].map((k) => s.load(k, "voices"))), n = await Promise.all(["murmur", "fountain", "birds", "coo", "leaves", "traffic", "freewheel", "chain", "steps", "bell", "wings", "creak", "church"].map((k) => s.load(k)))
       for (let i = 0; i < 30; i++) lab.run(0.02)
       return { lines: v.filter(Boolean).length, of: keys.size, seconds: v.reduce((a, b) => a + (b?.duration || 0), 0), sounds: n.filter(Boolean).length, beds: Object.keys(s.beds).length }

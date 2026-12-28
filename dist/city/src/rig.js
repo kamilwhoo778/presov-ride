@@ -135,7 +135,7 @@ export class Rig {
   }
   // body: { x, z, yaw, speed, turn (rad/s), lookYaw, lookPitch }
   update(dt, body) {
-    dt = min(dt, 0.05)
+    dt = min(dt, 0.2)
     this.time += dt
     this.base(dt, body)
     this.inertia(dt)
@@ -143,6 +143,7 @@ export class Rig {
     this.solve(body)
     if (body.ride) this.riding(body.ride)
     else this.plant(dt, body)
+    if (!body.ride) this.pointing(dt, body)
     return this.world
   }
   base(dt, body) {
@@ -391,6 +392,19 @@ export class Rig {
       this.curl(k ? "R" : "L", w)
     })
   }
+  // Stretch an arm towards something far away, index finger out. body.point: [x, z] in the world.
+  pointing(dt, body) {
+    this.aim = clamp((this.aim || 0) + (body.point ? dt / 0.45 : -dt / 0.5), 0, 1)
+    if (body.point) this.aimAt = body.point
+    if (!this.aim) { this.aimArm = null; return }
+    const w = smooth(this.aim), q = this.root.q, right = qrot(q, [-1, 0, 0]), dx = this.aimAt[0] - body.x, dz = this.aimAt[1] - body.z, l = hypot(dx, dz) || 1
+    if (!this.aimArm) this.aimArm = dx * right[0] + dz * right[2] > 0 ? 2 : 1
+    const k = this.aimArm - 1, arm = ARMS[k], W = this.world, from = W[this.at[arm[0]]].p, hand = W[this.at[arm[2]]].p, len = (hypot(...this.offset[this.at[arm[1]]]) + hypot(...this.offset[this.at[arm[2]]])) * 0.95
+    const goal = [from[0] + (dx / l) * len, from[1] + 0.02 + sin(this.time * 5) * 0.008, from[2] + (dz / l) * len], out = mul(right, k ? 0.6 : -0.6)
+    this.reach(arm, hand.map((v, i) => lerp(v, goal[i], w) + (i === 1 ? 0 : out[i] * 0.3 * sin(w * PI))), add([0, -0.8, 0], out))
+    const c = this.at[arm[2]]; W[c].q = qnlerp(W[c].q, W[this.at[arm[1]]].q, w); this.refresh(c)
+    this.curl(k ? "R" : "L", w, 2)
+  }
   // Foot orientation of a relaxed standing pose, in body space.
   footRest(k) {
     if (!this.rests) {
@@ -405,8 +419,8 @@ export class Rig {
     const s = k ? -1 : 1
     return qmul(qaxis(1, 0, 0, 0.22), qaxis(0, 1, 0, -PI / 2 + 0.25 * s))
   }
-  curl(side, w = 1) {
-    for (let f = 1; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {
+  curl(side, w = 1, first = 1) {
+    for (let f = first; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {
       const i = this.at[`Bip01 ${side} Finger${f}${suffix}`]
       if (i === undefined) continue
       const p = this.world[this.parent[i]]

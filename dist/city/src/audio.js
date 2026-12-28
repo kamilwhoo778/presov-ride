@@ -124,7 +124,7 @@ export class Sound {
   // Speak a line. at: a function giving the speaker's position, or null for the player.
   say([key, text], at = null) {
     const line = new Line(text, at); this.lines.push(line)
-    if (!this.ctx) return line
+    if (!this.ctx || !key) return line
     this.load(key, "voices").then((b) => {
       if (!b || line.t > line.length || line.cut) return
       const c = this.ctx, s = c.createBufferSource(), g = c.createGain()
@@ -137,7 +137,7 @@ export class Sound {
     return line
   }
   stop(line) { if (line && !line.done) { line.cut = true; line.t = 1e9; try { line.source?.stop() } catch { /* not started */ } } }
-  preload(lines) { for (const [key] of lines) this.load(key, "voices") }
+  preload(lines) { for (const [key] of lines) if (key) this.load(key, "voices") }
   shape(key, b) {
     this.shapes ??= new Map(); if (this.shapes.has(key)) return this.shapes.get(key)
     const d = b.getChannelData(0), n = Math.floor(b.sampleRate / 50), m = Math.floor(d.length / n), out = new Float32Array(m * 2); let top = 0.01
@@ -157,7 +157,7 @@ export class Sound {
     set(this.street, talking ? 0.5 : 1, 0.3)
     const v = ride.on ? ride.speed : 0
     set(this.wind, 0.03 + Math.min(0.42, v * v * 0.0045)); this.filter.frequency.setTargetAtTime(300 + v * 60, t, 0.3)
-    const b = this.beds; set(b.murmur, 0.1 + Math.min(0.22, crowd * 0.035), 1); set(b.leaves, 0.12 + 0.07 * Math.sin(t * 0.21), 1); set(b.birds, 0.2, 1); set(b.traffic, 0.09, 1)
+    const b = this.beds; set(b.murmur, 0.1 + Math.min(0.22, crowd * 0.018), 1); set(b.leaves, 0.12 + 0.07 * Math.sin(t * 0.21), 1); set(b.birds, 0.2, 1); set(b.traffic, 0.09, 1)
     set(b.freewheel, ride.on && ride.effort < 0.06 && v > 0.8 ? Math.min(0.32, v * 0.06) : 0, 0.05); set(b.chain, ride.on && ride.effort > 0.06 ? Math.min(0.16, 0.04 + v * 0.014) : 0, 0.08)
     if (this.rates?.freewheel) this.rates.freewheel.playbackRate.setTargetAtTime(0.45 + Math.min(1.1, v * 0.13), t, 0.1)
     if (this.rates?.chain) this.rates.chain.playbackRate.setTargetAtTime(0.7 + Math.min(0.8, v * 0.08), t, 0.1)

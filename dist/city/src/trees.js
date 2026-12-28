@@ -82,14 +82,6 @@ export function trees(q = 1) {
     limb(wood, r, top, tips, 0.16, 9, stop, 0.008)
     out.linden = { leaf, wood }
   }
-  { // Old yew: broad dark cone of overlapping sprays.
-    const r = random(31), leaf = new Mesh(), wood = new Mesh(), masses = [], top = trunk(wood, 0.34, 1.2, 0.27, [0, 0], 6)
-    for (let k = 0; k < 11; k++) { const t = k / 11, R = 4.6 * pow(1 - t, 0.75), n = k ? max(1, round(6 * (1 - t))) : 6; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + k * 0.7; masses.push([cos(a) * R * 0.62, 1.15 + t * 7.4, sin(a) * R * 0.62, 0.9 + R * 0.4, 1.0]) } }
-    wood.lathe(0, 0, 0, [[2.2, 0.35], [3.1, 1.1], [2.7, 2.4], [1.7, 4.6], [0.8, 6.8], [0.1, 8.1]], 20, [0.05, 0.075, 0.035])
-    const tips = crown(leaf, r, masses, { count: 6000, size: 0.44, tint: [0.6, 0.74, 0.46], cell: YEW, slim: 0.72, q: max(q, 0.24), up: 0.1, droop: 0.32, floor: 0.12, deep: 0.82 })
-    limb(wood, r, top, tips.filter((_, i) => i % 3 === 0), 0.25, 8, stop, 0.01)
-    out.yew = { leaf, wood }
-  }
   { // Slim upright hornbeam.
     const r = random(37), leaf = new Mesh(), wood = new Mesh(), top = trunk(wood, 0.16, 1.5, 0.13, [0.02, 0], 5)
     const tips = crown(leaf, r, Array.from({ length: 13 }, (_, k) => [0, 1.7 + k * 0.92, 0, 1.2 * pow(sin(((k + 1.4) / 15) * PI), 0.6), 0.95]), { count: 2600, size: 0.46, tint: [0.6, 0.68, 0.42], cell: far ? ROSETTE : OVAL, q, up: 0.8, deep: 0.55 })
@@ -98,28 +90,32 @@ export function trees(q = 1) {
   }
   { // Clipped yew bush.
     const r = random(41), leaf = new Mesh(), wood = new Mesh()
-    wood.lathe(0, 0, 0, [[1.45, 0], [1.6, 0.6], [1.3, 1.45], [0.6, 2.0], [0, 2.08]], 18, [0.06, 0.09, 0.04])
+    wood.lathe(0, 0, 0, [[1.45, 0], [1.6, 0.6], [1.3, 1.45], [0.6, 2.0], [0, 2.08]], 18, [0.11, 0.155, 0.075])
     crown(leaf, r, [[0, 0.9, 0, 1.78, 1.36]], { count: 3000, size: 0.3, tint: [0.62, 0.72, 0.46], cell: YEW, slim: 0.72, q, clip: 1, up: 0.15, floor: 0.04 })
     out.dome = { leaf, wood }
   }
-  { // Spruce: whorls of boughs that sag under their own weight, each with side sprays and hanging twigs.
-    const r = random(23), leaf = new Mesh(), wood = new Mesh(), H = 13, whorls = round(40 * max(0.4, sqrt(q))), z = min(1.7, 1 / sqrt(max(q, 0.3)))
+  // Spruce and old yew: whorls of boughs that sag under their own weight, each with side sprays and hanging twigs.
+  const conifer = (seed, H, wide, slope, rows, tint, core) => {
+    const r = random(seed), leaf = new Mesh(), wood = new Mesh(), whorls = round(rows * max(0.62, sqrt(q))), z = min(1.7, 1 / sqrt(max(q, 0.3)))
     trunk(wood, 0.2, H * 0.96, 0.015, [0.05, 0], 5)
     for (let k = 0; k < whorls; k++) {
-      const t = k / whorls, y = 0.75 + (H - 1) * t, R = 2.9 * pow(1 - t, 0.82) + 0.16, n = max(4, round((4 + R * 2.6) * max(0.55, sqrt(q))))
+      const t = k / whorls, y = 0.55 + (H - 0.8) * t, R = wide * pow(1 - t, slope) + 0.16, n = max(4, round((4 + R * 2.6) * max(0.7, sqrt(q))))
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 6.283 + k * 1.3 + r() * 0.4, c = cos(a), s = sin(a), l = R * (0.8 + r() * 0.35), rise = t > 0.75 ? 0.5 : 0
         const at = (f) => [c * f, y + rise * f - f * f * 0.09 + pow(f / R, 3) * 0.22, s * f]
         if (q > 0.2) { wood.bar(at(0), at(l * 0.5), 0.02 + R * 0.008, 0.016, 4, BARK); wood.bar(at(l * 0.5), at(l * 0.95), 0.016, 0.005, 3, BARK) }
         for (let f = l * 0.98; f > 0.12; f -= 0.36 * z) {
-          const edge = f / R, dark = (0.4 + 0.6 * edge) * (0.75 + r() * 0.4), young = edge > 0.85 ? 1.15 : 1, col = [0.6 * dark * young, 0.84 * dark * young, 0.8 * dark], o = [c * 0.8, 0.55, s * 0.8], len = min(0.8, 0.34 + R * 0.24) * z
+          const edge = f / R, dark = (0.4 + 0.6 * edge) * (0.75 + r() * 0.4), young = edge > 0.85 ? 1.15 : 1, col = [tint[0] * dark * young, tint[1] * dark * young, tint[2] * dark], o = [c * 0.8, 0.55, s * 0.8], len = min(0.8, 0.34 + R * 0.24) * z
           for (const w of [-1, 1]) sprig(leaf, at(max(0, f - len * 0.45)), [c * 0.9 - s * w * 0.75, 0.02 + r() * 0.12, s * 0.9 + c * w * 0.75], len, 0.6, YEW, col, o, r, 0.25)
           sprig(leaf, at(f * 0.98), [c * 0.4 + (r() - 0.5) * 0.6, -0.9, s * 0.4 + (r() - 0.5) * 0.6], len * 0.85, 0.55, YEW, col.map((v) => v * 0.78), o, r, 0)
         }
       }
     }
-    out.spruce = { leaf, wood }
+    if (core) wood.lathe(0, 0, 0, [0, 0.2, 0.4, 0.6, 0.78].map((t) => [core * (0.78 - t) * 1.28 * wide, 0.5 + H * 0.94 * t]), 14, [0.1, 0.14, 0.065])
+    return { leaf, wood }
   }
+  out.spruce = conifer(23, 13, 2.9, 0.82, 40, [0.6, 0.84, 0.8], 0)
+  out.yew = conifer(31, 9, 3.7, 0.62, 30, [0.62, 0.76, 0.44], 0.62)
   { // Low spreading juniper: arching sprays from the middle, layer above layer.
     const r = random(53), leaf = new Mesh(), wood = new Mesh(), n = round(300 * q), z = 0.44 / sqrt(max(q, 0.2))
     for (let i = 0; i < n; i++) {

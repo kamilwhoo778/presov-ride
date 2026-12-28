@@ -4,9 +4,9 @@ import { MotionBlur, Film } from "./film.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
 
 export const LEVELS = {
-  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 300, soft: [8, 8], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 7 },
-  medium: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 520, soft: [16, 12], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 11 },
-  high: { ratio: 2, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 20], ssao: 1, taa: true, shafts: 20, scale: 1.4, people: 16 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 300, soft: [8, 8], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 50 },
+  medium: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 520, soft: [16, 12], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 54 },
+  high: { ratio: 2, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 20], ssao: 1, taa: true, shafts: 20, scale: 1.4, people: 60 },
 }
 export function guessLevel() {
   const touch = matchMedia("(pointer: coarse)").matches

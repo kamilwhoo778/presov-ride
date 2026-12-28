@@ -304,6 +304,22 @@ def lane(ids, right=1.75):
         w = [(math.exp(-(j / 2.6) ** 2), raw[min(n, max(0, k + j))]) for j in range(-6, 7)]
         t = sum(a for a, _ in w)
         out.append((sum(a * q[0] for a, q in w) / t, sum(a * q[1] for a, q in w) / t))
+    # On the inside of a sharp corner the shifted line folds back on itself: a long vehicle takes such
+    # a corner in one sweep of about 9 m radius.
+    turn = lambda k: abs((math.atan2(out[k + 1][1] - out[k][1], out[k + 1][0] - out[k][0]) - math.atan2(out[k][1] - out[k - 1][1], out[k][0] - out[k - 1][0]) + math.pi) % (2 * math.pi) - math.pi)
+    while True:
+        worst = max(range(1, len(out) - 1), key=turn)
+        if turn(worst) < 0.42:
+            break
+        a, b = max(1, worst - 11), min(len(out) - 2, worst + 11)
+        way = lambda i, j: ((out[j][0] - out[i][0]) / math.dist(out[i], out[j]), (out[j][1] - out[i][1]) / math.dist(out[i], out[j]))
+        P, Q, s, e = out[a], out[b], way(a - 1, a), way(b, b + 1)
+        C = [P, (P[0] + s[0] * 8, P[1] + s[1] * 8), (Q[0] - e[0] * 8, Q[1] - e[1] * 8), Q]
+        out[a:b + 1] = [tuple(sum(w * c[i] for w, c in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3), C)) for i in (0, 1)) for t in (k / 14 for k in range(15))]
+    for _ in range(3):
+        even = LineString(out)
+        out = [(q.x, q.y) for q in (even.interpolate(k * 2) for k in range(int(even.length / 2) + 1))]
+        out = [out[0]] + [tuple((out[k - 1][c] + 2 * out[k][c] + out[k + 1][c]) / 4 for c in (0, 1)) for k in range(1, len(out) - 1)] + [out[-1]]
     path = LineString(out)
     halts = []
     for e in nodes.values():

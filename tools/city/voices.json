@@ -1,60 +1,1381 @@
 {
-"hero": {"voice": "M1", "lines": {}},
-"people": {
-"jozef": {"model": "m02", "voice": "M2", "name": "Jožo", "greet": ["Dobrý deň!", "Zdravím vás!"], "bye": "Majte sa pekne!", "mind": "Opatrne, prosím!", "bike": "Pomaly, veď tu chodia ľudia!",
- "talk": [
-  [[0, "Dobrý deň! Neviete, kto postavil tú fontánu?"], [1, "Neptúna? Tú dal mestu obchodník Marek Holländer. Bol to prvý židovský obchodník, čo sa tu mohol usadiť."], [0, "To som nevedel. Ďakujem!"]],
-  [[0, "Čo by som mal v Prešove určite vidieť?"], [1, "Choďte do kostola svätého Mikuláša. A potom do Rákócziho paláca, je tam múzeum."], [0, "Dobre, idem na to."]],
-  [[0, "Chodíte sem často?"], [1, "Každý deň. Dám si kávu, sadnem si na lavičku a pozerám na ľudí. Viac človek nepotrebuje."]]]},
-"peter": {"model": "m08", "voice": "M3", "name": "Peter", "greet": ["Čau!", "Nazdar!"], "bye": "Tak zatiaľ, čau!", "mind": "Hej, pozor!", "bike": "Pekný bicykel!",
- "talk": [
-  [[0, "Ahoj! Dá sa tu dobre bicyklovať?"], [1, "Jasné. Hlavná je dlhá a skoro rovná. Len dávaj pozor na dlažbu, vie to poriadne natriasť."], [0, "To som si všimol."]],
-  [[0, "Kam ideš?"], [1, "Na obed. Dnes sú halušky, tie si predsa nenechám ujsť."], [0, "Tak dobrú chuť!"]],
-  [[0, "Čo je nové v meste?"], [1, "Ále, nič zvláštne. Ale taký pekný večer tu už dávno nebol."]]]},
-"milan": {"model": "m14", "voice": "M4", "name": "Milan", "greet": ["Dobrý!", "Pekný deň prajem."], "bye": "Dovidenia!", "mind": "Prepáčte, nevidel som vás.", "bike": "Na chodníku pomalšie, mladý!",
- "talk": [
-  [[0, "Dobrý deň, čo je to za budovu s vežou?"], [1, "To je kostol svätého Mikuláša. Veža má vyše päťdesiat metrov. Keď zvonia, počuť ju po celom meste."], [0, "Je naozaj krásny."]],
-  [[0, "Vy ste z Prešova?"], [1, "Narodil som sa tu a nikam inam nejdem. Šariš je Šariš."], [0, "Tomu rozumiem."]],
-  [[0, "Prečo je na radnici balkón?"], [1, "Z radnice v roku devätnásťsto devätnásť vyhlásili Slovenskú republiku rád. Vydržala len tri týždne."], [0, "To je krátko."]]]},
-"tomas": {"model": "m17", "voice": "M5", "name": "Tomáš", "greet": ["Ahoj!", "Čau, ako sa máš?"], "bye": "Maj sa!", "mind": "Pozor, nech sa nezrazíme!", "bike": "Krásne ti to ide!",
- "talk": [
-  [[0, "Ahoj, nevieš, kde sa dá najesť?"], [1, "Po celej Hlavnej. Skús nejaký dvor, tam bývajú najlepšie podniky. Stačí nakuknúť do brány."], [0, "Skvelé, vďaka!"]],
-  [[0, "Čo robíš?"], [1, "Čakám na kamaráta. Mešká už dvadsať minút, ako vždy."], [0, "Tak nech dlho nečakáš."]],
-  [[0, "Študuješ tu?"], [1, "Áno, na Prešovskej univerzite. Mám skúškové, takže radšej chodím po meste, než by som sa učil."]]]},
-"anna": {"model": "f01", "voice": "F1", "name": "Anna", "greet": ["Dobrý deň!", "Dobrý deň prajem."], "bye": "Dovidenia, pekný deň!", "mind": "Jéj, pozor!", "bike": "Preboha, spomaľte!",
- "talk": [
-  [[0, "Dobrý deň! Ako sa dostanem k fontáne?"], [1, "Je hneď v parku uprostred námestia. Zbadáte Neptúna s trojzubcom, nedá sa minúť."], [0, "Ďakujem veľmi pekne."]],
-  [[0, "Kam sa ponáhľate?"], [1, "Do lekárne, o chvíľu zatvárajú. Ale na slovko mám vždy čas."], [0, "Nebudem vás zdržiavať."]],
-  [[0, "Páči sa vám v Prešove?"], [1, "Veľmi. Najviac navečer, keď sa domy na Hlavnej zafarbia dozlatista."]]]},
-"zuzana": {"model": "f07", "voice": "F2", "name": "Zuzka", "greet": ["Ahoj!", "Čau!"], "bye": "Čau, maj sa!", "mind": "Ups, prepáč!", "bike": "Zveziete ma?",
- "talk": [
-  [[0, "Ahoj! Kde majú dobrú kávu?"], [1, "Tu na Hlavnej je kaviareň na každom rohu. Ja si beriem flat white a k tomu kúsok koláča."], [0, "To znie dobre."]],
-  [[0, "Čo fotíš?"], [1, "Fasády. Každý dom má inú farbu a nad oknami sú úžasné ozdoby. Pozri sa hore, nie do mobilu!"], [0, "Máš pravdu."]],
-  [[0, "Máš plány na večer?"], [1, "Ideme s kamoškami na víno. A potom možno na koncert do pé ká óčka."]]]},
-"maria": {"model": "f13", "voice": "F3", "name": "Mária", "greet": ["Dobrý deň.", "Dobrý deň, mladý muž."], "bye": "S pánom Bohom!", "mind": "Dávajte pozor, prosím vás!", "bike": "Tí cyklisti, no toto!",
- "talk": [
-  [[0, "Dobrý deň. Pamätáte si, ako to tu kedysi vyzeralo?"], [1, "Ale áno. Premávali tu trolejbusy a bolo tu rušno. Dnes je tu pekne, dá sa posedieť."], [0, "To muselo byť iné mesto."]],
-  [[0, "Aký je to stĺp tam hore na ulici?"], [1, "To je Mariánsky stĺp. Postavili ho ako poďakovanie po more."], [0, "Pôjdem sa tam pozrieť."]],
-  [[0, "Môžem vám s niečím pomôcť?"], [1, "Ste zlatý, ale ja si len oddýchnem. Nohy už neslúžia ako kedysi."]]]},
-"katka": {"model": "f14", "voice": "F4", "name": "Katka", "greet": ["Ahojte!", "Dobrý deň!"], "bye": "Pekný večer!", "mind": "Pardon!", "bike": "Tá rýchlosť! Opatrne!",
- "talk": [
-  [[0, "Dobrý deň, vy tu pracujete?"], [1, "Áno, kúsok odtiaľto v obchode. Teraz mám prestávku, tak som vybehla na vzduch."], [0, "Tak si ju užite."]],
-  [[0, "Je tu vždy tak pokojne?"], [1, "Počas jarmoku by ste to tu nespoznali! Stánky, medovníky, muzika a plno ľudí."], [0, "To by som chcel zažiť."]],
-  [[0, "Čo hovoríte na počasie?"], [1, "Nádhera. Také svetlo býva len pred západom slnka."]]]},
-"lucia": {"model": "f15", "voice": "F5", "name": "Lucia", "greet": ["Čauko!", "Ahoj!"], "bye": "Tak ahoj!", "mind": "Hej, pozor na mňa!", "bike": "Juchú, dobrá jazda!",
- "talk": [
-  [[0, "Ahoj, si odtiaľto?"], [1, "Som z Košíc, ale nehovor to tu nahlas!"], [0, "Neboj sa, neprezradím ťa."]],
-  [[0, "Čo sa ti tu páči najviac?"], [1, "Zvieratá pri fontáne. Je tam žaba, had, korytnačka aj krokodíl. Našiel si ich všetky?"], [0, "Idem sa pozrieť."]],
-  [[0, "Ideš niekam?"], [1, "Len tak, na prechádzku. Od Mikuláša ku katedrále a späť."]]]}
-},
-"chats": [
- {"who": ["jozef", "anna"], "lines": [[0, "Počula si, že na rohu otvorili novú kaviareň?"], [1, "Už zase? Veď tam pred mesiacom bola cukráreň."], [0, "No práve. A tá káva stojí tri eurá."], [1, "Tri eurá! Za to si doma uvarím celú kanvicu."], [0, "Ale posedenie majú pekné."], [1, "Tak teda dobre. Pozývaš ma?"], [0, "Ja? No, keď inak nedáš."]]},
- {"who": ["peter", "zuzana"], "lines": [[0, "Tak čo, ako dopadla skúška?"], [1, "Neuveríš. Dostala som áčko!"], [0, "No nie! To musíme osláviť."], [1, "Navrhujem zmrzlinu. Tam oproti majú pistáciovú."], [0, "V decembri?"], [1, "Zmrzlina je dobrá vždy."]]},
- {"who": ["milan", "maria"], "lines": [[0, "Dobrý deň, pani susedka. Ako sa máte?"], [1, "Ale, ujde to. Včera ma prišli pozrieť vnúčatá."], [0, "To je radosť. Už sú veľké, však?"], [1, "Starší už chodí na gymnázium. Ten čas tak letí!"], [0, "Veru letí. Pozdravujte ich odo mňa."], [1, "Budem. A vy pozdravujte manželku."]]},
- {"who": ["tomas", "lucia"], "lines": [[0, "Pôjdeme cez víkend na Šarišský hrad?"], [1, "Môžeme. Ale tentoraz pešo, nie na bicykli."], [0, "Prečo? Veď to minule bolo super."], [1, "Tebe možno. Ja som ten kopec tlačila celú hodinu."], [0, "Dobre, dobre. Pôjdeme pešo a ja beriem jedlo."], [1, "To už znie lepšie."]]}
-],
-"phone": {
- "katka": ["Haló? Áno, som na Hlavnej, pri fontáne.", "Nie, nie. Pri Neptúnovi. Nemôžeš ma minúť.", "Dobre, počkám ťa tu. Ale ponáhľaj sa, hej?", "A kúp cestou chlieb!"],
- "tomas": ["No čau. Kde si?", "Ja už som tu dávno. Stojím pri kostole.", "Čože? Ešte len vychádzaš z domu?", "Dobre, dobre. Dám si zatiaľ kávu."]
-}
+ "hero": {
+  "voice": "M1",
+  "lines": {
+   "hello": "Dobrý deň! / Ahoj!",
+   "how": "Ako sa máte? / Ako sa máš?",
+   "name": "Ako sa voláte? / Ako sa voláš?",
+   "from": "Odkiaľ ste? / Odkiaľ si?",
+   "job": "Čo robíte? / Čo robíš?",
+   "see": "Čo sa tu oplatí vidieť?",
+   "history": "Povedzte mi niečo o histórii. / Povedz mi niečo o histórii.",
+   "eat": "Čo si tu mám dať na jedenie?",
+   "drink": "Kam sa dá ísť večer?",
+   "weather": "Pekne je dnes, však?",
+   "bus": "Kedy ide trolejbus?",
+   "trolley": "Páčia sa mi tie trolejbusy.",
+   "thanks": "Ďakujem pekne! / Vďaka!",
+   "joke": "Poznáte nejaký vtip? / Povieš mi vtip?",
+   "dialect": "Povedzte niečo po šarišsky. / Povedz niečo po šarišsky!",
+   "football": "Fandíte Tatranu? / Fandíš Tatranu?",
+   "kosice": "A čo hovoríte na Košice? / A čo Košice?",
+   "love_city": "Páči sa vám tu? / Páči sa ti tu?",
+   "music": "Kde sa tu hrá hudba?",
+   "bye": "Dovidenia! / Tak čau!",
+   "good": "Mám sa výborne.",
+   "bad": "Dnes nič moc.",
+   "yes": "Áno.",
+   "no": "Nie.",
+   "laugh": "To bolo dobré!",
+   "p_fountain": "Kde je Neptúnova fontána?",
+   "p_nicholas": "Ako sa dostanem ku Mikulášovi?",
+   "p_cathedral": "Kde nájdem katedrálu?",
+   "p_palace": "Kde je Rákócziho palác?",
+   "p_column": "Kde je Mariánsky stĺp?",
+   "p_cafe": "Kde je tu najbližšia kaviareň?",
+   "p_food": "Kde sa tu dá najesť?",
+   "p_ice": "Kde majú zmrzlinu?",
+   "p_stop": "Kde je zastávka?",
+   "p_pharmacy": "Kde je lekáreň?",
+   "p_bank": "Kde je tu bankomat?",
+   "p_toilet": "Kde sú tu záchody?",
+   "p_theatre": "Kde je divadlo?",
+   "p_synagogue": "Kde je synagóga?",
+   "p_info": "Kde je infocentrum?"
+  }
+ },
+ "people": {
+  "jozef": {
+   "model": "m02",
+   "voice": "M2",
+   "name": "Jožo",
+   "greet": [
+    "Dobrý deň!",
+    "Zdravím vás!"
+   ],
+   "bye": "Majte sa pekne!",
+   "mind": "Opatrne, prosím!",
+   "bike": "Pomaly, veď tu chodia ľudia!",
+   "talk": [
+    [
+     [
+      0,
+      "Dobrý deň! Neviete, kto postavil tú fontánu?"
+     ],
+     [
+      1,
+      "Neptúna? Tú dal mestu obchodník Marek Holländer. Bol to prvý židovský obchodník, čo sa tu mohol usadiť."
+     ],
+     [
+      0,
+      "To som nevedel. Ďakujem!"
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo by som mal v Prešove určite vidieť?"
+     ],
+     [
+      1,
+      "Choďte do kostola svätého Mikuláša. A potom do Rákócziho paláca, je tam múzeum."
+     ],
+     [
+      0,
+      "Dobre, idem na to."
+     ]
+    ],
+    [
+     [
+      0,
+      "Chodíte sem často?"
+     ],
+     [
+      1,
+      "Každý deň. Dám si kávu, sadnem si na lavičku a pozerám na ľudí. Viac človek nepotrebuje."
+     ]
+    ]
+   ],
+   "job": "Som účtovník. Čísla cez deň, Hlavná večer.",
+   "from": "Z Prešova, zo Sídliska tri. Tretie poschodie, výhľad na trolejbusy."
+  },
+  "peter": {
+   "model": "m08",
+   "voice": "M3",
+   "name": "Peter",
+   "greet": [
+    "Čau!",
+    "Nazdar!"
+   ],
+   "bye": "Tak zatiaľ, čau!",
+   "mind": "Hej, pozor!",
+   "bike": "Pekný bicykel!",
+   "talk": [
+    [
+     [
+      0,
+      "Ahoj! Dá sa tu dobre bicyklovať?"
+     ],
+     [
+      1,
+      "Jasné. Hlavná je dlhá a skoro rovná. Len dávaj pozor na dlažbu, vie to poriadne natriasť."
+     ],
+     [
+      0,
+      "To som si všimol."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kam ideš?"
+     ],
+     [
+      1,
+      "Na obed. Dnes sú halušky, tie si predsa nenechám ujsť."
+     ],
+     [
+      0,
+      "Tak dobrú chuť!"
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo je nové v meste?"
+     ],
+     [
+      1,
+      "Ále, nič zvláštne. Ale taký pekný večer tu už dávno nebol."
+     ]
+    ]
+   ],
+   "job": "Opravujem výťahy. Mám samé vzostupy a pády.",
+   "from": "Zo Solivaru. U nás je aj vzduch slaný."
+  },
+  "milan": {
+   "model": "m14",
+   "voice": "M4",
+   "name": "Milan",
+   "greet": [
+    "Dobrý!",
+    "Pekný deň prajem."
+   ],
+   "bye": "Dovidenia!",
+   "mind": "Prepáčte, nevidel som vás.",
+   "bike": "Na chodníku pomalšie, mladý!",
+   "talk": [
+    [
+     [
+      0,
+      "Dobrý deň, čo je to za budovu s vežou?"
+     ],
+     [
+      1,
+      "To je kostol svätého Mikuláša. Veža má vyše päťdesiat metrov. Keď zvonia, počuť ju po celom meste."
+     ],
+     [
+      0,
+      "Je naozaj krásny."
+     ]
+    ],
+    [
+     [
+      0,
+      "Vy ste z Prešova?"
+     ],
+     [
+      1,
+      "Narodil som sa tu a nikam inam nejdem. Šariš je Šariš."
+     ],
+     [
+      0,
+      "Tomu rozumiem."
+     ]
+    ],
+    [
+     [
+      0,
+      "Prečo je na radnici balkón?"
+     ],
+     [
+      1,
+      "Z radnice v roku devätnásťsto devätnásť vyhlásili Slovenskú republiku rád. Vydržala len tri týždne."
+     ],
+     [
+      0,
+      "To je krátko."
+     ]
+    ]
+   ],
+   "job": "Už som na dôchodku. Celý život som šoféroval trolejbus.",
+   "from": "Rodený Prešovčan, tu v centre."
+  },
+  "tomas": {
+   "model": "m17",
+   "voice": "M5",
+   "name": "Tomáš",
+   "greet": [
+    "Ahoj!",
+    "Čau, ako sa máš?"
+   ],
+   "bye": "Maj sa!",
+   "mind": "Pozor, nech sa nezrazíme!",
+   "bike": "Krásne ti to ide!",
+   "talk": [
+    [
+     [
+      0,
+      "Ahoj, nevieš, kde sa dá najesť?"
+     ],
+     [
+      1,
+      "Po celej Hlavnej. Skús nejaký dvor, tam bývajú najlepšie podniky. Stačí nakuknúť do brány."
+     ],
+     [
+      0,
+      "Skvelé, vďaka!"
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo robíš?"
+     ],
+     [
+      1,
+      "Čakám na kamaráta. Mešká už dvadsať minút, ako vždy."
+     ],
+     [
+      0,
+      "Tak nech dlho nečakáš."
+     ]
+    ],
+    [
+     [
+      0,
+      "Študuješ tu?"
+     ],
+     [
+      1,
+      "Áno, na Prešovskej univerzite. Mám skúškové, takže radšej chodím po meste, než by som sa učil."
+     ]
+    ]
+   ],
+   "job": "Zatiaľ študujem. Potom sa uvidí.",
+   "from": "Zo Sabinova. Dochádzam vlakom."
+  },
+  "anna": {
+   "model": "f01",
+   "voice": "F1",
+   "name": "Anna",
+   "greet": [
+    "Dobrý deň!",
+    "Dobrý deň prajem."
+   ],
+   "bye": "Dovidenia, pekný deň!",
+   "mind": "Jéj, pozor!",
+   "bike": "Preboha, spomaľte!",
+   "talk": [
+    [
+     [
+      0,
+      "Dobrý deň! Ako sa dostanem k fontáne?"
+     ],
+     [
+      1,
+      "Je hneď v parku uprostred námestia. Zbadáte Neptúna s trojzubcom, nedá sa minúť."
+     ],
+     [
+      0,
+      "Ďakujem veľmi pekne."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kam sa ponáhľate?"
+     ],
+     [
+      1,
+      "Do lekárne, o chvíľu zatvárajú. Ale na slovko mám vždy čas."
+     ],
+     [
+      0,
+      "Nebudem vás zdržiavať."
+     ]
+    ],
+    [
+     [
+      0,
+      "Páči sa vám v Prešove?"
+     ],
+     [
+      1,
+      "Veľmi. Najviac navečer, keď sa domy na Hlavnej zafarbia dozlatista."
+     ]
+    ]
+   ],
+   "job": "Učím na základnej škole. Preto mám rada ticho.",
+   "from": "Z Prešova. Bývame na Sekčove."
+  },
+  "zuzana": {
+   "model": "f07",
+   "voice": "F2",
+   "name": "Zuzka",
+   "greet": [
+    "Ahoj!",
+    "Čau!"
+   ],
+   "bye": "Čau, maj sa!",
+   "mind": "Ups, prepáč!",
+   "bike": "Zveziete ma?",
+   "talk": [
+    [
+     [
+      0,
+      "Ahoj! Kde majú dobrú kávu?"
+     ],
+     [
+      1,
+      "Tu na Hlavnej je kaviareň na každom rohu. Ja si beriem flat white a k tomu kúsok koláča."
+     ],
+     [
+      0,
+      "To znie dobre."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo fotíš?"
+     ],
+     [
+      1,
+      "Fasády. Každý dom má inú farbu a nad oknami sú úžasné ozdoby. Pozri sa hore, nie do mobilu!"
+     ],
+     [
+      0,
+      "Máš pravdu."
+     ]
+    ],
+    [
+     [
+      0,
+      "Máš plány na večer?"
+     ],
+     [
+      1,
+      "Ideme s kamoškami na víno. A potom možno na koncert do pé ká óčka."
+     ]
+    ]
+   ],
+   "job": "Fotím svadby. A keď nie sú svadby, tak fasády.",
+   "from": "Z Ľubotíc, to je hneď vedľa."
+  },
+  "maria": {
+   "model": "f13",
+   "voice": "F3",
+   "name": "Mária",
+   "greet": [
+    "Dobrý deň.",
+    "Dobrý deň, mladý muž."
+   ],
+   "bye": "S pánom Bohom!",
+   "mind": "Dávajte pozor, prosím vás!",
+   "bike": "Tí cyklisti, no toto!",
+   "talk": [
+    [
+     [
+      0,
+      "Dobrý deň. Pamätáte si, ako to tu kedysi vyzeralo?"
+     ],
+     [
+      1,
+      "Ale áno. Obchody mali celkom iné mená a na Hlavnej jazdilo oveľa viac áut. Dnes je tu pekne, dá sa posedieť."
+     ],
+     [
+      0,
+      "To muselo byť iné mesto."
+     ]
+    ],
+    [
+     [
+      0,
+      "Aký je to stĺp tam hore na ulici?"
+     ],
+     [
+      1,
+      "To je Mariánsky stĺp. Postavili ho ako poďakovanie po more."
+     ],
+     [
+      0,
+      "Pôjdem sa tam pozrieť."
+     ]
+    ],
+    [
+     [
+      0,
+      "Môžem vám s niečím pomôcť?"
+     ],
+     [
+      1,
+      "Ste zlatý, ale ja si len oddýchnem. Nohy už neslúžia ako kedysi."
+     ]
+    ]
+   ],
+   "job": "Ja som už babka na plný úväzok.",
+   "from": "Z dediny pod Čergovom, ale v Prešove som už päťdesiat rokov."
+  },
+  "katka": {
+   "model": "f14",
+   "voice": "F4",
+   "name": "Katka",
+   "greet": [
+    "Ahojte!",
+    "Dobrý deň!"
+   ],
+   "bye": "Pekný večer!",
+   "mind": "Pardon!",
+   "bike": "Tá rýchlosť! Opatrne!",
+   "talk": [
+    [
+     [
+      0,
+      "Dobrý deň, vy tu pracujete?"
+     ],
+     [
+      1,
+      "Áno, kúsok odtiaľto v obchode. Teraz mám prestávku, tak som vybehla na vzduch."
+     ],
+     [
+      0,
+      "Tak si ju užite."
+     ]
+    ],
+    [
+     [
+      0,
+      "Je tu vždy tak pokojne?"
+     ],
+     [
+      1,
+      "Počas jarmoku by ste to tu nespoznali! Stánky, medovníky, muzika a plno ľudí."
+     ],
+     [
+      0,
+      "To by som chcel zažiť."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo hovoríte na počasie?"
+     ],
+     [
+      1,
+      "Nádhera. Také svetlo býva len pred západom slnka."
+     ]
+    ]
+   ],
+   "job": "Predávam topánky, kúsok odtiaľto.",
+   "from": "Z Bardejova. Vydala som sa sem."
+  },
+  "lucia": {
+   "model": "f15",
+   "voice": "F5",
+   "name": "Lucia",
+   "greet": [
+    "Čauko!",
+    "Ahoj!"
+   ],
+   "bye": "Tak ahoj!",
+   "mind": "Hej, pozor na mňa!",
+   "bike": "Juchú, dobrá jazda!",
+   "talk": [
+    [
+     [
+      0,
+      "Ahoj, si odtiaľto?"
+     ],
+     [
+      1,
+      "Som z Košíc, ale nehovor to tu nahlas!"
+     ],
+     [
+      0,
+      "Neboj sa, neprezradím ťa."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo sa ti tu páči najviac?"
+     ],
+     [
+      1,
+      "Zvieratá pri fontáne. Je tam žaba, had, korytnačka aj krokodíl. Našiel si ich všetky?"
+     ],
+     [
+      0,
+      "Idem sa pozrieť."
+     ]
+    ],
+    [
+     [
+      0,
+      "Ideš niekam?"
+     ],
+     [
+      1,
+      "Len tak, na prechádzku. Od Mikuláša ku katedrále a späť."
+     ]
+    ]
+   ],
+   "job": "Robím grafiku. Kreslím logá a pijem kávu.",
+   "from": "Z Košíc. Ale psst!"
+  },
+  "jan": {
+   "greet": [
+    "Dobrý!",
+    "Pekný deň prajem."
+   ],
+   "bye": "Dovidenia!",
+   "mind": "Prepáčte, nevidel som vás.",
+   "bike": "Na chodníku pomalšie, mladý!",
+   "model": "m03",
+   "voice": "M4",
+   "name": "Ján",
+   "talk": [
+    [
+     [
+      0,
+      "Vy ste tu učili?"
+     ],
+     [
+      1,
+      "Štyridsať rokov, na gymnáziu. Dejepis a zemepis. Polovica mesta ma dodnes zdraví na ulici."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo bolo kedysi v Kolégiu?"
+     ],
+     [
+      1,
+      "Evanjelická škola, založená v roku tisíc šesťsto šesťdesiat sedem. Chodili sem študenti z celého Uhorska."
+     ]
+    ]
+   ],
+   "job": "Bol som učiteľ. Teraz už skúšam len vnúčatá.",
+   "from": "Prešovčan, ako môj otec aj starý otec."
+  },
+  "stefan": {
+   "greet": [
+    "Dobrý deň!",
+    "Zdravím vás!"
+   ],
+   "bye": "Majte sa pekne!",
+   "mind": "Opatrne, prosím!",
+   "bike": "Pomaly, veď tu chodia ľudia!",
+   "model": "m05",
+   "voice": "M2",
+   "name": "Štefan",
+   "talk": [
+    [
+     [
+      0,
+      "Čo máte v tej veste?"
+     ],
+     [
+      1,
+      "Meter, ceruzku a rožok. Som stolár, bez toho nevychádzam."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kam chodíte na ryby?"
+     ],
+     [
+      1,
+      "Na Sigord, to je kúsok za mestom. Ryby neberú, ale ticho je tam nádherné."
+     ]
+    ]
+   ],
+   "job": "Som stolár. Keď niekde vŕzgajú dvere, spoznám, kto ich robil.",
+   "from": "Z Veľkého Šariša, rovno pod hradom."
+  },
+  "marek": {
+   "greet": [
+    "Čau!",
+    "Nazdar!"
+   ],
+   "bye": "Tak zatiaľ, čau!",
+   "mind": "Hej, pozor!",
+   "bike": "Pekný bicykel!",
+   "model": "m13",
+   "voice": "M3",
+   "name": "Marek",
+   "talk": [
+    [
+     [
+      0,
+      "Fandíš Tatranu?"
+     ],
+     [
+      1,
+      "Od malička! Najstarší futbalový klub na Slovensku, od roku tisíc osemsto deväťdesiat osem. To si pamätaj."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kde pracuješ?"
+     ],
+     [
+      1,
+      "V sklade na Šváboch. Teraz mám po šichte, tak som sa išiel nadýchať."
+     ]
+    ]
+   ],
+   "job": "Robím v sklade. Kto čo hľadá, ja to nájdem.",
+   "from": "Zo Sekčova. Najväčšie sídlisko, najlepší ľudia."
+  },
+  "filip": {
+   "greet": [
+    "Ahoj!",
+    "Čau, ako sa máš?"
+   ],
+   "bye": "Maj sa!",
+   "mind": "Pozor, nech sa nezrazíme!",
+   "bike": "Krásne ti to ide!",
+   "model": "m16",
+   "voice": "M5",
+   "name": "Filip",
+   "talk": [
+    [
+     [
+      0,
+      "Čo študuješ?"
+     ],
+     [
+      1,
+      "Hudobnú výchovu. Hrám na basgitaru, občas aj tu na ulici."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kde sa tu dá zašportovať?"
+     ],
+     [
+      1,
+      "Pri Toryse je cyklochodník. Alebo na Šarišský hrad, to je výstup, po ktorom ťa bolia nohy tri dni."
+     ]
+    ]
+   ],
+   "job": "Študujem a hrám v kapele. Hlavne hrám v kapele.",
+   "from": "Z Levoče, ale tu sa mi páči viac. Doma to nehovorím."
+  },
+  "eva": {
+   "greet": [
+    "Čauko!",
+    "Ahoj!"
+   ],
+   "bye": "Tak ahoj!",
+   "mind": "Hej, pozor na mňa!",
+   "bike": "Juchú, dobrá jazda!",
+   "model": "f04",
+   "voice": "F5",
+   "name": "Eva",
+   "talk": [
+    [
+     [
+      0,
+      "Kam máš namierené?"
+     ],
+     [
+      1,
+      "Do kníhkupectva. Idem sa len pozrieť, čo znamená, že vyjdem s piatimi knihami."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo je tu najkrajší dom?"
+     ],
+     [
+      1,
+      "Pre mňa Rákócziho palác. Tá ozdobná hrana hore vyzerá ako čipka."
+     ]
+    ]
+   ],
+   "job": "Prekladám knihy. Celý deň som ticho, tak sa rada rozprávam.",
+   "from": "Z Prešova. Skúšala som Bratislavu a vrátila som sa."
+  },
+  "jana": {
+   "greet": [
+    "Dobrý deň!",
+    "Dobrý deň prajem."
+   ],
+   "bye": "Dovidenia, pekný deň!",
+   "mind": "Jéj, pozor!",
+   "bike": "Preboha, spomaľte!",
+   "model": "f09",
+   "voice": "F1",
+   "name": "Jana",
+   "talk": [
+    [
+     [
+      0,
+      "Čím sa živíte?"
+     ],
+     [
+      1,
+      "Som zdravotná sestra. Mám za sebou nočnú, tak chytám trochu slnka."
+     ]
+    ],
+    [
+     [
+      0,
+      "Kam by ste vzali návštevu?"
+     ],
+     [
+      1,
+      "Do Solivaru. Je tam stará baňa na soľ, také niečo inde neuvidia."
+     ]
+    ]
+   ],
+   "job": "Som sestrička v nemocnici. Tak sa nám, prosím, vyhýbajte.",
+   "from": "Z Kapušian. Aj my máme hrad!"
+  },
+  "simona": {
+   "greet": [
+    "Ahoj!",
+    "Čau!"
+   ],
+   "bye": "Čau, maj sa!",
+   "mind": "Ups, prepáč!",
+   "bike": "Zveziete ma?",
+   "model": "f17",
+   "voice": "F2",
+   "name": "Simona",
+   "talk": [
+    [
+     [
+      0,
+      "Čo počúvaš?"
+     ],
+     [
+      1,
+      "Slovenský rap. Mama hovorí, že to nie je hudba. Ja hovorím, že je."
+     ]
+    ],
+    [
+     [
+      0,
+      "Čo robíš cez víkend?"
+     ],
+     [
+      1,
+      "Brigádujem v kaviarni. Príď, nakreslím ti do peny srdiečko. Alebo mačku, to mi ide lepšie."
+     ]
+    ]
+   ],
+   "job": "Študujem a popri tom robím v kaviarni.",
+   "from": "Zo Sídliska tri. Kto nevie, kde to je, nech ide štvorkou."
+  }
+ },
+ "chats": [
+  {
+   "who": [
+    "jozef",
+    "anna"
+   ],
+   "lines": [
+    [
+     0,
+     "Počula si, že na rohu otvorili novú kaviareň?"
+    ],
+    [
+     1,
+     "Už zase? Veď tam pred mesiacom bola cukráreň."
+    ],
+    [
+     0,
+     "No práve. A tá káva stojí tri eurá."
+    ],
+    [
+     1,
+     "Tri eurá! Za to si doma uvarím celú kanvicu."
+    ],
+    [
+     0,
+     "Ale posedenie majú pekné."
+    ],
+    [
+     1,
+     "Tak teda dobre. Pozývaš ma?"
+    ],
+    [
+     0,
+     "Ja? No, keď inak nedáš."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "peter",
+    "zuzana"
+   ],
+   "lines": [
+    [
+     0,
+     "Tak čo, ako dopadla skúška?"
+    ],
+    [
+     1,
+     "Neuveríš. Dostala som áčko!"
+    ],
+    [
+     0,
+     "No nie! To musíme osláviť."
+    ],
+    [
+     1,
+     "Navrhujem zmrzlinu. Tam oproti majú pistáciovú."
+    ],
+    [
+     0,
+     "Teraz večer?"
+    ],
+    [
+     1,
+     "Zmrzlina je dobrá vždy."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "milan",
+    "maria"
+   ],
+   "lines": [
+    [
+     0,
+     "Dobrý deň, pani susedka. Ako sa máte?"
+    ],
+    [
+     1,
+     "Ale, ujde to. Včera ma prišli pozrieť vnúčatá."
+    ],
+    [
+     0,
+     "To je radosť. Už sú veľké, však?"
+    ],
+    [
+     1,
+     "Starší už chodí na gymnázium. Ten čas tak letí!"
+    ],
+    [
+     0,
+     "Veru letí. Pozdravujte ich odo mňa."
+    ],
+    [
+     1,
+     "Budem. A vy pozdravujte manželku."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "tomas",
+    "lucia"
+   ],
+   "lines": [
+    [
+     0,
+     "Pôjdeme cez víkend na Šarišský hrad?"
+    ],
+    [
+     1,
+     "Môžeme. Ale tentoraz pešo, nie na bicykli."
+    ],
+    [
+     0,
+     "Prečo? Veď to minule bolo super."
+    ],
+    [
+     1,
+     "Tebe možno. Ja som ten kopec tlačila celú hodinu."
+    ],
+    [
+     0,
+     "Dobre, dobre. Pôjdeme pešo a ja beriem jedlo."
+    ],
+    [
+     1,
+     "To už znie lepšie."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "jan",
+    "maria"
+   ],
+   "lines": [
+    [
+     0,
+     "Pani Mária, aj vy na slniečku?"
+    ],
+    [
+     1,
+     "Veru aj ja. Doktor povedal, že mám veľa chodiť. Tak sedím."
+    ],
+    [
+     0,
+     "To je rozumné. Najprv si treba oddýchnuť, potom chodiť."
+    ],
+    [
+     1,
+     "A vy čo čítate?"
+    ],
+    [
+     0,
+     "Noviny. Ale len krížovku, ostatné ma rozčuľuje."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "stefan",
+    "jana"
+   ],
+   "lines": [
+    [
+     0,
+     "Opravil som vám tú skrinku, čo vŕzgala."
+    ],
+    [
+     1,
+     "Zlatý človek! Čo som dlžná?"
+    ],
+    [
+     0,
+     "Koláč. Ten s makom."
+    ],
+    [
+     1,
+     "Dobre. Ale skrinka musí vydržať aspoň do Vianoc."
+    ],
+    [
+     0,
+     "Pani Jana, tá skrinka prežije aj nás."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "marek",
+    "simona"
+   ],
+   "lines": [
+    [
+     0,
+     "Videla si včera Tatran?"
+    ],
+    [
+     1,
+     "Nevidela. Ale počula som ťa cez dve steny."
+    ],
+    [
+     0,
+     "Veď to bola jasná penalta!"
+    ],
+    [
+     1,
+     "Marek, ty vidíš penaltu aj v hádzanej."
+    ],
+    [
+     0,
+     "Lebo tam sú penalty!"
+    ],
+    [
+     1,
+     "Aha. Tak to máš pravdu."
+    ]
+   ]
+  },
+  {
+   "who": [
+    "filip",
+    "eva"
+   ],
+   "lines": [
+    [
+     0,
+     "Zajtra hráme v klube. Prídeš?"
+    ],
+    [
+     1,
+     "Prídem, ak nebudete zase hrať tú jednu dokola."
+    ],
+    [
+     0,
+     "To je náš hit!"
+    ],
+    [
+     1,
+     "Filip, má dva akordy."
+    ],
+    [
+     0,
+     "Tri! Ten tretí je tichý."
+    ]
+   ]
+  }
+ ],
+ "phone": {
+  "katka": [
+   "Haló? Áno, som na Hlavnej, pri fontáne.",
+   "Nie, nie. Pri Neptúnovi. Nemôžeš ma minúť.",
+   "Dobre, počkám ťa tu. Ale ponáhľaj sa, hej?",
+   "A kúp cestou chlieb!"
+  ],
+  "tomas": [
+   "No čau. Kde si?",
+   "Ja už som tu dávno. Stojím pri kostole.",
+   "Čože? Ešte len vychádzaš z domu?",
+   "Dobre, dobre. Dám si zatiaľ kávu."
+  ],
+  "jozef": [
+   "Prosím? Áno, som ešte v meste.",
+   "Mlieko, vajcia a čo ešte?",
+   "Dobre. A pre seba si môžem kúpiť zákusok?",
+   "Haló? Zložila."
+  ],
+  "simona": [
+   "Ahoj mami. Áno, jedla som.",
+   "Nie, nie je mi zima.",
+   "Áno, aj čiapku mám.",
+   "Mami, veď je teplo!"
+  ]
+ },
+ "names": {
+  "M2": [
+   "Jožo",
+   "Štefan",
+   "Dušan",
+   "Laco"
+  ],
+  "M3": [
+   "Peter",
+   "Marek",
+   "Martin",
+   "Michal"
+  ],
+  "M4": [
+   "Milan",
+   "Ján",
+   "Ondrej",
+   "Vlado"
+  ],
+  "M5": [
+   "Tomáš",
+   "Filip",
+   "Jakub",
+   "Samo"
+  ],
+  "F1": [
+   "Anna",
+   "Jana",
+   "Monika",
+   "Renáta"
+  ],
+  "F2": [
+   "Zuzka",
+   "Simona",
+   "Nina",
+   "Ema"
+  ],
+  "F3": [
+   "Mária",
+   "Helena",
+   "Margita",
+   "Oľga"
+  ],
+  "F4": [
+   "Katka",
+   "Ivana",
+   "Andrea",
+   "Silvia"
+  ],
+  "F5": [
+   "Lucia",
+   "Eva",
+   "Barbora",
+   "Veronika"
+  ]
+ },
+ "manner": {
+  "M2": "vy",
+  "M3": "ty",
+  "M4": "vy",
+  "M5": "ty",
+  "F1": "vy",
+  "F2": "ty",
+  "F3": "vy",
+  "F4": "vy",
+  "F5": "ty"
+ },
+ "say": {
+  "again": [
+   "Á, to ste zase vy! / Á, to si zase ty!",
+   "Tak čo, už ste si to obzreli? / Tak čo, už si to tu prešiel?"
+  ],
+  "rode": [
+   "Pekný bicykel máte. Čo potrebujete? / Pekný bicykel! Čo potrebuješ?"
+  ],
+  "ran": [
+   "Vydýchajte sa, ja počkám. / Vydýchaj sa, ja počkám."
+  ],
+  "how": [
+   "Ďakujem, dobre. Nohy slúžia, hlava tiež. A vy? / Dobre, vďaka. A ty?",
+   "Nesťažujem sa, aj tak by to nikto nepočúval. A vy? / Fajn, dnes ma nič nerozhádže. A ty?"
+  ],
+  "meet": [
+   "Teší ma! / Teší ma!"
+  ],
+  "see": [
+   "Mikuláša, radnicu, Rákócziho palác a fontánu s Neptúnom. To všetko máte na jednej ulici. / Mikuláša, Rákócziho palác a Neptúna. Všetko na jednej ulici, to dáš za hodinu.",
+   "Hlavná má tvar šošovky. Prejdite ju celú hore jednou stranou a dole druhou. / Prejdi Hlavnú hore jednou stranou a dole druhou. Každý dom je iný."
+  ],
+  "history": [
+   "Mesto má korene v stredoveku. Mikuláša spomínajú už v roku tisíc tristo štyridsaťsedem. / Mikuláš sa spomína už v roku tisíc tristo štyridsaťsedem. Predstav si, koľko toho videl.",
+   "V roku tisíc šesťsto osemdesiat sedem tu dal generál Caraffa popraviť mešťanov. Smutná kapitola. / V roku tisíc šesťsto osemdesiat sedem tu generál Caraffa popravoval mešťanov. Drsné časy."
+  ],
+  "eat": [
+   "Dajte si pirohy alebo holubky. A kto má odvahu, nech skúsi mačanku. / Daj si pirohy! A keď budeš hladný aj potom, tak ešte raz pirohy."
+  ],
+  "drink": [
+   "Večer? Pohár vína niekde vo dvore, tam je najpríjemnejšie. / Večer sa sedí vo dvoroch. Z ulice ich nevidno, treba nakuknúť do brány."
+  ],
+  "weather": [
+   "Krásne, však? Len ten vetrík mohol zostať doma. / Super, nie? Také svetlo, že aj ja vyzerám dobre."
+  ],
+  "time": [
+   "Hodinky nemám, ale podľa slnka sa už blíži večer. / Netuším, ale slnko už klesá, bude večer."
+  ],
+  "bus": [
+   "Cez Hlavnú chodí štvorka aj osmička. O chvíľu by mal niektorý ísť. / Štvorka aj osmička idú rovno cez Hlavnú. Chvíľu počkaj a niečo príde."
+  ],
+  "buscome": [
+   "Veď už ide, pozrite! / Pozri, práve nejaký ide!"
+  ],
+  "trolley": [
+   "Trolejbusy tu jazdia od roku tisíc deväťsto šesťdesiat dva. Bez nich by to nebol Prešov. / Trolejbusy sú naša pýcha. Jazdia tu od roku tisíc deväťsto šesťdesiat dva."
+  ],
+  "thanks": [
+   "Nemáte za čo. / Nemáš za čo!",
+   "Rád{|a} som pomoh{ol|la}. / V pohode!"
+  ],
+  "sorry": [
+   "Nič sa nestalo. / V pohode, nič sa nestalo."
+  ],
+  "nice": [
+   "Ale choďte, ešte sa začervenám. / Jéj, vďaka! Poteší to."
+  ],
+  "rude": [
+   "Tak takto sa so mnou rozprávať nebudete. / Hej, čo som ti urobil{|a}? Pekne prosím slušne.",
+   "Hanbite sa. Dovidenia. / Tak vieš čo? Čau."
+  ],
+  "love": [
+   "Ste milý, ale doma ma už niekto čaká s večerou. / Haha, dobrý pokus! Ale ja už niekoho mám."
+  ],
+  "joke": [
+   "Viete, prečo je na radnici balkón? Aby mal primátor nadhľad! / Vieš, prečo trolejbus nikdy nezablúdi? Lebo sa drží drôtov!",
+   "Príde Košičan do Prešova a pýta sa, kde je more ľudí. A my na to: tu je aspoň pokoj! / Košičan sa pýta: máte tu metro? Prešovčan: máme, aj zvinovacie!"
+  ],
+  "laugh": [
+   "Dobre, však? / No nie je to dobré?"
+  ],
+  "dialect": [
+   "Ta co, jak še mace? Vidzite, po šarišsky to ide samo! / Ta co, jak še maš? U nas še tak hutori!"
+  ],
+  "football": [
+   "Tatran, to je srdcová záležitosť. Aj keď to srdce občas bolí. / Jedine Tatran! Futbal aj hádzaná."
+  ],
+  "kosice": [
+   "Košice? Pekné mesto, ale majú ďaleko k Prešovu. / Košice? O tom sa tu radšej nahlas nerozprávaj!"
+  ],
+  "money": [
+   "Peniaze? Keby som mal{|a}, sedím pri mori. / Peniaze? Som na tom rovnako."
+  ],
+  "politics": [
+   "O politike radšej nie. Pokazili by sme si taký pekný večer. / Politiku nechajme politikom, dobre?"
+  ],
+  "family": [
+   "Všetci zdraví, chvalabohu. To je najdôležitejšie. / Rodina dobre. Mama stále volá, či som jedol{|a}."
+  ],
+  "real": [
+   "Či som skutočn{ý|á}? Pravdaže. Aspoň dovtedy, kým sa so mnou rozprávate. / Či som skutočn{ý|á}? Skutočnejš{í|ia} než profily na internete."
+  ],
+  "music": [
+   "V parku občas hrajú naživo. Sadnete si na lavičku a nič vám nechýba. / Koncerty bývajú v pé ká óčku. Kvalita!"
+  ],
+  "bike": [
+   "Dlažba trasie, ale na bicykli máte celú Hlavnú za dve minúty. / Bicykel je tu najlepší. Len pozor na dlažbu a na babky."
+  ],
+  "love_city": [
+   "Mám to tu rád{|a}. Všade je blízko a stále stretnete niekoho známeho. / Je to tu super. Všade dôjdeš pešo a stále niekoho stretneš."
+  ],
+  "plans": [
+   "Prejdem sa, posedím a potom domov. Netreba nič siliť. / Ešte neviem. Uvidím, kto sa ozve."
+  ],
+  "help": [
+   "Pokojne sa pýtajte. Cestu, jedlo, históriu, čo len chcete. / Jasné, pýtaj sa. Cestu, jedlo, čokoľvek."
+  ],
+  "good": [
+   "To rád{|a} počujem. / Tak to je super!"
+  ],
+  "bad": [
+   "To ma mrzí. Sadnite si na chvíľu, svet počká. / To ma mrzí. Sadni si na lavičku, uvidíš, že to prejde."
+  ],
+  "unknown": [
+   "Prepáčte, to som celkom nepochopil{|a}. Skúsite inak? / Čože? Skús mi to povedať inak.",
+   "Hm, to vám neviem povedať. Ale cestu vám ukážem kamkoľvek. / Tak to fakt neviem. Ale cestu ti ukážem kamkoľvek.",
+   "No, o tom by som musel{|a} chvíľu premýšľať. / Uf, ťažká otázka. Dáš mi ľahšiu?"
+  ],
+  "quiet": [
+   "Tak čo by ste potrebovali? / No, tak čo?",
+   "Zjedli ste jazyk? Ja nehryziem. / Haló, si tu?"
+  ],
+  "leaving": [
+   "No dobre, tak dovidenia! / Hej, veď sme sa rozprávali!"
+  ],
+  "stare": [
+   "Potrebujete niečo? / Potrebuješ niečo?",
+   "Mám niečo na tvári? / Čo sa pozeráš? Mám niečo na tvári?"
+  ],
+  "rush": [
+   "Kam sa tak ponáhľate? / Horí niekde?"
+  ],
+  "ring": [
+   "Veď už uhýbam! / Jasné, jasné, uhýbam!"
+  ],
+  "besides": [
+   "Nech sa páči, miesta je dosť. / Pohoda, sadni si."
+  ],
+  "crash": [
+   "Jaj! Dávajte pozor! / Au! Pozeraj sa pred seba!"
+  ],
+  "q_first": [
+   "A vy ste tu prvýkrát? / A ty si tu prvýkrát?"
+  ],
+  "q_first_yes": [
+   "Tak to sa máte na čo tešiť. Začnite fontánou! / Tak vitaj! Začni fontánou a potom choď hore ku stĺpu."
+  ],
+  "q_first_no": [
+   "Tak potom vám nemusím nič vysvetľovať. / Tak to vieš, o čom hovorím!"
+  ],
+  "q_like": [
+   "A vám sa u nás páči? / A tebe sa tu páči?"
+  ],
+  "q_like_yes": [
+   "To rád{|a} počujem. Povedzte to aj v Košiciach! / Vedel{|a} som to! Povedz to aj v Košiciach!"
+  ],
+  "q_like_no": [
+   "Dajte tomu čas. Prešov sa páči až na druhý pohľad. / Počkaj, ono ťa to ešte chytí."
+  ],
+  "q_food": [
+   "Jedli ste už dnes niečo poriadne? / Jedol si už dnes?"
+  ],
+  "q_food_yes": [
+   "Tak je dobre. Plné brucho, pokojná duša. / Tak dobre, už som myslel{|a}, že ťa treba nakŕmiť."
+  ],
+  "q_food_no": [
+   "To nie je možné! Okamžite choďte na pirohy. / Tak utekaj na pirohy, kým nezavrú!"
+  ],
+  "ahead": [
+   "Choďte rovno, tam za mňa. / Choď rovno, tam za mňa."
+  ],
+  "left": [
+   "Dajte sa doľava, tamto. / Daj sa doľava, tamto."
+  ],
+  "right": [
+   "Dajte sa doprava, tamto. / Daj sa doprava, tamto."
+  ],
+  "back": [
+   "Otočte sa, je to za vami. / Otoč sa, je to za tebou."
+  ],
+  "d0": [
+   "Je to hneď tu, pár krokov. / Je to hneď tu, pár krokov."
+  ],
+  "d1": [
+   "Pešo asi minútka. / Pešo asi minútka."
+  ],
+  "d2": [
+   "Pešo tak tri minúty. / Pešo tak tri minúty."
+  ],
+  "d3": [
+   "Pešo päť, šesť minút. / Pešo päť, šesť minút."
+  ],
+  "d4": [
+   "Je to kus cesty, radšej na bicykli. / Je to kus, radšej na bicykli."
+  ],
+  "p_fountain": [
+   "Neptúnova fontána? / Neptún?"
+  ],
+  "p_nicholas": [
+   "Svätý Mikuláš? / Mikuláš?"
+  ],
+  "p_hall": [
+   "Radnica? / Radnica?"
+  ],
+  "p_cathedral": [
+   "Gréckokatolícka katedrála? / Katedrála?"
+  ],
+  "p_palace": [
+   "Rákócziho palác s múzeom? / Rákócziho palác?"
+  ],
+  "p_lutheran": [
+   "Evanjelický kostol? / Evanjelický kostol?"
+  ],
+  "p_column": [
+   "Mariánsky stĺp? / Mariánsky stĺp?"
+  ],
+  "p_synagogue": [
+   "Synagóga? / Synagóga?"
+  ],
+  "p_theatre": [
+   "Divadlo? / Divadlo?"
+  ],
+  "p_pharmacy": [
+   "Najbližšia lekáreň? / Lekáreň?"
+  ],
+  "p_bank": [
+   "Banka alebo bankomat? / Bankomat?"
+  ],
+  "p_cafe": [
+   "Najbližšia kaviareň? / Kaviareň?"
+  ],
+  "p_food": [
+   "Niekde sa najesť? / Jedlo?"
+  ],
+  "p_ice": [
+   "Zmrzlina? Výborný nápad. / Zmrzlina? Dobrý nápad!"
+  ],
+  "p_stop": [
+   "Najbližšia zastávka? / Zastávka?"
+  ],
+  "p_toilet": [
+   "Verejné toalety? / Záchod?"
+  ],
+  "p_info": [
+   "Turistické informácie? / Infocentrum?"
+  ]
+ }
 }

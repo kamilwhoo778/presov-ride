@@ -47,6 +47,29 @@ export class UI {
   text(id, v) { const e = $(id); if (e.textContent !== v) e.textContent = v }
   // Subtitle: [who, what] or null.
   say(line) { const e = $("say"); e.classList.toggle("on", !!line); if (line) { this.text("say-who", line[0]); this.text("say-what", line[1]) } }
+  // The panel with things to say. It belongs to one conversation at a time.
+  converse(talk) {
+    const box = $("talk"), words = $("words")
+    if (!this.wired) {
+      this.wired = true
+      $("ask").addEventListener("submit", (e) => { e.preventDefault(); if (this.talk?.listening && words.value.trim()) { this.talk.hear(words.value); words.value = ""; words.blur(); $("view").focus() } })
+      words.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { words.blur(); $("view").focus() } })
+      const Hear = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("mic")
+      if (Hear) {
+        mic.hidden = false; const ear = new Hear(); ear.lang = "sk-SK"; ear.interimResults = true
+        ear.onresult = (e) => { const r = e.results[e.results.length - 1]; words.value = r[0].transcript; if (r.isFinal) { this.talk?.hear(words.value); words.value = "" } }
+        ear.onend = ear.onerror = () => { mic.classList.remove("on") }
+        mic.addEventListener("click", () => { if (mic.classList.toggle("on")) try { ear.start() } catch { /* already listening */ } else ear.stop() })
+        this.ear = ear
+      }
+    }
+    if (talk !== this.talk) { this.talk = talk; words.value = ""; if (!talk) { this.ear?.abort(); if (document.activeElement === words) { words.blur(); $("view").focus() } } else if (document.pointerLockElement) document.exitPointerLock(); box.classList.toggle("on", !!talk); document.body.classList.toggle("talking", !!talk) }
+    if (!talk) return
+    talk.typing = document.activeElement === words || $("mic").classList.contains("on")
+    if (!talk.changed) return
+    talk.changed = false
+    $("options").replaceChildren(...(talk.choices || []).map(([, line], i) => { const b = document.createElement("button"), k = document.createElement("kbd"); k.textContent = i + 1; b.append(k, line[1]); b.addEventListener("click", () => { talk.choose(i); $("view").focus() }); return b }))
+  }
   prompt(key, label, riding) { this.text("do", riding ? "Dolu" : label ? label.split(" ")[0] : "Akcia"); this.show(key, label) }
   show(key, label) { const e = $("prompt"); e.classList.toggle("on", !!label); if (label) { this.text("prompt-key", key); this.text("prompt-text", label) } }
   progress(v) { $("bar").style.transform = `scaleX(${v})` }
@@ -56,13 +79,13 @@ export class Input {
   constructor(canvas) {
     this.keys = new Set(); this.hit = new Set(); this.stick = [0, 0]; this.held = new Set(); this.look = [0, 0]; this.wheel = 0; this.touch = matchMedia("(pointer: coarse)").matches
     document.body.classList.toggle("touch", this.touch)
-    addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
+    addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
     addEventListener("keyup", (e) => this.keys.delete(e.code))
     addEventListener("blur", () => { this.keys.clear(); this.held.clear(); this.stick = [0, 0] })
     // Drag to look; a click captures the mouse where the browser allows it.
     let id = null, last = null
     const turn = (dx, dy, k) => { this.look[0] += dx * k; this.look[1] += dy * k }
-    canvas.addEventListener("pointerdown", (e) => { if (id !== null) return; id = e.pointerId; last = [e.clientX, e.clientY]; try { canvas.setPointerCapture(id) } catch { /* pointer already gone */ } if (e.pointerType === "mouse" && !document.pointerLockElement) { try { canvas.requestPointerLock?.()?.catch?.(() => {}) } catch { /* not allowed here */ } } })
+    canvas.addEventListener("pointerdown", (e) => { if (id !== null) return; id = e.pointerId; last = [e.clientX, e.clientY]; try { canvas.setPointerCapture(id) } catch { /* pointer already gone */ } if (e.pointerType === "mouse" && !document.body.classList.contains("talking") && !document.pointerLockElement) { try { canvas.requestPointerLock?.()?.catch?.(() => {}) } catch { /* not allowed here */ } } })
     canvas.addEventListener("pointermove", (e) => { if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0024); else if (e.pointerId === id) { turn(e.clientX - last[0], e.clientY - last[1], e.pointerType === "touch" ? 0.0062 : 0.004); last = [e.clientX, e.clientY] } })
     const end = (e) => { if (e.pointerId === id) id = null }
     canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end)

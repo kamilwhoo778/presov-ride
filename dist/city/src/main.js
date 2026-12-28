@@ -21,26 +21,26 @@ import { Sound } from "./audio.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
-const START = { x: 46, z: 84, yaw: -2.78 }
+const START = { x: 44, z: 77.5, yaw: -2.76 }
 
 async function main() {
   const canvas = $("view")
   if (!document.createElement("canvas").getContext("webgl2")) throw new Error("Hra potrebuje prehliadač s podporou WebGL 2.")
   const chosen = params.get("q") || store.get("quality"), level = LEVELS[chosen] ? chosen : guessLevel()
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
-  let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 52)})` }
+  let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 60)})` }
   const [city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
   const atlas = props.signAtlas(brands), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
   addCollector(app, mesh, mats)
-  const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].slice(0, level === "low" ? 6 : 9)
+  const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
   const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
-  const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound)
+  const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound, store)
   sound.places = spots.sounds
   const transit = new Transit(app, mats, city, world, sound); crowd.transit = transit
   let talk = null, ear = null
@@ -67,15 +67,32 @@ async function main() {
   function sit(bench, slot) { stopTalk(); bench.taken[slot] = hero; hero.bench = bench; hero.slot = slot; hero.sitting = new Sitting(bench, SEATS[slot], avatar.rig, hero.walker) }
   function rise() { hero.sitting?.rise() }
   function stopTalk(bye = false) { if (talk) { talk.end(bye); talk = null; ui.say(null); avatar.rig.rest() } }
+  // Riding along in a trolleybus or bus.
+  function board(d) { stopTalk(); hero.aboard = { v: d.v, back: !!d.q.back, x: d.q.centre, from: [hero.x, hero.z], u: 0, stop: d.v.drive.stop }; sound.step(1); eye.look(0, 0) }
+  function alight(spot) {
+    const { v } = hero.aboard, door = v.doors.filter((q) => q.w > 0 && q.back === hero.aboard.back).sort((a, b) => Math.abs(a.centre - hero.aboard.x) - Math.abs(b.centre - hero.aboard.x))[0], [x, z] = spot || v.drive.place(door.centre, 2.3, door.back), p = world.nearestFree(x, z, 0.35)
+    hero.walker = new Walker(world, p.x, p.z, v.drive.yaw - Math.PI / 2); hero.aboard = null; avatar.hideHead(false); avatar.rig.transition(0.01); for (const f of avatar.rig.feet) f.locked = false; eye.snap(hero.walker.yaw); sound.step(1.5)
+  }
+  function ridden(dt, ay) {
+    const a = hero.aboard, d = a.v.drive, yaw = a.back ? d.yaw2 : d.yaw
+    a.u = Math.min(1, a.u + dt / 1.1)
+    const range = a.back ? [-6.6, -1] : [a.v.long ? -6.6 : -8.2, 1.4], along = Math.cos(eye.yaw - yaw) * ay
+    if (a.u === 1) a.x = Math.max(range[0], Math.min(range[1], a.x + along * 1.1 * dt))
+    const [ix, iz] = d.place(a.x, 0, a.back), k = a.u * a.u * (3 - 2 * a.u), x = a.from[0] + (ix - a.from[0]) * k, z = a.from[1] + (iz - a.from[1]) * k
+    Object.assign(hero.walker, { x, z, px: x, pz: z, yaw: yaw - Math.PI / 2, speed: 0 })
+    return { x, y: -0.12 + 0.36 * k, z, yaw: yaw - Math.PI / 2, speed: a.u < 1 ? 1 : Math.abs(along) * 1.1, turn: 0, inside: { yaw, v: d.v } }
+  }
   // The one thing the action key would do right now.
   function offer() {
     if (hero.boarding || hero.alight) return null
+    if (hero.aboard) { const a = hero.aboard; return a.u === 1 && a.v.drive.state === "open" && a.v.drive.open > 0.8 ? { label: "Vystúpiť", run: () => alight() } : null }
     if (hero.riding) return hero.speed < 1.5 && !hero.leaving ? { label: "Zosadnúť", run: () => { hero.leaving = true } } : hero.leaving ? null : { label: "", run: () => { hero.leaving = true } }
     if (talk) return { label: "Ukončiť rozhovor", run: () => stopTalk(true) }
     const list = [], person = crowd.nearest(hero.x, hero.z, hero.yaw, hero.sitting ? 1.9 : 2.4)
-    if (person) list.push({ d: person.d - 0.5, label: `Prihovoriť sa (${person.p.me.name})`, run: () => { talk = new Talk(person.p, crowd, hero) } })
+    if (person) list.push({ d: person.d - 0.5, label: `Prihovoriť sa (${person.p.name})`, run: () => { talk = new Talk(person.p, crowd, hero, { rode: hero.rode > crowd.time - 25, ran: hero.ran > crowd.time - 5 }) } })
     if (hero.sitting) { if (hero.sitting.seated) list.push({ d: 1.7, label: "Vstať", run: rise }) }
     else {
+      const door = transit.door(hero.x, hero.z, 1.9); if (door) list.push({ d: door.d - 1.6, label: `Nastúpiť (${door.v.line} ${door.v.goal})`, run: () => board(door) })
       const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z); if (away < 2.4) list.push({ d: away - 0.6, label: "Nasadnúť na bicykel", run: () => mount() })
       for (const b of crowd.benches) {
         if (Math.hypot(b.x - hero.x, b.z - hero.z) > 2.6) continue
@@ -86,6 +103,7 @@ async function main() {
     return list.sort((a, b) => a.d - b.d)[0] || null
   }
   function rescue() {
+    if (hero.aboard) alight()
     const p = world.nearestFree(START.x, START.z, 0.6)
     let at = p, best = 1e9
     for (const line of city.axis) for (const [x, z] of line) { const d = Math.hypot(x - hero.x, z - hero.z); if (d < best && world.free(x, z, 0.6)) { best = d; at = { x, z } } }
@@ -106,7 +124,8 @@ async function main() {
       if (input.pressed("KeyV")) { eye.first = !eye.first; eye.pos = null }
       if (input.pressed("KeyH")) { labels = !labels; document.body.classList.toggle("bare", !labels) }
       if (input.pressed("KeyR")) rescue()
-      if (input.pressed("KeyB")) { if (hero.riding) { sound.bell(); crowd.bell(hero) } else avatar.rig.gesture("wave", { mask: "right" }) }
+      if (input.pressed("KeyB")) { if (hero.riding) { sound.bell(); crowd.bell(hero) } else { avatar.rig.gesture("wave", { mask: "right" }); crowd.wave(hero) } }
+      if (talk) { for (let i = 0; i < 4; i++) if (input.pressed(`Digit${i + 1}`) || input.pressed(`Numpad${i + 1}`)) talk?.choose(i); if (input.pressed("KeyT")) setTimeout(() => $("words").focus()) }
       if (input.pressed("KeyM")) setSound(sound.muted)
     }
     let subject, body
@@ -116,6 +135,9 @@ async function main() {
       ui.say(line)
       if (talk.over || Math.hypot(q.x - hero.x, q.z - hero.z) > 4.5 || (go && !hero.sitting)) stopTalk(talk.over)
     }
+    ui.converse(talk)
+    if (hero.riding) hero.rode = crowd.time; else if (hero.speed > 3) hero.ran = crowd.time
+    if (hero.aboard && hero.aboard.v.drive.lane.length - hero.aboard.v.drive.s < 34) { alight(); ui.title("Konečná", "ďalej už mapa nesiaha") }
     if (hero.boarding && !hero.riding) {
       const m = hero.boarding
       if (go && m.stage === "walk") { hero.boarding = null; hero.walker = new Walker(world, hero.walker.x, hero.walker.z, hero.walker.yaw) }
@@ -152,7 +174,8 @@ async function main() {
         if (was !== hero.sitting.stage) { if (hero.sitting.stage === "down") hero.creak = 0.75; if (hero.sitting.stage === "up") sound.cloth() }
         if (hero.creak > 0 && (hero.creak -= dt) <= 0) { sound.cloth(); sound.creak() }
         if (hero.sitting.stage === "done") { hero.bench.taken[hero.slot] = null; hero.sitting = hero.bench = null; const p = hero.walker, n = world.free(p.x, p.z, 0.3) ? p : world.nearestFree(p.x, p.z, 0.3), v = p.speed; hero.walker = new Walker(world, n.x, n.z, p.yaw); hero.walker.speed = v }
-      } else {
+      } else if (hero.aboard) body = ridden(dt, ay)
+      else {
         // Directions are relative to the camera.
         const sx = Math.sin(eye.yaw), sz = Math.cos(eye.yaw), w = hero.walker
         body = w.step(dt, { x: sx * ay - sz * ax, z: sz * ay + sx * ax, run: input.on("ShiftLeft", "ShiftRight") })
@@ -161,9 +184,10 @@ async function main() {
       const glance = talk ? wrap(Math.atan2(talk.p.walker.x - body.x, talk.p.walker.z - body.z) - body.yaw) : wrap(eye.yaw - body.yaw)
       hero.gy = (hero.gy ?? 0) + (height(body.x, body.z) - (hero.gy ?? 0)) * (1 - Math.exp(-dt * 11))
       const line = talk?.heroLine
-      body = { ...body, y: hero.gy, lookYaw: Math.abs(glance) < 1.9 ? glance * 0.75 : 0, lookPitch: talk ? 0 : eye.pitch * 0.5, still: !!hero.sitting }
+      body = { ...body, y: body.inside ? body.y : hero.gy, lookYaw: Math.abs(glance) < 1.9 ? glance * 0.75 : 0, lookPitch: talk ? 0 : eye.pitch * 0.5, still: !!hero.sitting }
       if (talk && !body.sit && body.speed < 0.1) { body.talking = line ? 1 : 0; body.listening = !line }
       else if (talk && body.sit) { if (line) avatar.rig.gesture("talk", { mask: "right", loop: true, weight: 0.8 }); else avatar.rig.rest() }
+      if (hero.aboard) avatar.hideHead(true)
       subject = { ...body, riding: false, lean: 0, seated: !!body.sit, talking: !!talk }
       const b = hero.bike; b.step(0, { gas: 0, brake: 1, steer: 0 })
       bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true)
@@ -172,14 +196,14 @@ async function main() {
     hero.x = subject.x; hero.z = subject.z; hero.yaw = subject.yaw; hero.speed = subject.speed
     avatar.update(dt, body)
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
-    transit.update(dt, hero, crowd.list)
+    crowd.eye = ear; transit.update(dt, hero, crowd.list)
     crowd.update(dt, hero, talk?.p)
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
     const face = talk && view.camera.getPosition().distance(talk.p.avatar.bones["Bip01 Head"].getPosition())
     spots.forest.update(view.camera.getPosition(), view.level === "low" ? 0.5 : 1)
-    view.shoot(dt, eye.first && !talk ? null : subject, face || 0)
+    view.shoot(dt, (eye.first && !talk) || hero.aboard ? null : subject, face || 0)
     if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
@@ -191,7 +215,7 @@ async function main() {
   const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   $("start").addEventListener("click", begin)
-  addEventListener("keydown", (e) => { if (e.code === "Enter" && !playing) begin(); if (e.code === "Escape") $("menu").classList.toggle("on") })
+  addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin(); if (e.code === "Escape") $("menu").classList.toggle("on") })
   $("gear").addEventListener("click", () => $("menu").classList.toggle("on")); $("close").addEventListener("click", () => $("menu").classList.remove("on"))
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })

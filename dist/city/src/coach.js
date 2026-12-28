@@ -151,6 +151,20 @@ function cabin(kit, x0, x1, { axles, doors, rows, seed = 1 }) {
   for (const [x, z] of doors.map((d) => [d - 0.82, 0.86])) { m.slat([x, 1.15, z], [x, 1.5, z], [0.07, 0, 0], [0, 0, 0.15], [0.95, 0.6, 0.08], 0.02) }
 }
 // Texts are painted on a canvas by the caller; rows of the sheet from the top, u from left to right.
+// Panels, ceiling and lights that are only seen from inside.
+function lining(kit, x0, x1, doors, axles, { nose = 0, tail = false } = {}) {
+  const m = kit.get("inside"), wall = [0.66, 0.67, 0.68], sky = [0.86, 0.86, 0.84], sill = [0.2, 0.2, 0.21]
+  const box = (a, b, y0, y1, s, z0, z1, c) => m.box(a, y0, min(s * z0, s * z1), b, y1, max(s * z0, s * z1), c)
+  for (const s of [-1, 1]) {
+    let a = x0; const cuts = (s > 0 ? doors.map((d) => [d, 0.68]) : []).concat(axles.map((d) => [d, 0.75])).sort((p, q) => p[0] - q[0])
+    for (const [d, w] of [...cuts, [null]]) { const b = d === null ? x1 : d - w; if (b - a > 0.05) { box(a, b, 0.36, 1.12, s, 1.195, 1.215, wall); box(a, b, 1.1, 1.135, s, 1.17, 1.225, sill) } if (d !== null) a = d + w }
+    box(x0, x1, 2.44, 2.75, s, 1.16, 1.18, sky); box(x0, x1, 2.6, 2.75, s, 0.98, 1.17, sky)
+  }
+  const down = (a, b, z0, z1, y, c, mat = m) => mat.quad([a, y, z0], [b, y, z0], [b, y, z1], [a, y, z1], c)
+  down(x0, x1 + nose, -1.2, 1.2, 2.74, sky); for (const z of [-0.62, 0.62]) for (let x = x0 + 0.3; x < x1 - 0.9; x += 1.25) down(x, x + 1, z - 0.06, z + 0.06, 2.735, [1, 1, 1], kit.get("light"))
+  if (nose) { m.box(x1 + nose - 0.03, 2.4, -1.05, x1 + nose, 2.76, 1.05, sill); m.box(x1, 2.36, -1.15, x1 + nose, 2.4, 1.15, sill) }
+  if (tail) m.box(x0, 0.36, -1.19, x0 + 0.03, 1.5, 1.19, wall)
+}
 export const TEXT = { front: [0, 0.25, 1], side: [0.25, 0.25, 1], back: [0.5, 0.25, 0.28], number: [0.5, 0.25, 0.3, 0.3], label: [0.5, 0.25, 0.4, 0.6], plate: [0.75, 0.25, 0.4], signs: [0.75, 0.25, 0.4, 0.45] }
 function text(m, name, a, b, c, d) { const [top, h, w, x = 0] = TEXT[name], lo = 1 - top - h + 0.004, hi = 1 - top - 0.004; m.quad(a, b, c, d, [1, 1, 1], [[x, lo], [x + w, lo], [x + w, hi], [x, hi]]) }
 
@@ -242,6 +256,7 @@ export function front(long, number = 0) {
   else { hump(top, -5.6, -2.2, 0.85, 3.05, 3.32, [0.9, 0.9, 0.9], 0.3); hump(top, -8.7, -6.6, 0.9, 3.05, 3.24, RED, 0.3); for (let k = 0; k < 9; k++) kit.get("gloss").box(-5.1 + k * 0.28, 3.32, -0.5, -4.98 + k * 0.28, 3.332, 0.5, TRIM) }
   const rows = [...pairs([[-0.02, -1], [-1.35, -1], [-2.1, -1], [-4.55, -1], [-4.6, 1], [-1.3, 1]]), ...pairs([[-5.9, -1], [-5.9, 1], [0, 1]], -1, 0.42)].concat(long ? pairs([[-6.75, -1]]) : pairs([[-6.6, -1], [-7.5, -1], [-8.4, -1], [-8.5, 1]]))
   cabin(kit, end + 0.02, 1.2, { axles, doors, rows: rows.filter(([x, z]) => !(z > 0 && doors.some((d) => abs(x - d) < 0.95))), seed: 3 + number })
+  lining(kit, end + 0.03, 2.05, doors, axles, { nose: 0.3, tail: !long })
   const m = kit.get("inside")
   // Driver's place on the left.
   m.box(0.95, 0.37, -1.2, 1.0, 2.3, -0.35, [0.3, 0.31, 0.33]); m.box(0.95, 0.31, -1.15, 2.35, 0.36, 1.15, [0.2, 0.2, 0.22]); m.box(2.12, 0.37, -1.12, 2.5, 1.12, 0.3, [0.13, 0.13, 0.14]); m.slat([2.05, 1.06, -0.72], [2.35, 1.2, -0.72], [0, 0.05, 0], [0, 0, 0.7], [0.1, 0.1, 0.11], 0.02)
@@ -270,6 +285,7 @@ export function rear(number = 0) {
   for (const s of [-1, 1]) { g.bar([-7.45, 3.42, s * 1.0], [-6.9, 3.42, s * 0.9], 0.014, 0.014, 6, rack); g.bar([-6.9, 3.42, s * 0.9], [-6.9, 3.1, s * 0.8], 0.014, 0.014, 6, rack); g.bar([-7.42, 3.42, s * 0.3], [-7.35, 3.1, s * 0.2], 0.016, 0.016, 6, rack) }
   g.bar([-7.45, 3.42, -1], [-7.45, 3.42, 1], 0.016, 0.016, 7, rack)
   cabin(kit, x0 + 0.02, x1, { axles, doors, rows: [...pairs([[-1.35, -1], [-2.15, -1], [-5.6, -1], [-6.4, -1], [-7.0, -1]]), ...pairs([[-4.2, -1], [-4.2, 1]], 1, 0.42), ...pairs([[-3.4, -1]], -1)], seed: 11 + number })
+  lining(kit, x0 + 0.03, x1, doors, axles, { tail: true })
   for (const y of [1.2]) { const z = -(wide(y) + 0.005); text(kit.get("texts"), "number", [-0.75, y, z], [-1.05, y, z], [-1.05, y + 0.16, z], [-0.75, y + 0.16, z]) }
   return { mesh: kit.mesh, doors, axles }
 }

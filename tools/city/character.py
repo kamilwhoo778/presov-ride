@@ -38,6 +38,7 @@ CLIPS = {
     "listen": ("static", "m_gestic_listen_accept_01", "idle"), "flisten": ("static", "f_gestic_listen_accept_01", "idle"),
     "laugh": ("static", "m_gestic_laugh_low", "idle"), "flaugh": ("static", "f_gestic_laugh_low", "idle"),
     "phone": ("static", "m_cell_phone_talk_01", "idle"), "text": ("static", "m_cell_phone_textmessage", "idle"), "ftext": ("static", "f_cell_phone_textmessage", "idle"),
+    "shrug": ("static", "m_gestic_shrug_01", "act"), "fshrug": ("static", "f_gestic_shrug_01", "act"),
     "wave": ("static", "m_wave_01", "act"), "fwave": ("static", "f_wave_01", "act"),
     "sprint": ("xy", "m_run_fast_01", "loop"), "fjog": ("xy", "f_run_slow_01", "loop"), "frun": ("xy", "f_run_neutral_01", "loop"),
     "fstroll": ("xy", "f_walk_stroll_01", "loop"),

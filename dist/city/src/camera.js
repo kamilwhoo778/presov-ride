@@ -12,6 +12,13 @@ export class Eye {
   update(dt, s, glance) {
     this.time += dt; this.idle += dt
     this.back = mix(this.back, glance ? 1 : 0, damp(dt, 9))
+    if (s.inside) {
+      // Standing in a vehicle: the view turns with it.
+      this.yaw = wrap(this.yaw + wrap(s.inside.yaw - (this.with ?? s.inside.yaw))); this.with = s.inside.yaw
+      const c = this.entity.camera; c.nearClip = 0.08; this.fov = mix(this.fov, 66, damp(dt, 4)); c.fov = this.fov; this.pos = this.target = null
+      this.entity.setPosition(s.x, s.y + 1.64 + Math.sin(this.time * 9) * 0.0016 * s.inside.v, s.z); this.aim(this.yaw + this.back * Math.PI, this.pitch, 0); return
+    }
+    this.with = undefined
     const cam = this.entity.camera, first = s.riding && this.first && !s.still, wide = Math.min(1, s.speed / 9)
     let fov = first ? 66 + wide * 7 : 52 + wide * 7
     if (innerWidth < innerHeight) fov += 12

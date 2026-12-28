@@ -79,6 +79,19 @@ float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 
   return mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.5) * cloudShade();
 }
 `
+// Clothes of passers-by are dyed per person: rgb tint and a turn of the hue. Skin is recognised by its colour and left alone.
+const TONE = `
+uniform vec4 uTone;
+void getAlbedo() {
+  dAlbedo = material_diffuse.rgb;
+  #ifdef STD_DIFFUSE_TEXTURE
+    vec3 c = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL};
+    float top = max(c.r, 1e-3), skin = smoothstep(0.12, 0.3, (c.r - c.g) / top) * smoothstep(0.02, 0.1, (c.g - c.b) / top) * smoothstep(0.1, 0.22, c.r);
+    vec3 axis = vec3(0.57735), dyed = c * cos(uTone.w) + cross(axis, c) * sin(uTone.w) + axis * dot(axis, c) * (1.0 - cos(uTone.w));
+    dAlbedo *= mix(max(dyed, 0.0) * uTone.rgb, c, skin);
+  #endif
+}
+`
 // Large-scale variation hides tiling; walls pick up grime near the pavement and rain streaks below ledges.
 const WEATHER = `
 uniform sampler2D uNoise;
@@ -447,6 +460,7 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return max((dot(n, -l) + 0.22) /
   float rim = pow(1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0), 3.0);
   ret += albedo * vec3(0.9, 0.42, 0.28) * rim * lum * 0.35;`))
       }
+      if (part === "body" && !hero) { this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
       if (part === "body" && hero) {
         // Woven cloth catches light at grazing angles.
         m.useSheen = true
