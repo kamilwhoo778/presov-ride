@@ -13,6 +13,7 @@ LAT, LON = 48.9983, 21.2396
 KX, KZ = 111320 * math.cos(math.radians(LAT)), 111200
 elements = json.load(open(sys.argv[1]))["elements"]
 overrides = json.load(open(sys.argv[2]))
+overrides["fronts"] = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fronts.json"))) # houses drawn from photographs
 nodes = {e["id"]: e for e in elements if e["type"] == "node"}
 ways = {e["id"]: e for e in elements if e["type"] == "way"}
 
@@ -130,6 +131,7 @@ for index, (osm, t, poly) in enumerate(sources):
         entry["roof"], entry["rc"] = overrides["roofs"][str(osm)]
     if entry["nr"]:
         entry.update({k: v for k, v in overrides["hlavna"].get(nr, {}).items() if k not in ("roof", "rc") or "rc" not in entry})
+    entry.update(overrides["fronts"].get(entry["nr"] or str(osm), {}))
     signs = [(n, k) for n, k, p in shops if shapes[index].distance(p) < 1.5]
     if signs:
         entry["shops"] = signs[:5]

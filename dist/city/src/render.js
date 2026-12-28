@@ -32,20 +32,20 @@ export class View {
     this.device = app.graphicsDevice
     const scene = app.scene
     scene.ambientLight = new pc.Color(0, 0, 0)
-    scene.exposure = 0.8
-    scene.skyboxIntensity = 0.86
+    scene.exposure = 0.6
+    scene.skyboxIntensity = 2.25
     this.camera = new pc.Entity("camera")
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.9, 0.77), intensity: 5.4, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.965, 0.905), intensity: 2.8, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
     app.root.addChild(this.sun)
     this.frame = new pc.CameraFrame(app, this.camera.camera)
     const f = this.frame
-    f.rendering.toneMapping = pc.TONEMAP_ACES2
+    f.rendering.toneMapping = pc.TONEMAP_NEUTRAL
     f.bloom.intensity = 0.02
     f.bloom.blurLevel = 14
     f.vignette.intensity = 0.14
@@ -65,7 +65,7 @@ export class View {
     // Light shafts: sunlight caught by the evening haze between the shadows of houses and trees.
     const v = f.volumetricFog
     Object.assign(v, { light: this.sun, density: 0.008, heightBase: 0, heightFalloff: 0.045, extinction: 0.25, anisotropy: 0.72, intensity: 0.7, ambientIntensity: 0, maxDistance: 160, scale: 0.5 })
-    v.tint = new pc.Color(1, 0.86, 0.68)
+    v.tint = new pc.Color(1, 0.92, 0.8)
     this.film = new Film(this.device); f.addEffect(this.film)
     this.turns = new Turns(this.sun.light)
     f.enabled = true
@@ -113,9 +113,9 @@ export class View {
   }
   // The eye gets used to the light: slowly in the dark, quickly in the sun. seen: { room, sunlit, towards }.
   adapt(dt, { room = 1, sunlit = 1, towards = 0 }) {
-    const want = room * (1.18 - 0.18 * sunlit) * (1 - 0.14 * towards), k = 1 - Math.exp(-dt / (want > (this.eye ?? want) ? 1.6 : 0.6))
+    const want = room * (1.5 - 0.5 * sunlit) * (1 - 0.14 * towards), k = 1 - Math.exp(-dt / (want > (this.eye ?? want) ? 1.6 : 0.6))
     this.eye = (this.eye ?? want) + (want - (this.eye ?? want)) * k
-    this.app.scene.exposure = 0.8 * this.eye
+    this.app.scene.exposure = 0.6 * this.eye
   }
   // Holds sixty frames a second: the resolution gives way first, in small steps, and comes back when there is room.
   pace(dt) {
@@ -142,7 +142,7 @@ export class View {
     env.addressV = pc.ADDRESS_CLAMP_TO_EDGE
     const source = pc.EnvLighting.generateLightingSource(env)
     this.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source)
-    this.app.scene.skyboxIntensity = 0.82
+    this.app.scene.skyboxIntensity = 2.25
     // The engine's own sky is replaced by the photograph below.
     source.destroy()
     this.app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = false
@@ -161,7 +161,7 @@ export class View {
           vec3 d = normalize(vDir);
           float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963;
           vec2 uv = vec2(atan(-d.x, d.z) / 6.2831853 + 0.5, clamp(1.0 - e, 0.0005, 0.9995));
-          vec3 c = pow(textureLod(uSky, uv, 0.0).rgb, vec3(2.6)) * uTone.x;
+          vec3 c = pow(textureLod(uSky, uv, 0.0).rgb, vec3(2.3)) * uTone.x * 1.2;
           c = max(mix(vec3(dot(c, vec3(0.25, 0.65, 0.1))), c, uTone.y), 0.0);
           float s = max(dot(d, uSun), 0.0);
           c += vec3(1.0, 0.72, 0.42) * (0.25 * pow(s, 24.0) + 1.2 * pow(s, 400.0) + 30.0 * smoothstep(0.99985, 0.99995, s));

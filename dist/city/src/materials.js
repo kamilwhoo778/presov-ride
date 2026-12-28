@@ -49,11 +49,12 @@ vec3 modifyAmbient(vec3 ambient, vec3 n) {
   // Walls look half at the sky and half at the ground; corners near the pavement get the least of both.
   float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
   dOpen = mix(1.0, open, 0.85);
+  ambient = mix(vec3(dot(ambient, vec3(0.3, 0.59, 0.11))), ambient, 0.5); // clouds and pale walls whiten the light of a blue sky
   vec3 sky = ambient * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
-  vec3 glow = vec3(0.92, 0.80, 0.66) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 0.95);
+  vec3 glow = vec3(0.92, 0.80, 0.66) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 1.25);
   float in_ = town.a * uRoomGlow.a;
   dOpen = mix(dOpen, 0.25, in_);
-  return mix(sky + glow, uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
+  return mix(sky + glow, 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
 }
 float getReflectionOcclusion() { return dOpen; }
 `
@@ -222,9 +223,9 @@ const SETS = {
   sculpt: ["plaster", 0.9, 0.7, 0.75, [0.3, 0.35, 0.15, 0], [1, 1, 1]],
   tiles: ["tiles", 2.3, 1, 0.7, [0.6, 0.4, 0.2, 0], [1.05, 0.95, 0.9]],
   slate: ["slate", 2, 1, 0.8, [0.4, 0.4, 0, 0], [1, 1, 1]],
-  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.5, 0.2, 0], [1, 1, 1]],
+  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.5, 0.2, 0], [0.94, 1.01, 1.06]], // the scan is warm, the paint on it should not be
   stone: ["granite", 1.8, 0.5, 0.8, [0.4, 0.6, 0.35, 0], [1, 1, 1]],
-  masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [1, 1, 1]],
+  masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [0.92, 0.98, 1.2]],
   wood: ["wood", 1.6, 0.6, 0.9, [0.2, 0.4, 0, 0], [1, 1, 1]],
   slabbed: ["travertine", 2.4, 0.9, 0.7, [0.25, 0.4, 0.22, 0], [1, 1, 1]],
   timber: ["oak", 2.2, 0.8, 0.75, [0.25, 0.25, 0.12, 0], [1, 1, 1]],
@@ -433,7 +434,7 @@ void getEmission() {
   room(name, { set, metres = 2, pattern = "", turn = 0, sun = false, back = false, relief = 0 } = {}) {
     if (this.map.has(name)) return this.map.get(name)
     const m = new pc.StandardMaterial(), t = set && this.tex[`${set}_diff`]
-    m.name = name; m.diffuse.set(sun ? 4 : 0, sun ? 4 : 0, sun ? 4 : 0); m.specular.set(0, 0, 0); m.useMetalness = false
+    m.name = name; m.diffuse.set(sun ? 6.5 : 0, sun ? 6.5 : 0, sun ? 6.5 : 0); m.specular.set(0, 0, 0); m.useMetalness = false
     m.emissive.set(1, 1, 1); m.emissiveVertexColor = true; m.vertexColorGamma = true; if (sun) m.diffuseVertexColor = true
     m.useSkybox = false; m.useLighting = sun; m.useFog = false; m.gloss = 0.2; if (back) m.cull = pc.CULLFACE_NONE
     if (sun) this.chunk(m, "ambientModifierPS", "vec3 modifyAmbient(vec3 ambient, vec3 n) { return vec3(0.0); }\nfloat getReflectionOcclusion() { return 0.0; }\n")
@@ -457,7 +458,7 @@ void getEmission() {
   vec3 bump = vec3(0.0, 0.0, 1.0);
   ${t && relief ? `bump = texture2D(uRoomNor, q * uRoom.x).xyz * 2.0 - 1.0; c *= 1.0 + ${relief.toFixed(2)} * (bump.x * 0.5 + bump.y * 0.8);` : ""}
   ${pattern}
-  dEmission = c * mix(0.32, 1.0, uWithin);
+  dEmission = c * mix(0.4, 1.5, uWithin);
 }`))
     if (t) m.setParameter("uRoomMap", t)
     if (t && relief) m.setParameter("uRoomNor", this.tex[`${set}_nor`])
@@ -558,13 +559,13 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
         m.bumpiness = part === "head" ? 0.85 : 1.1
       }
       // Films hold a white board under a face in the shade: people get a little more of the light from the sky.
-      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(sky + glow,", "return 1.4 * mix(sky + glow,"))
+      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(sky + glow,", "return 1.12 * mix(sky + glow,"))
       if (part === "head") {
         // The scans are bright; in the evening sun skin has to keep its colour instead of burning out.
         m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)
         // Skin: light bleeds past the terminator, red furthest.
         this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 0.85 : 0.72} * max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 1.1 : 0.98} * max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
         this.chunk(m, "combinePS", pc.ShaderChunks.get(d, pc.SHADERLANGUAGE_GLSL).get("combinePS").replace("ret += albedo * dDiffuseLight;", `
   float lum = dot(dDiffuseLight, vec3(0.33));
   float band = exp(-pow((lum - 0.75) * 1.5, 2.0));
@@ -573,7 +574,7 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 0.85 : 0.72} * m
   ret += albedo * vec3(0.9, 0.42, 0.28) * rim * lum * 0.35;`))
       }
       if (part === "body" && !hero) {
-        this.chunk(m, "lightDiffuseLambertPS", "float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return 0.72 * max(dot(n, -l), 0.0); }"); this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
+        this.chunk(m, "lightDiffuseLambertPS", "float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return 0.98 * max(dot(n, -l), 0.0); }"); this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
       if (part === "body" && hero) {
         // Woven cloth catches light at grazing angles.
         m.useSheen = true

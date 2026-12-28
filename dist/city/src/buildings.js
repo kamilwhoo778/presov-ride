@@ -41,7 +41,7 @@ function building(b, out, options) {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
   out.at(cx, cz)
   if ((landmarks[b.nr] || landmarks[b.id])?.(b, ring, faces, out, options)) return
-  const s = describe(b), edges = ring.map((a, i) => ({ f: new Frame(a, ring[(i + 1) % ring.length]), kind: faces[i] })).filter((e) => e.f.w > 0.05)
+  const s = describe(b), edges = ring.map((a, i) => ({ f: new Frame(a, ring[(i + 1) % ring.length]), kind: i === b.fi ? 2 : faces[i], i })).filter((e) => e.f.w > 0.05)
   if (b.small) { s.levels = 1; s.gh = 2.7 }
   const H = eaves(s) - (b.small ? 0.3 : 0); b.top = H
   s.width = Math.max(...edges.map((e) => (e.kind === 2 ? e.f.w : 0)))
@@ -51,9 +51,17 @@ function building(b, out, options) {
   const depth = (p) => (front.a[0] - p[0]) * front.n[0] + (front.a[1] - p[1]) * front.n[1]
   const D = Math.max(...ring.map(depth))
   const roof = roofProfile(b, s, D, H, fronts.length > 0)
-  for (const { f, kind } of edges) {
+  for (const { f, kind, i } of edges) {
     s.way = opening(b, f)
-    if (kind === 2) streetFront(f, out, s, options.sign)
+    const main = b.fi === undefined || i === b.fi
+    // One plot can hold two houses that look different.
+    if (kind === 2 && main && b.parts) {
+      let from = 0
+      b.parts.forEach((q, k) => {
+        const g = new Frame(f.p(from * f.w, 0, 0).filter((_, j) => j !== 1), f.p(q.to * f.w, 0, 0).filter((_, j) => j !== 1)), n = b.parts.length
+        streetFront(g, out, Object.assign(describe({ ...b, ...q, id: b.id + k, shops: (b.shops || []).filter((_, j) => j % n === k) }), { gh: s.gh, uh: s.uh, levels: s.levels, width: g.w, way: opening(b, g) }), options.sign); from = q.to
+      })
+    } else if (kind === 2) streetFront(f, out, main ? s : { ...s, gf: null }, options.sign)
     else plainWall(f, out, s, H, kind === 1 && !b.small)
     // Wall above the eaves up to the roof line.
     const a = [f.a[0], f.a[1]], q = [a[0] + f.u[0] * f.w, a[1] + f.u[1] * f.w], da = depth(a), dq = depth(q), cuts = [0, 1]
@@ -90,7 +98,7 @@ function building(b, out, options) {
   }
   const ridge = roof[1][0]
   if (fronts.length && front.w > 5) {
-    if (b.dormers || (s.r() < 0.35 && !b.attic)) {
+    if (b.dormers || (!b.gf && s.r() < 0.35 && !b.attic)) {
       const n = b.dormers || Math.max(1, Math.round(front.w / 6))
       for (let i = 0; i < n; i++) dormer(front, out, ((i + 0.5) / n) * front.w, H, slope, s, mat, tint)
     } else for (let i = 0; i < 2; i++) if (s.r() < 0.5) {

@@ -190,7 +190,7 @@ export function describe(b) {
     r, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
@@ -199,11 +199,12 @@ export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
 export function streetFront(f, out, s, sign) {
   const { r, wall, trim, gh, uh, levels } = s, m = out.get("plaster"), w = f.w, H = eaves(s)
   if (w < 1.4) { f.rect(m, 0, w, 0, H, 0, wall); cornice(f, out, 0, w, H, trim, false); return }
+  if (s.gf) return measured(f, out, s, sign, H)
   const own = s.bays && w > s.width * 0.8, n = Math.max(1, own ? s.bays : Math.round(w / s.bay)), bw = w / n
   const way = s.way, taken = (i) => way && i * (w / n) < way.u1 + 0.3 && (i + 1) * (w / n) > way.u0 - 0.3
   let gate = s.gate ?? (w > 7 ? (r() < 0.5 ? 0 : n - 1) : -1), shops = s.shops.slice()
   let trading = shops.length ? trade(shops[0][1]) : 7
-  const ground = s.ground, stone = shade(mix(wall, [0.55, 0.53, 0.5], 0.75), 0.85)
+  const ground = s.ground, stone = shade(mix(wall, [0.6, 0.58, 0.55], 0.75), 1.3)
   if (way) { gate = -1; const l = Array.from({ length: n }, (_, i) => i).filter(taken); if (l.length) archway(f, out, l[0] * bw, (l[l.length - 1] + 1) * bw, gh, way, ground, trim) }
   for (let i = 0; i < n; i++) {
     const a = i * bw, b = a + bw, c = (a + b) / 2
@@ -276,6 +277,95 @@ export function streetFront(f, out, s, sign) {
   if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
   // Downpipe at one side.
   const u = r() < 0.5 ? 0.12 : w - 0.12
+  out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
+}
+// A front written down from a photograph: every opening has its own kind, place and width.
+// gf: [kind, centre 0..1, width m, arch?]; G gate, g plain gate, D door, E arched door, S shop window, T shop down to the ground, A arched shop window, W window, a arched window.
+const OPENINGS = {
+  G: { v0: 0.02, v1: (gh) => Math.min(gh - 0.5, 3.35), arch: 0.55 }, g: { v0: 0.02, v1: (gh) => Math.min(gh - 0.7, 2.95), arch: 0 },
+  D: { v0: 0.02, v1: (gh) => gh - 1.02, arch: 0 }, E: { v0: 0.02, v1: (gh) => gh - 0.92, arch: 0.8 }, T: { v0: 0.05, v1: (gh) => gh - 1.02, arch: 0 },
+  S: { v0: 0.55, v1: (gh) => gh - 1.02, arch: 0 }, A: { v0: 0.5, v1: (gh) => gh - 0.92, arch: 0.7 }, W: { v0: 1.05, v1: () => 2.8, arch: 0 }, a: { v0: 1.05, v1: () => 2.85, arch: 0.8 },
+}
+// Splits a wall into cells, one per opening, meeting half way between neighbours.
+function cells(list, w) {
+  list.sort((a, b) => a.u0 - b.u0)
+  for (let i = 1; i < list.length; i++) if (list[i].u0 < list[i - 1].u1 + 0.24) { const m = (list[i].u0 + list[i - 1].u1) / 2; list[i - 1].u1 = m - 0.12; list[i].u0 = m + 0.12 }
+  return list.filter((o) => o.u1 - o.u0 > 0.3).map((o, i, l) => ({ o, a: i ? (l[i - 1].u1 + o.u0) / 2 : 0, b: i < l.length - 1 ? (o.u1 + l[i + 1].u0) / 2 : w }))
+}
+function relief(f, m, c, v, w, h, col) {
+  f.block(m, c - w / 2, c + w / 2, v, v + h, 0, 0.035, col)
+  f.block(m, c - w / 2 + 0.07, c + w / 2 - 0.07, v + 0.06, v + h - 0.06, 0.035, 0.036, shade(col, 0.82), false)
+  const disc = (u, y, r, d) => f.prism(m, Array.from({ length: 10 }, (_, i) => [u + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r]), 0.03, d, col)
+  disc(c, v + h / 2, h * 0.3, 0.09); for (const k of [-1, 1]) { disc(c + k * w * 0.24, v + h * 0.5, h * 0.17, 0.075); disc(c + k * w * 0.37, v + h * 0.42, h * 0.12, 0.065) }
+}
+function measured(f, out, s, sign, H) {
+  const { r, wall, trim, gh, uh, levels, ground } = s, m = out.get("plaster"), w = f.w, way = s.way, shops = s.shops.slice(), stone = shade(mix(wall, [0.6, 0.58, 0.55], 0.75), 1.3)
+  let trading = shops.length ? trade(shops[0][1]) : 7
+  const clear = (u0, u1) => ({ u0: Math.max(0.16, u0), u1: Math.min(w - 0.16, u1) })
+  const low = s.gf.map(([kind, c, wide, arch]) => { const k = OPENINGS[kind]; return { ...clear(c * w - wide / 2, c * w + wide / 2), kind, v0: k.v0, v1: k.v1(gh), arch: arch ?? k.arch } }).filter((o) => !way || o.u1 < way.u0 - 0.2 || o.u0 > way.u1 + 0.2)
+  if (way) low.push({ u0: way.u0, u1: way.u1, way })
+  for (const { o, a, b } of cells(low, w)) {
+    const c = (o.u0 + o.u1) / 2, wide = o.u1 - o.u0
+    if (o.way) { archway(f, out, a, b, gh, way, ground, trim); continue }
+    if (o.arch) o.arch = Math.min(o.arch, (1.7 * (o.v1 - o.v0)) / wide)
+    const gate = o.kind === "G" || o.kind === "g", window = o.kind === "W" || o.kind === "a", top = pierced(f, m, a, b, 0, gh, o, gate ? 0.42 : window ? 0.2 : 0.28, ground)
+    if (gate) { door(f, out, o, top, -0.4, s.wood, r); surround(f, m, o, top, trim, o.kind === "G" ? "key" : "none", false) }
+    else if (window) { glazing(f, out, o, top, -0.18, s.frame, r); surround(f, m, o, top, trim, "none") }
+    else {
+      const slim = o.kind === "D" || o.kind === "E", shop = shops.length && wide > 1.25 ? shops.shift() : null, col = s.gfr || (s.frame[0] > 0.6 ? DARK : s.frame)
+      if (shop) trading = trade(shop[1])
+      glazing(f, out, o, top, -0.25, col, r, { shop: true, kind: trading, t: slim ? 0.11 : 0.08, parts: Math.max(1, Math.round(wide / 1.05)), cross: slim || o.kind === "T" ? 0.78 : 0 })
+      if (o.v0 < 0.1) f.block(out.get("paint"), o.u0 + 0.1, o.u1 - 0.1, 0.02, slim ? 0.5 : 0.3, -0.25, -0.2, col)
+      surround(f, m, o, top, trim, "none", o.v0 > 0.4)
+      if (shop && sign) {
+        const uv = sign(shop[0], shop[1]), W = Math.min(Math.max(1.7, wide * 1.04), 2.9, (b - a) * 0.96), h2 = W / 6, k = Math.min(Math.max(c, W / 2 + 0.1), w - W / 2 - 0.1)
+        f.block(out.get("paint"), k - W / 2 - 0.04, k + W / 2 + 0.04, gh - 0.84, gh - 0.78 + h2, 0, 0.07, DARK)
+        f.rect(out.get("sign"), k - W / 2, k + W / 2, gh - 0.81, gh - 0.81 + h2, 0.075, [1, 1, 1], uv)
+      }
+    }
+    if (o.v0 > 0.4) f.block(out.get("stone"), a, b, 0, 0.45, 0, 0.05, stone, false)
+    else { f.block(out.get("stone"), a, o.u0 - 0.13, 0, 0.45, 0, 0.05, stone, false); f.block(out.get("stone"), o.u1 + 0.13, b, 0, 0.45, 0, 0.05, stone, false) }
+    if (s.rusticated) for (let v = 0.78; v < gh - 0.2; v += 0.42) for (const [p, q] of [[a, o.u0 - 0.16], [o.u1 + 0.16, b]]) if (q - p > 0.08) f.rect(m, p, q, v, v + 0.03, 0.004, shade(ground, 0.62))
+  }
+  for (let k = 1; k < levels; k++) {
+    const v0 = gh + (k - 1) * uh, v1 = k === levels - 1 ? H : v0 + uh, tall = k === 1 ? s.ut || 1.95 : levels === 2 ? 1.9 : Math.min(s.ut || 1.6, 1.6)
+    const row = ((k > 1 && s.up2) || s.up).map((q) => { const [c, wide] = Array.isArray(q) ? q : [q, s.uw || Math.min(1.12, (w / s.up.length) * 0.5)]; return { ...clear(c * w - wide / 2, c * w + wide / 2), v0: v0 + 0.85, v1: v0 + 0.85 + Math.min(tall, v1 - v0 - 1.3), arch: k === 1 ? s.arch1 ?? 0 : 0 } })
+    for (const { o, a, b } of cells(row, w)) {
+      const c = (o.u0 + o.u1) / 2, wide = o.u1 - o.u0, top = pierced(f, m, a, b, v0, v1, o, 0.2, wall)
+      glazing(f, out, o, top, -0.17, s.frame, r, { parts: Math.max(2, Math.round(wide / 0.72)) })
+      surround(f, m, o, top, trim, k === 1 ? s.ped : s.top)
+      if (s.pan && k === 1 && v1 - o.v1 > 1.05) relief(f, m, c, o.v1 + (s.ped === "none" || s.ped === "key" ? 0.24 : 0.42), wide + 0.2, 0.36, trim)
+      if (s.garden) flowers(f, out, o.u0 - 0.1, o.u1 + 0.1, o.v0, 0.02, [0.82, 0.2, 0.42], r)
+      if (s.jul) { const iron = out.get("metal"); f.block(iron, o.u0 - 0.06, o.u1 + 0.06, o.v0 + 0.7, o.v0 + 0.74, 0.13, 0.17, DARK); f.block(iron, o.u0 - 0.06, o.u1 + 0.06, o.v0 + 0.1, o.v0 + 0.13, 0.13, 0.17, DARK); for (let u = o.u0 - 0.04; u < o.u1 + 0.05; u += 0.11) f.block(iron, u, u + 0.016, o.v0 + 0.1, o.v0 + 0.7, 0.14, 0.156, DARK, false) }
+      if (s.rustu) for (let v = v0 + 0.55; v < v1 - 0.6; v += 0.4) for (const [p, q] of [[a, o.u0 - 0.28], [o.u1 + 0.28, b]]) if (q - p > 0.08) f.rect(m, p, q, v, v + 0.028, 0.004, shade(wall, 0.66))
+    }
+  }
+  f.block(m, 0, w, gh - 0.1, gh + 0.04, 0, 0.1, trim)
+  f.block(m, 0, w, gh + 0.04, gh + 0.14, 0, 0.16, trim)
+  if (s.band && levels > 2) f.block(m, 0, w, gh + uh - 0.02, gh + uh + 0.12, 0, 0.09, trim)
+  for (const p of s.pls || []) {
+    const u = Math.min(w - 0.44, Math.max(0.02, p * w - 0.2))
+    f.block(m, u, u + 0.4, gh + 0.14, H - 0.5, 0, 0.07, trim); f.block(m, u - 0.02, u + 0.42, gh + 0.14, gh + 0.42, 0.07, 0.11, trim)
+    f.block(m, Math.max(0, u - 0.05), Math.min(w, u + 0.45), H - 0.78, H - 0.5, 0, 0.13, trim); f.block(m, u + 0.09, u + 0.31, gh + 0.7, H - 1, 0.07, 0.072, shade(trim, 0.9), false)
+  }
+  if (s.quo) for (let v = gh + 0.2, k = 0; v < H - 0.7; v += 0.36, k++) { const q = k % 2 ? 0.34 : 0.5; f.block(m, 0, q, v, v + 0.32, 0, 0.03, trim); f.block(m, w - q, w, v, v + 0.32, 0, 0.03, trim) }
+  if (s.niche) {
+    const c = s.niche * w, v = gh + 0.85, n = outline(c - 0.3, c + 0.3, v + 1.9, 1), p = f.p(c, 0, 0.12), dark = shade(wall, 0.62), bronze = [0.34, 0.25, 0.2]
+    f.fan(m, [[c - 0.3, v + 0.25], [c + 0.3, v + 0.25], ...n.slice().reverse()], 0.012, dark)
+    m.lathe(p[0], v - 0.05, p[2], [[0, 0], [0.09, 0.05], [0.12, 0.16], [0.24, 0.3], [0.26, 0.36], [0, 0.37]], 12, trim)
+    m.lathe(p[0], v + 0.32, p[2], [[0.17, 0], [0.19, 0.1], [0.15, 0.45], [0.13, 0.62], [0.17, 0.8], [0.18, 0.95], [0.07, 1.06], [0.055, 1.1], [0.09, 1.16], [0.095, 1.24], [0.06, 1.33], [0, 1.35]], 12, bronze)
+  }
+  for (const p of s.coat || []) {
+    const c = p * w, v = gh + 1.75
+    f.prism(m, [[-0.3, 0.5], [-0.36, 0.2], [-0.28, -0.25], [0, -0.55], [0.28, -0.25], [0.36, 0.2], [0.3, 0.5]].map(([x, y]) => [c + x, v + y]), 0, 0.07, trim)
+    f.prism(m, Array.from({ length: 12 }, (_, i) => [c + Math.cos(i * 0.5236) * 0.19, v + Math.sin(i * 0.5236) * 0.27]), 0.07, 0.12, shade(trim, 0.92))
+    for (const [x, y, q] of [[0, 0.62, 0.15], [-0.4, 0.42, 0.1], [0.4, 0.42, 0.1], [-0.42, -0.15, 0.09], [0.42, -0.15, 0.09], [0, -0.68, 0.1]]) f.prism(m, Array.from({ length: 8 }, (_, i) => [c + x + Math.cos(i * 0.785) * q, v + y + Math.sin(i * 0.785) * q]), 0, 0.09, trim)
+  }
+  if (s.balc) balcony(f, out, s.balc[1] * w, s.balc[2] * w, gh + (s.balc[0] - 1) * uh + 0.72, trim)
+  if (s.ori) oriel(f, out, s.ori * w, Math.min(w * 0.32, 2.3), gh + 0.35, Math.min(H - 0.55, gh + 3.35), wall, trim, s.frame, r)
+  cornice(f, out, 0, w, H, trim, true)
+  if (s.attic) (ATTICS[s.attic] || attic)(f, out, w, H, wall, trim)
+  const u = r() < 0.5 ? 0.09 : w - 0.09
   out.get("metal").bar(f.p(u, 0.1, 0.12), f.p(u, H - 0.3, 0.12), 0.05, 0.05, 7, shade([0.45, 0.36, 0.3], 0.9))
 }
 // Bay window on a tapering base, three glazed sides and a small sheet roof.
@@ -371,7 +461,27 @@ function wave(f, out, w, H, wall, trim) {
   f.block(m, 0.3 * w, 0.7 * w, H + 0.62, H + 0.76, 0.03, 0.14, trim)
   for (const u of [0.1, 0.9]) { const c = [], n = 14; for (let i = 0; i < n; i++) c.push([u * w + Math.cos((i / n) * 6.283) * 0.34, H + 0.75 + Math.sin((i / n) * 6.283) * 0.24]); f.prism(m, c, 0.03, 0.09, trim); f.fan(out.get("glass"), c.map(([a, b]) => [u * w + (a - u * w) * 0.7, H + 0.75 + (b - H - 0.75) * 0.7]), 0.1, [0.1, 0.1, 0.1]) }
 }
-const ATTICS = { crown, arc: broad, wave, baroque: attic }
+// The parapet of Hlavná 46: a jutting ledge on brackets, paired columns, two shells, a small gable between raised ends.
+function volute(f, out, w, H, wall, trim) {
+  const m = out.get("plaster"), n = Math.max(5, Math.round(w / 1.2)), q = w / n, D = 0.62, y = H + 0.75, pink = shade(trim, 0.97)
+  for (let i = 0; i <= n; i++) { const c = Math.min(w - 0.12, Math.max(0.12, i * q)); f.prism(m, [[c - 0.11, H - 0.55], [c + 0.11, H - 0.55], [c + 0.11, H + 0.1], [c - 0.11, H + 0.1]], 0, 0.3, pink); f.block(m, c - 0.11, c + 0.11, H - 0.2, H + 0.1, 0.3, 0.52, pink) }
+  for (let i = 0; i < n; i++) {
+    const top = outline(i * q + 0.11, (i + 1) * q - 0.11, H + 0.42, 0.9)
+    f.rect(m, i * q, i * q + 0.11, H + 0.1, y, D, wall); f.rect(m, (i + 1) * q - 0.11, (i + 1) * q, H + 0.1, y, D, wall)
+    for (let k = 0; k < top.length - 1; k++) { const [a, b] = [top[k], top[k + 1]]; m.quad(f.p(a[0], a[1], D), f.p(b[0], b[1], D), f.p(b[0], y, D), f.p(a[0], y, D), wall); m.quad(f.p(a[0], a[1], 0), f.p(b[0], b[1], 0), f.p(b[0], b[1], D), f.p(a[0], a[1], D), shade(wall, 0.8)) }
+  }
+  f.block(m, 0, w, y, y + 0.14, -0.3, D + 0.12, trim)
+  const Y = y + 0.14, e = [[0, 2.35], [0.05, 2.3], [0.17, 1.75], [0.24, 1.6], [0.3, 1.36], [0.36, 1.6], [0.4, 1.8], [0.5, 2.4]], line = [...e, ...e.slice(0, -1).reverse().map(([u, v]) => [1 - u, v])].map(([u, v]) => [u * w, Y + v])
+  for (let i = 0; i < line.length - 1; i++) {
+    const [a, b] = [line[i], line[i + 1]], z = D - 0.1
+    m.quad(f.p(a[0], Y, z), f.p(b[0], Y, z), f.p(...b, z), f.p(...a, z), wall); m.quad(f.p(b[0], Y, -0.1), f.p(a[0], Y, -0.1), f.p(...a, -0.1), f.p(...b, -0.1), wall)
+    m.quad(f.p(a[0], a[1] - 0.14, z + 0.12), f.p(b[0], b[1] - 0.14, z + 0.12), f.p(...b, z + 0.12), f.p(...a, z + 0.12), pink); m.quad(f.p(...a, z + 0.12), f.p(...b, z + 0.12), f.p(...b, -0.1), f.p(...a, -0.1), pink)
+  }
+  for (const [u, h] of [[0.05, 1.95], [0.17, 1.4], [0.4, 1.4], [0.6, 1.4], [0.83, 1.4], [0.95, 1.95]]) { const p = f.p(u * w, 0, D); m.lathe(p[0], Y, p[2], [[0.17, 0], [0.17, 0.12], [0.12, 0.17], [0.125, 0.5], [0.105, h - 0.2], [0.17, h - 0.1], [0.17, h], [0, h]], 12, pink) }
+  for (const u of [0.285, 0.715]) for (let k = 0; k < 7; k++) { const a = 0.35 + k * 0.407, c = u * w, v = Y + 0.6; f.prism(m, [[c, v - 0.03], [c + Math.cos(a - 0.17) * 0.42, v + Math.sin(a - 0.17) * 0.42], [c + Math.cos(a + 0.17) * 0.42, v + Math.sin(a + 0.17) * 0.42]], D - 0.1, D - 0.02 + (k % 2) * 0.03, pink) }
+  f.block(m, 0.46 * w, 0.54 * w, Y + 0.2, Y + 1.3, D - 0.1, D - 0.02, pink)
+}
+const ATTICS = { volute, crown, arc: broad, wave, baroque: attic }
 // Side and rear walls: flush windows, no mouldings.
 export function plainWall(f, out, s, H, windows = true) {
   const m = out.get("plaster"), col = mix(s.wall, [0.7, 0.67, 0.6], 0.35)
