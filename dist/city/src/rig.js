@@ -363,11 +363,19 @@ export class Rig {
     if (m < 1) r = { ...r, seat, bend: lerp(0.06, r.bend, over) + arc * 0.42, look: r.look * sit }
     this.root.q = r.q
     this.pose.p = [0, 0, 0]
-    this.additive = [["Bip01 Spine", 0, r.bend, 0], ["Bip01 Spine1", 0, r.bend * 0.55, 0], ["Bip01 Spine2", r.steer * 0.12, r.bend * 0.4, 0], ["Bip01 Neck", r.look * 0.3, -r.bend * 0.7, 0], ["Bip01 Head", r.look * 0.5, -r.bend * 0.75, -r.lean * 0.4]]
-    this.extra = {}
-    for (const [b, y, x, z] of this.additive) this.extra[this.at[b]] = qmul(qaxis(0, 1, 0, y), qmul(qaxis(1, 0, 0, x), qaxis(0, 0, 1, z)))
     this.root.p = r.seat
-    for (let i = 0; i < this.parent.length; i++) this.bone(i)
+    // The back leans and turns until both hands can hold the bar with the elbows still a little bent.
+    let bend = r.bend, twist = r.steer * 0.12
+    for (let pass = 0; ; pass++) {
+      this.additive = [["Bip01 Spine", twist * 0.5, bend, 0], ["Bip01 Spine1", twist * 0.5, bend * 0.55, 0], ["Bip01 Spine2", twist, bend * 0.4, 0], ["Bip01 Neck", r.look * 0.3 - twist, -bend * 0.7, 0], ["Bip01 Head", r.look * 0.5 - twist, -bend * 0.75, -r.lean * 0.4]]
+      this.extra = {}
+      for (const [b, y, x, z] of this.additive) this.extra[this.at[b]] = qmul(qaxis(0, 1, 0, y), qmul(qaxis(1, 0, 0, x), qaxis(0, 0, 1, z)))
+      for (let i = 0; i < this.parent.length; i++) this.bone(i)
+      if (pass === 4) break
+      const [l, q] = ARMS.map((arm, k) => hypot(...sub(r.grips[k], this.world[this.at[arm[0]]].p)) - (hypot(...this.offset[this.at[arm[1]]]) + hypot(...this.offset[this.at[arm[2]]])) * 0.965)
+      const on = m < 1 ? over : 1
+      bend = clamp(bend + max(-0.02, (max(l, 0) + max(q, 0)) * 0.95) * on, 0, 0.62); twist = clamp(twist - (l - q) * 0.75 * on, -0.45, 0.45)
+    }
     const forward = qrot(r.q, [0, 0, 1]), up = qrot(r.q, [0, 1, 0]), side = qrot(r.q, [1, 0, 0])
     const down = r.down || 0, foot = r.pedals.map((p) => p)
     let toe = 0
@@ -395,7 +403,7 @@ export class Rig {
       const hand = this.world[this.at[arm[2]]], free = k && this.over ? 1 - smooth(this.over.w) : 1, w = free * (m < 1 ? smooth(k ? (m - 0.06) / 0.3 : m / 0.2) : 1), q = qmul(r.hands, this.handRest(k))
       if (w < 0.001) return
       this.reach(arm, r.grips[k].map((v, i) => lerp(hand.p[i], v, w)), add(mul(up, -0.55), add(mul(side, 0.75 * s), mul(forward, -0.35))), w > 0.999 ? q : qnlerp(hand.q, q, w))
-      this.curl(k ? "R" : "L", w)
+      this.curl(k ? "R" : "L", w); this.thumb(k ? "R" : "L", w)
     })
   }
   // Stretch an arm towards something far away, index finger out. body.point: [x, z] in the world.
@@ -423,7 +431,7 @@ export class Rig {
   // Hand on a grip: palm down, fingers forward. Hand bones point along local X with the palm facing local -Z side.
   handRest(k) {
     const s = k ? -1 : 1
-    return qmul(qaxis(1, 0, 0, 0.22), qaxis(0, 1, 0, -PI / 2 + 0.25 * s))
+    return qmul(qaxis(1, 0, 0, 0.22), qaxis(0, 1, 0, -PI / 2 + 0.42 * s))
   }
   curl(side, w = 1, first = 1) {
     for (let f = first; f < 5; f++) for (const [suffix, a] of [["", 0.75], ["1", 1.15], ["2", 0.8]]) {
@@ -433,6 +441,18 @@ export class Rig {
       this.world[i].q = qmul(p.q, w > 0.999 ? qaxis(0, 0, 1, -a) : qnlerp(this.pose.q[i], qaxis(0, 0, 1, -a), w))
       this.world[i].p = add(p.p, qrot(p.q, this.offset[i]))
     }
+  }
+  // The thumb goes around the bar from the other side.
+  thumb(side, w) {
+    const h = this.world[this.at[`Bip01 ${side} Hand`]].q, x = qrot(h, [1, 0, 0]), palm = qrot(h, [0, -1, 0]), z = qrot(h, [0, 0, 1]), ids = ["0", "01", "02"].map((n) => this.at[`Bip01 ${side} Finger${n}`])
+    if (ids.some((i) => i === undefined)) return
+    let out = 0
+    ids.forEach((i, n) => {
+      const b = this.world[i], p = this.world[this.parent[i]]; b.q = qmul(p.q, this.pose.q[i]); b.p = add(p.p, qrot(p.q, this.offset[i]))
+      const now = unit(qrot(b.q, ids[n + 1] === undefined ? [1, 0, 0] : this.offset[ids[n + 1]])); if (!n) out = Math.sign(dot(now, z)) || 1
+      const want = unit(add(mul(x, [0.7, 0.75, 0.6][n]), add(mul(palm, [0.75, 0.8, 0.8][n]), mul(z, out * [0.45, 0.05, -0.35][n]))))
+      b.q = qmul(qbetween(now, unit(add(mul(now, 1 - w), mul(want, w)))), b.q)
+    })
   }
   // Local rotations for the scene graph.
   locals(apply) {
