@@ -1,5 +1,5 @@
 // Burgher-house façades: walls with real openings, frames, sills, pediments, shopfronts and cornices.
-import { random, raise } from "./geometry.js"
+import { random, raise, light } from "./geometry.js"
 import { archway } from "./passages.js"
 
 import { PARAPETS } from "./attics.js"
@@ -17,8 +17,9 @@ export class Frame {
     this.w = Math.hypot(b[0] - a[0], b[1] - a[1])
     this.u = [(b[0] - a[0]) / this.w, (b[1] - a[1]) / this.w]
     this.n = [-this.u[1], this.u[0]]
+    this.light = light.open(a, b, this.u, this.n, this.w)
   }
-  p(u, v, d = 0) { return [this.a[0] + this.u[0] * u + this.n[0] * d, v, this.a[1] + this.u[1] * u + this.n[1] * d] }
+  p(u, v, d = 0) { light.now = this.light; return [this.a[0] + this.u[0] * u + this.n[0] * d, v, this.a[1] + this.u[1] * u + this.n[1] * d] }
   rect(m, u0, u1, v0, v1, d, col, uvs) {
     if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return
     m.quad(this.p(u0, v0, d), this.p(u1, v0, d), this.p(u1, v1, d), this.p(u0, v1, d), col, uvs || [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [this.n[0], 0, this.n[1]])

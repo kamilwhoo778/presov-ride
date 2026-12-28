@@ -1,5 +1,5 @@
 // City geometry from map data: walls, roofs, ground. Landmarks add their own models.
-import { Collector, triangulate, clipBand, counterClockwise, normalOf, raise } from "./geometry.js"
+import { Collector, triangulate, clipBand, counterClockwise, normalOf, raise, light } from "./geometry.js"
 import { Frame, describe, eaves, streetFront, plainWall, cornice, shade, mix, rgb } from "./facade.js"
 import { landmarks } from "./landmarks.js"
 import { lift, inPark } from "./terrain.js"
@@ -24,6 +24,7 @@ export function buildCity(city, options = {}) {
     building(b, out, options)
     raise.y = 0
   }
+  light.now = null
   ground(city, out)
   if (options.world) park(out, options.world, options.sculpture)
   square(out, options.world)
@@ -39,7 +40,7 @@ function building(b, out, options) {
     faces = faces.map((_, i) => b.f[(2 * n - 2 - i) % n])
   }
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
-  out.at(cx, cz)
+  out.at(cx, cz); light.now = null
   if ((landmarks[b.nr] || landmarks[b.id])?.(b, ring, faces, out, options)) return
   const s = describe(b), edges = ring.map((a, i) => ({ f: new Frame(a, ring[(i + 1) % ring.length]), kind: i === b.fi ? 2 : faces[i], i })).filter((e) => e.f.w > 0.05)
   if (b.small) { s.levels = 1; s.gh = 2.7 }
@@ -75,7 +76,7 @@ function building(b, out, options) {
     }
   }
   const slate = b.roof === "slate", mat = slate ? "slate" : b.roof === "sheet" ? "sheet" : "tiles", tint = b.rc ? rgb(b.rc) : slate ? [1, 1, 1] : TILE[Math.floor(s.r() * TILE.length)]
-  const m = out.get(mat)
+  const m = out.get(mat); light.now = null
   for (const t of triangulate(ring, b.h))
     for (let i = 0; i < roof.length - 1; i++) {
       const [d0, h0] = roof[i], [d1, h1] = roof[i + 1], poly = clipBand(t, depth, i ? d0 : -1e3, i === roof.length - 2 ? 1e3 : d1)

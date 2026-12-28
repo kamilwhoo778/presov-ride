@@ -33,7 +33,7 @@ export class View {
     this.device = app.graphicsDevice
     const scene = app.scene
     scene.ambientLight = new pc.Color(0, 0, 0)
-    scene.exposure = 0.6
+    scene.exposure = 0.78
     scene.skyboxIntensity = 2.25
     this.camera = new pc.Entity("camera")
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
@@ -116,9 +116,9 @@ export class View {
   }
   // The eye gets used to the light: slowly in the dark, quickly in the sun. seen: { room, sunlit, towards }.
   adapt(dt, { room = 1, sunlit = 1, towards = 0 }) {
-    const want = room * (1.5 - 0.5 * sunlit) * (1 - 0.14 * towards), k = 1 - Math.exp(-dt / (want > (this.eye ?? want) ? 1.6 : 0.6))
+    const want = room * (1.4 - 0.4 * sunlit) * (1 - 0.14 * towards), k = 1 - Math.exp(-dt / (want > (this.eye ?? want) ? 1.6 : 0.6))
     this.eye = (this.eye ?? want) + (want - (this.eye ?? want)) * k
-    this.app.scene.exposure = 0.6 * this.eye
+    this.app.scene.exposure = 0.78 * this.eye
   }
   // Holds sixty frames a second: the resolution gives way first, in small steps, and comes back when there is room.
   pace(dt) {
@@ -199,6 +199,7 @@ export function toMesh(device, m) {
   for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) dir[i * 4 + a] = Math.round(Math.max(-1, Math.min(1, m.normal[i * 3 + a])) * k)
   mesh.setVertexStream(pc.SEMANTIC_NORMAL, dir, 4, n, LITE ? pc.TYPE_INT8 : pc.TYPE_INT16, true)
   mesh.setUvs(0, uv)
+  mesh.setVertexStream(pc.SEMANTIC_TEXCOORD1, m.lit, 2, n, pc.TYPE_UINT16, true)
   mesh.setColors32(col)
   mesh.setIndices(n > 65535 ? m.index : new Uint16Array(m.index))
   mesh.update(pc.PRIMITIVE_TRIANGLES)

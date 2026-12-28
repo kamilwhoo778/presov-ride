@@ -2,7 +2,7 @@
 import * as pc from "../lib/playcanvas.min.mjs"
 import { buildCity } from "./buildings.js"
 import { World } from "./collision.js"
-import { Collector } from "./geometry.js"
+import { Collector, light } from "./geometry.js"
 import { Materials } from "./materials.js"
 import { createApp, View, addCollector, addInstances, Forest, guessLevel, LEVELS } from "./render.js"
 import * as props from "./props.js"
@@ -39,12 +39,13 @@ async function main() {
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
   let done = 0; const step = () => { done++; $("bar").style.transform = `scaleX(${Math.min(1, done / 60)})` }
   const [malls, city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/novum.json"), json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const rays = await json("./data/light.json"); light.load(rays)
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
   const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), words = letters(LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, art: words.art, world, sculpture })
   mats.printed("letters", words.canvas, { cut: true })
   mats.signs(atlas.canvas)
   const sight = (app.sight = new Sight(city)); sight.camera = view.camera.camera.camera
-  const town = bounce(city); mats.town(town); let shine = 1
+  const town = bounce(city); mats.town(town); await mats.light("./assets/tex/light.webp", rays); let shine = 1
   addCollector(app, mesh, mats)
   const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
