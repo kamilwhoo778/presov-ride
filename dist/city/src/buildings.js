@@ -6,6 +6,7 @@ import { lift, inPark } from "./terrain.js"
 import { park } from "./park.js"
 import { square, theatre } from "./south.js"
 import { shell as novum } from "./novum.js"
+import { opening, inside } from "./passages.js"
 Object.assign(landmarks, { 82142672: theatre, 82412536: novum })
 
 const TILE = [[1, 1, 1], [0.92, 0.88, 0.86], [1.05, 0.98, 0.92], [0.82, 0.76, 0.74]].map((c) => c.map((v) => Math.min(1, v)))
@@ -16,7 +17,7 @@ export function buildCity(city, options = {}) {
     let front = null, wide = 0
     b.f.forEach((k, i) => { const p = b.r[i], q = b.r[(i + 1) % b.r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (k === 2 && l > wide) { wide = l; front = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] } })
     const up = front ? lift(b.r, front) : 0
-    if (up > 0.02) { const r = counterClockwise(b.r), m = out.at(...b.r[0]).get("plaster"); r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05) m.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], up, q[1]], [p[0], up, p[1]], [0.5, 0.48, 0.44]) }) }
+    if (up > 0.02) { const r = counterClockwise(b.r), m = out.at(...b.r[0]).get("plaster"); r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05 && !(b.ways && (opening(b, new Frame(p, q), up)?.v ?? 0) < -0.05)) m.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], up, q[1]], [p[0], up, p[1]], [0.5, 0.48, 0.44]) }) }
     raise.y = up
     building(b, out, options)
     raise.y = 0
@@ -48,6 +49,7 @@ function building(b, out, options) {
   const D = Math.max(...ring.map(depth))
   const roof = roofProfile(b, s, D, H, fronts.length > 0)
   for (const { f, kind } of edges) {
+    s.way = opening(b, f)
     if (kind === 2) streetFront(f, out, s, options.sign)
     else plainWall(f, out, s, H, kind === 1 && !b.small)
     // Wall above the eaves up to the roof line.
@@ -73,6 +75,7 @@ function building(b, out, options) {
         if (n) m.tri(p3[0].p, p3[k].p, p3[k + 1].p, n[1] < 0 ? n.map((v) => -v) : n, [p3[0].uv, p3[k].uv, p3[k + 1].uv], tint)
       }
     }
+  inside(b, out, s.wall)
   if (b.small) return
   // Overhanging eaves, gutter, dormers and chimneys on the street side.
   const slope = (roof[1][1] - roof[0][1]) / (roof[1][0] - roof[0][0]), len = Math.hypot(1, slope), zinc = [0.42, 0.35, 0.3]

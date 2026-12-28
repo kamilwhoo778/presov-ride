@@ -2,6 +2,7 @@
 import { within } from "./rooms.js"
 import { inside } from "./geometry.js"
 import { raised } from "./terrain.js"
+import { passages } from "./passages.js"
 
 const CELL = 6
 const key = (i, j) => i * 100003 + j
@@ -30,6 +31,7 @@ export class World {
       p.box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
     }
     this.road = city.ground?.road || []
+    for (const [room, b] of passages(city)) this.addRoom(room, b)
   }
   cells(x0, z0, x1, z1, f) {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
@@ -74,7 +76,7 @@ export class World {
       if (depth > 1e-6 && (!best || depth > best.depth)) best = { depth, x: d ? ex / d : 1, z: d ? ez / d : 0 }
     } }
     if (!this.level) look(this.grid.get(cell))
-    for (const m of this.rooms) if (m.near(x, z, 1)) look((this.closed ? m.shut : m.walls[this.level])?.get(cell))
+    for (const m of this.rooms) if (m.near(x, z, 1)) look((this.closed && !m.open ? m.shut : m.walls[this.level])?.get(cell))
     if (this.level) return best
     // Vehicles: boxes that move, given by centre, heading and half sizes.
     for (const m of this.movers) {
@@ -87,7 +89,7 @@ export class World {
   }
   insideBuilding(x, z) {
     if (this.level) return this.roomAt(x, z) ? null : this.rooms[0]?.house || null
-    for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z) && (this.closed || !b.room?.has(x, z, 0))) return b
+    for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z) && ((this.closed && !b.room?.open) || !b.room?.has(x, z, 0))) return b
     return null
   }
   inBounds(x, z) { return !this.bounds.length || this.bounds.some((b) => inside(b.r, x, z) && !b.h?.some((h) => inside(h, x, z))) }
@@ -130,7 +132,7 @@ export class World {
     return max
   }
   height(x, z) {
-    if (!this.closed) for (const r of this.rooms) if (r.view(x, z, this.level)) return r.height(x, z, this.level)
+    for (const r of this.rooms) if ((r.open || !this.closed) && r.view(x, z, this.level)) return r.height(x, z, this.level)
     for (const p of this.road)
       if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inside(p.r, x, z) && !p.h.some((h) => inside(h, x, z))) return -0.12
     return raised(x, z)

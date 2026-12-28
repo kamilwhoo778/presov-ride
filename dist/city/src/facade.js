@@ -1,5 +1,6 @@
 // Burgher-house façades: walls with real openings, frames, sills, pediments, shopfronts and cornices.
 import { random, raise } from "./geometry.js"
+import { archway } from "./passages.js"
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export const shade = (c, k) => c.map((v) => Math.max(0, Math.min(1, v * k)))
@@ -199,13 +200,16 @@ export function streetFront(f, out, s, sign) {
   const { r, wall, trim, gh, uh, levels } = s, m = out.get("plaster"), w = f.w, H = eaves(s)
   if (w < 1.4) { f.rect(m, 0, w, 0, H, 0, wall); cornice(f, out, 0, w, H, trim, false); return }
   const own = s.bays && w > s.width * 0.8, n = Math.max(1, own ? s.bays : Math.round(w / s.bay)), bw = w / n
-  const gate = s.gate ?? (w > 7 ? (r() < 0.5 ? 0 : n - 1) : -1), shops = s.shops.slice()
+  const way = s.way, taken = (i) => way && i * (w / n) < way.u1 + 0.3 && (i + 1) * (w / n) > way.u0 - 0.3
+  let gate = s.gate ?? (w > 7 ? (r() < 0.5 ? 0 : n - 1) : -1), shops = s.shops.slice()
   let trading = shops.length ? trade(shops[0][1]) : 7
   const ground = s.ground, stone = shade(mix(wall, [0.55, 0.53, 0.5], 0.75), 0.85)
+  if (way) { gate = -1; const l = Array.from({ length: n }, (_, i) => i).filter(taken); if (l.length) archway(f, out, l[0] * bw, (l[l.length - 1] + 1) * bw, gh, way, ground, trim) }
   for (let i = 0; i < n; i++) {
     const a = i * bw, b = a + bw, c = (a + b) / 2
     let o, top
-    if (i === gate && bw > 2.1) {
+    if (taken(i)) o = null
+    else if (i === gate && bw > 2.1) {
       const h = Math.min(bw * 0.42, 1.35)
       o = { u0: c - h, u1: c + h, v0: 0.02, v1: Math.min(gh - 0.55, 3.25), arch: s.arch ? 0.9 : 0.55 }
       top = pierced(f, m, a, b, 0, gh, o, 0.42, ground)
@@ -243,7 +247,7 @@ export function streetFront(f, out, s, sign) {
       }
     }
     // Plinth on both sides of the opening.
-    if (o.v0 > 0.4) f.block(out.get("stone"), a, b, 0, 0.45, 0, 0.05, stone, false)
+    if (!o) { /* the way through the house */ } else if (o.v0 > 0.4) f.block(out.get("stone"), a, b, 0, 0.45, 0, 0.05, stone, false)
     else { f.block(out.get("stone"), a, o.u0 - 0.13, 0, 0.45, 0, 0.05, stone, false); f.block(out.get("stone"), o.u1 + 0.13, b, 0, 0.45, 0, 0.05, stone, false) }
     for (let k = 1; k < levels; k++) {
       const v0 = gh + (k - 1) * uh, v1 = k === levels - 1 ? H : v0 + uh, half = Math.min(0.56, bw * 0.27), tall = k === 1 ? 1.95 : levels === 2 ? 1.9 : 1.55
@@ -371,12 +375,13 @@ const ATTICS = { crown, arc: broad, wave, baroque: attic }
 // Side and rear walls: flush windows, no mouldings.
 export function plainWall(f, out, s, H, windows = true) {
   const m = out.get("plaster"), col = mix(s.wall, [0.7, 0.67, 0.6], 0.35)
-  f.rect(m, 0, f.w, 0, H, 0, col)
+  const way = s.way; if (way) { archway(f, out, 0, f.w, Math.min(H, s.gh), way, col, s.trim); f.rect(m, 0, f.w, Math.min(H, s.gh), H, 0, col) } else f.rect(m, 0, f.w, 0, H, 0, col)
   if (!windows || f.w < 3.4) return
   const n = Math.floor(f.w / 3.1), bw = f.w / n
   for (let k = 0; k < s.levels; k++) for (let i = 0; i < n; i++) {
     if (s.r() < 0.18) continue
     const c = (i + 0.5) * bw, v = k === 0 ? 1.1 : s.gh + (k - 1) * s.uh + 0.9, q = 0.5
+    if (way && k === 0 && c + q > way.u0 - 0.4 && c - q < way.u1 + 0.4) continue
     f.rect(out.get("window"), c - q, c + q, v, v + 1.5, 0.015, [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]])
   }
 }

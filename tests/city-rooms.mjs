@@ -50,4 +50,12 @@ world.level = 0; world.closed = true
 world.closed = false
 // People have places to sit and to go to.
 assert(inn.nodes.length > 120 && inn.benches.length > 40 && holy.benches.length > 10)
+// The ways through the houses of the main street can be walked and ridden from end to end.
+let ways = 0
+for (const b of city.buildings) for (const q of b.ways || []) for (const closed of [false, true]) {
+  world.closed = closed; world.level = 0; const end = q.at(q.s1 + 1.2, 0); let p = q.at(q.s0 - 1.2, 0)
+  for (let i = 0; i < 900 && Math.hypot(end[0] - p[0], end[1] - p[1]) > 0.3; i++) { const r = world.move(p[0], p[1], q.u[0] * 0.05, q.u[1] * 0.05, 0.35); p = [r.x, r.z] }
+  assert(Math.hypot(end[0] - p[0], end[1] - p[1]) < 0.6, `way through ${b.nr} ${q.name}`); ways++
+}
+world.closed = false; assert(ways === 30, `ways ${ways}`)
 console.log(`Room tests passed (${entered} shops entered)`)

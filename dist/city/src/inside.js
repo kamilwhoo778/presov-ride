@@ -41,7 +41,7 @@ export class Interiors {
   }
   // Called once per frame; returns the room the player is in.
   update(dt, hero) {
-    const here = hero.riding || hero.aboard ? null : this.world.rooms.find((r) => r.view(hero.x, hero.z, hero.level)) || null
+    const here = hero.riding || hero.aboard ? null : this.world.rooms.find((r) => !r.open && r.view(hero.x, hero.z, hero.level)) || null
     for (const q of this.list) {
       const near = q.room.near(hero.x, hero.z, this.lite ? 14 : 30)
       if (near && !q.root) this.make(q)
