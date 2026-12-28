@@ -5,7 +5,7 @@ const { hypot, max, min } = Math
 // the street; flat: width of the pavement; bank: where the slope ends, one number or one for every front point.
 class Terrace {
   constructor({ front, high, flat, bank, box, planted = false }) {
-    Object.assign(this, { front, high, flat, box, planted, steps: [], gates: [] })
+    Object.assign(this, { front, high, flat, box, planted, steps: [], gates: [], cuts: [] })
     this.banks = Array.isArray(bank) ? bank : front.map(() => bank)
     this.at = [0]; for (let i = 1; i < front.length; i++) this.at.push(this.at[i - 1] + hypot(front[i][0] - front[i - 1][0], front[i][1] - front[i - 1][1]))
     this.length = this.at[this.at.length - 1]
@@ -41,9 +41,10 @@ class Terrace {
   }
   height(s, d) {
     const h = this.level(s), b = this.bank(s)
+    if (this.cuts.some((q) => Math.abs(s - q.s) < q.w)) return 0
     return d > b || d < -14 ? 0 : d < 0 ? h * (1 + d / 14) : d <= this.flat ? h : (h * (b - d)) / (b - this.flat)
   }
-  open(s, more = 0) { return [...this.steps, ...this.gates].some((q) => Math.abs(s - q.s) < q.w + more) }
+  open(s, more = 0) { return [...this.steps, ...this.gates, ...this.cuts].some((q) => Math.abs(s - q.s) < q.w + more) }
 }
 // West: Hlavná 61-77 above the promenade, with stairs by the town hall, by the Senator house and by number 65.
 export const WEST = new Terrace({
@@ -51,6 +52,9 @@ export const WEST = new Terrace({
   high: [0, 0.5, 1.3, 1.2, 1.1, 1.05, 0.95, 0.8, 0.8, 0.45, 0.15, 0], flat: 8.4, bank: 11.6, box: [-45, 30, 95, 200],
 })
 WEST.steps = [[15.0, 99.6], [44.2, 142.4], [54.6, 157.6]].map(([x, z]) => ({ s: WEST.locate(x, z).s, w: 2.1 }))
+// The way into the arch of the town hall lies at the level of the square, between walls.
+WEST.steps.push({ s: WEST.locate(24.1, 113.5).s, w: 7.1 })
+WEST.cuts = [{ s: WEST.locate(19.9, 104.7).s, w: 2.55 }]
 // East: Hlavná 50-78 above the carriageway, behind a strip of juniper and round maples. Ramps lead to the crossings.
 export const EAST = new Terrace({
   front: [[156.59, 215.32], [148.9, 200.06], [144.96, 191.99], [141.29, 184.66], [137.39, 176.7], [134.48, 169.34], [131.46, 161.72], [125.53, 146.12], [124.14, 142.67], [122.66, 138.1], [120.11, 130.22], [117.59, 122.82], [114.67, 115.2], [108.81, 99.47], [105.3, 91.74], [102.12, 84.63], [98.66, 77.28], [92.7, 64.18]],

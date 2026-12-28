@@ -203,9 +203,9 @@ export async function loadTexture(device, url, srgb = false, options = {}) {
 // name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
 const SETS = {
   asphalt: ["asphalt", 5.5, 0.7, 0.85, [0.35, 0.4, 0, 0], [1.05, 1.08, 1.16]],
-  slabs: ["setts", 3.1, 0.8, 0.85, [0.4, 0.45, 0, 0], [1.42, 1.36, 1.5]],
-  cobble: ["cobble", 3, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.97, 0.92]],
-  setts: ["setts", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [1, 0.96, 0.9]],
+  slabs: ["setts", 3, 1, 0.85, [0.4, 0.45, 0, 0], [1.43, 1.37, 1.33]],
+  cobble: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.94, 0.96, 1]],
+  setts: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.96, 0.96, 0.98]],
   grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [0.58, 0.68, 0.54]],
   gravel: ["plaster", 1.3, 1, 0.4, [0.35, 0.45, 0, 0], [0.8, 0.77, 0.68]],
   sculpt: ["plaster", 0.9, 0.7, 0.75, [0.3, 0.35, 0.15, 0], [1, 1, 1]],

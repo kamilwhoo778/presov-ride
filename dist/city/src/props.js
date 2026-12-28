@@ -79,6 +79,7 @@ export function place(city, world) {
     const b = t.bank(s); if (t.level(s) < 0.25 || t.open(s, 0.9)) continue
     for (const d of t.planted ? [t.flat + 0.8, (t.flat + b) / 2 - 0.6, (t.flat + b) / 2 + 0.8, b - 0.7] : [t.flat + 0.75, t.flat + 1.75, b - 0.55]) { const [x, z] = t.point(s + (r() - 0.5) * 0.4, d + (r() - 0.5) * 0.3); if (r() > 0.1) add("juniper", x, z, r() * 6, 0.85 + r() * 0.35, 0, 0.62 + r() * 0.3) }
   }
+  for (const t of TERRACES) for (const q of t.cuts) for (const o of [-1, 1]) for (let d = 0; d < t.bank(q.s); d += 0.3) world.addCircle(...t.point(q.s + o * (q.w + 0.15), d), 0.17)
   for (const line of HEDGES) along(line, 0.72, (x, z, dx, dz) => { for (const o of [-0.45, 0.45]) add("hedge", x - dz * o, z + dx * o, Math.atan2(dx, dz) + (r() - 0.5) * 0.3, 0.95 + r() * 0.12, 0.35) })
   for (const t of TERRACES) for (const q of t.steps) for (const o of [-1, 1]) for (const d of [t.flat, t.flat + 1.6, t.bank(q.s)]) { const [x, z] = t.point(q.s + o * q.w, d); world.addCircle(x, z, 0.2) }
   // Surveyed trees: conifers where the map says needle-leaved, small round maples along the western pavement, lindens elsewhere.
@@ -151,7 +152,7 @@ export function place(city, world) {
 // ---- Things drawn once
 export function markings(city) {
   const m = new Mesh(), white = [0.78, 0.77, 0.72], y = -0.108, r = random(9)
-  const bar = (x, z, dx, dz, l, w) => { const nx = -dz * w / 2, nz = dx * w / 2, a = [x - dx * l / 2, z - dz * l / 2], b = [x + dx * l / 2, z + dz * l / 2]; m.quad([a[0] + nx, y, a[1] + nz], [b[0] + nx, y, b[1] + nz], [b[0] - nx, y, b[1] - nz], [a[0] - nx, y, a[1] - nz], white.map((v) => v * (0.82 + r() * 0.18)), null, [0, 1, 0]) }
+  const bar = (x, z, dx, dz, l, w) => { const nx = -dz * w / 2, nz = dx * w / 2, a = [x - dx * l / 2, z - dz * l / 2], b = [x + dx * l / 2, z + dz * l / 2]; m.quad([a[0] + nx, y, a[1] + nz], [b[0] + nx, y, b[1] + nz], [b[0] - nx, y, b[1] - nz], [a[0] - nx, y, a[1] - nz], (() => { const k = 0.82 + r() * 0.18; return white.map((v) => v * k) })(), null, [0, 1, 0]) }
   for (const [x, z, a, w] of city.crossings) { const dx = Math.cos(a), dz = Math.sin(a); for (let o = -w / 2 + 0.5; o < w / 2 - 0.2; o += 1) bar(x - dz * o, z + dx * o, dx, dz, 3, 0.5) }
   for (const q of city.roads) if (q.lanes >= 2) along(q.p, 6, (x, z, dx, dz) => { if (!near([x, z], city.crossings, 4)) bar(x, z, dx, dz, 3, 0.12) })
   return m

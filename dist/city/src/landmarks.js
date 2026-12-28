@@ -280,28 +280,4 @@ function stJohn(b, ring, faces, out) {
   return true
 }
 // Town hall: the façade generator draws the front, this adds steps, roof tower and flags.
-function townHall(b, ring, faces, out) {
-  const f = frames(ring).filter((_, i) => faces[i] === 2).sort((a, c) => c.w - a.w)[0], st = out.get("stone"), pale = [0.74, 0.71, 0.66], c = (f.w * 2.5) / 7
-  for (let k = 0; k < 6; k++) {
-    const r = 6.2 - k * 0.42, y0 = k * 0.0, y1 = 0.13 + k * 0.13, n = 18, arc = []
-    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; arc.push([c + Math.cos(a) * r, Math.sin(a) * r * 0.52]) }
-    for (let i = 0; i < n; i++) {
-      const [a, e] = [arc[i], arc[i + 1]]
-      st.quad(f.p(e[0], y0, e[1]), f.p(a[0], y0, a[1]), f.p(a[0], y1, a[1]), f.p(e[0], y1, e[1]), pale)
-      st.tri(f.p(c, y1, 0), f.p(e[0], y1, e[1]), f.p(a[0], y1, a[1]), [0, 1, 0], [[0, 0], [1, 0], [1, 1]], shade(pale, 1.08))
-    }
-  }
-  const p = f.p(f.w / 2, 0, -3.4), y = 14.2, sl = out.get("slate"), g = [0.62, 0.62, 0.66]
-  const box = square(p[0], p[2], 3.4, Math.atan2(f.u[1], f.u[0]))
-  frames(box).forEach((q) => { q.rect(out.get("plaster"), 0, q.w, y - 3, y, 0, rgb("#f1efe9")); sl.quad(q.p(-0.2, y, 0.25), q.p(q.w + 0.2, y, 0.25), q.p(q.w - 0.8, y + 3, -0.8), q.p(0.8, y + 3, -0.8), g); q.block(out.get("metal"), 0.7, q.w - 0.7, y + 3, y + 3.2, -0.8, -0.65, IRON); for (let u = 0.9; u < q.w - 0.8; u += 0.45) q.block(out.get("metal"), u, u + 0.04, y + 3.2, y + 3.75, -0.75, -0.71, IRON, false) })
-  sl.quad([box[0][0], y + 3, box[0][1]], [box[1][0], y + 3, box[1][1]], [box[2][0], y + 3, box[2][1]], [box[3][0], y + 3, box[3][1]], g)
-  out.get("copper").lathe(p[0], y + 3, p[2], [[0.7, 0], [0.7, 1.4], [0.95, 1.5], [0.6, 2.2], [0.1, 3.4]], 8, [0.2, 0.22, 0.22])
-  // Slovak and city flags over the balcony.
-  for (const [u, cols] of [[c - 0.8, [[0.92, 0.92, 0.92], [0.05, 0.13, 0.42], [0.66, 0.05, 0.07]]], [c + 0.8, [[0.92, 0.92, 0.92], [0.05, 0.22, 0.5], [0.7, 0.06, 0.08]]]]) {
-    const a = f.p(u, 6.2, 0.95), e = f.p(u, 8.6, 1.9)
-    out.get("metal").bar(a, e, 0.025, 0.02, 6, [0.8, 0.78, 0.72])
-    cols.forEach((col, i) => { const P = (k, s) => { const q = f.p(u + s * 0.12 + Math.sin(k * 2 + s * 3) * 0.05, 8.6 - i * 0.02 - k * 1.7, 1.9 - s * 0.95 + (i + 0) * 0); return q }; const w0 = i / 3, w1 = (i + 1) / 3; for (let k = 0; k < 4; k++) out.get("cloth").quad(P((k + 1) / 4, w0), P((k + 1) / 4, w1), P(k / 4, w1), P(k / 4, w0), col) })
-  }
-  return false
-}
-export const landmarks = { 141: cathedral, 143: lutheran, "1A": stJohn, 73: townHall }
+export const landmarks = { 141: cathedral, 143: lutheran, "1A": stJohn }

@@ -57,7 +57,7 @@ export function outline(u0, u1, top, arch) {
     out[0] = [u0, spring]; out[out.length - 1] = [u1, spring]
     return out
   }
-  const w = (u1 - u0) / 2, rise = w * arch, r = (w * w + rise * rise) / (2 * rise), n = arch > 0.7 ? 10 : 6, a0 = Math.asin(Math.min(1, w / r)), out = []
+  const w = (u1 - u0) / 2, rise = w * arch, r = (w * w + rise * rise) / (2 * rise), n = arch > 0.7 ? (u1 - u0 > 3 ? 22 : 12) : 6, a0 = Math.asin(Math.min(1, w / r)), out = []
   for (let i = 0; i <= n; i++) {
     const a = -a0 + (2 * a0 * i) / n
     out.push([(u0 + u1) / 2 + Math.sin(a) * r, top - r + Math.cos(a) * r])
@@ -190,7 +190,7 @@ export function describe(b) {
     r, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
@@ -375,8 +375,8 @@ const ATTICS = { crown, arc: broad, wave, baroque: attic }
 // Side and rear walls: flush windows, no mouldings.
 export function plainWall(f, out, s, H, windows = true) {
   const m = out.get("plaster"), col = mix(s.wall, [0.7, 0.67, 0.6], 0.35)
-  const way = s.way; if (way) { archway(f, out, 0, f.w, Math.min(H, s.gh), way, col, s.trim); f.rect(m, 0, f.w, Math.min(H, s.gh), H, 0, col) } else f.rect(m, 0, f.w, 0, H, 0, col)
-  if (!windows || f.w < 3.4) return
+  const way = s.way; if (way) { archway(f, out, 0, f.w, Math.min(H, s.gh), way, col, s.trim); f.rect(m, 0, f.w, Math.min(H, s.gh), H + 0.04, 0, col) } else f.rect(m, 0, f.w, 0, H + 0.04, 0, col)
+  if (!windows || f.w < 3.4 || s.blind) return
   const n = Math.floor(f.w / 3.1), bw = f.w / n
   for (let k = 0; k < s.levels; k++) for (let i = 0; i < n; i++) {
     if (s.r() < 0.18) continue

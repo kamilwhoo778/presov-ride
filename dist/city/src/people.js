@@ -3,6 +3,7 @@
 // All of them can be spoken to and notice what the player does.
 import * as pc from "../lib/playcanvas.min.mjs"
 import { onBank } from "./terrain.js"
+import { LINE } from "./florian.js"
 import { wrap } from "./rig.js"
 import { Walker } from "./player.js"
 import { Bike } from "./bike.js"
@@ -35,6 +36,12 @@ export class Crowd {
         const x = a[0] + ((b[0] - a[0]) * d) / l - ((b[1] - a[1]) / l) * o, z = a[1] + ((b[1] - a[1]) * d) / l + ((b[0] - a[0]) / l) * o
         if (!this.driven(x, z) && !onBank(x, z) && world.free(x, z, 0.7)) this.nodes.push([x, z])
       }
+    }
+    // Through the town hall and down Floriánova to the gate.
+    const lane = [[24, 102.5], [18.2, 105.4], ...LINE, [-159.9, 191.2]]
+    for (let i = 0; i < lane.length - 1; i++) {
+      const [a, b] = [lane[i], lane[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1])
+      for (let d = 0; d < l; d += 5) for (const o of [-1.5, 0.2, 1.6]) { const x = a[0] + ((b[0] - a[0]) * d - (b[1] - a[1]) * o) / l, z = a[1] + ((b[1] - a[1]) * d + (b[0] - a[0]) * o) / l; if (world.inBounds(x, z) && world.free(x, z, 0.5)) this.nodes.push([x, z]) }
     }
     // And beside the streets the trolleybuses take, as far as the last stop.
     const cells = new Set(this.nodes.map(([x, z]) => Math.round(x / 4) * 1e4 + Math.round(z / 4)))

@@ -6,13 +6,15 @@ import { lift, inPark } from "./terrain.js"
 import { park } from "./park.js"
 import { square, theatre } from "./south.js"
 import { shell as novum } from "./novum.js"
-import { opening, inside } from "./passages.js"
-Object.assign(landmarks, { 82142672: theatre, 82412536: novum })
+import { opening, inside, passages } from "./passages.js"
+import { townHall, gate, prison, street } from "./florian.js"
+Object.assign(landmarks, { 82142672: theatre, 82412536: novum, 73: townHall, 82410117: gate, 82410773: prison })
 
 const TILE = [[1, 1, 1], [0.92, 0.88, 0.86], [1.05, 0.98, 0.92], [0.82, 0.76, 0.74]].map((c) => c.map((v) => Math.min(1, v)))
 
 export function buildCity(city, options = {}) {
   const out = new Collector()
+  if (!city.florian) passages(city)
   for (const b of city.buildings) {
     let front = null, wide = 0
     b.f.forEach((k, i) => { const p = b.r[i], q = b.r[(i + 1) % b.r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (k === 2 && l > wide) { wide = l; front = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] } })
@@ -25,6 +27,7 @@ export function buildCity(city, options = {}) {
   ground(city, out)
   if (options.world) park(out, options.world, options.sculpture)
   square(out, options.world)
+  if (city.florian) street(out, options.world)
   return out
 }
 function building(b, out, options) {

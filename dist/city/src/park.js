@@ -72,8 +72,10 @@ function lawns(out) {
 function terrace(out, T_) {
   const FLAT = T_.flat, STEPS = T_.steps, LENGTH = T_.length, level = (s) => T_.level(s), point = (s, d) => T_.point(s, d)
   const y = (s, d) => 0.03 + (d < T_.bank(s) - 1e-6 ? T_.height(s, d) : 0)
-  for (let s = 0; s < LENGTH - 0.01; s += 1) {
-    const e = min(LENGTH, s + 1), BANK = T_.bank(s + 0.5), across = [-14, -7, -1, 0, FLAT / 3, (FLAT * 2) / 3, FLAT, (FLAT + BANK) / 2, BANK], gate = T_.gates.some((q) => s + 1 > q.s - q.w && s < q.s + q.w), steps = STEPS.some((q) => s + 1 > q.s - q.w && s < q.s + q.w)
+  const marks = [...Array(Math.ceil(LENGTH)).keys(), LENGTH, ...T_.cuts.flatMap((q) => [q.s - q.w, q.s + q.w])].sort((a, b) => a - b), hollow = (s) => T_.cuts.some((q) => Math.abs(s - q.s) < q.w)
+  for (let i = 0; i < marks.length - 1; i++) {
+    const s = marks[i] + 1e-4, e = marks[i + 1] - 1e-4; if (e - s < 0.01 || hollow((s + e) / 2)) continue
+    const BANK = T_.bank(s + 0.5), across = [-14, -7, -1, 0, FLAT / 3, (FLAT * 2) / 3, FLAT, (FLAT + BANK) / 2, BANK], gate = T_.gates.some((q) => e > q.s - q.w && s < q.s + q.w), steps = STEPS.some((q) => s + 1 > q.s - q.w && s < q.s + q.w)
     if (level(s) < 0.02 && level(e) < 0.02) continue
     for (let i = 0; i < across.length - 1; i++) {
       const [d0, d1] = [across[i], across[i + 1]], P = (a, b) => { const q = point(a, b); return [q[0], y(a, b), q[1]] }, c = [P(s, d0), P(e, d0), P(e, d1), P(s, d1)], slope = d0 >= FLAT, bank = slope && !gate
@@ -82,6 +84,12 @@ function terrace(out, T_) {
       m.quad(c[0], c[1], c[2], c[3], col, c.map((q) => [q[0], -q[2]]), slope ? undefined : [0, 1, 0])
     }
     for (const [d, w, h] of [[FLAT - 0.1, 0.24, 0.12], [BANK - 0.05, 0.2, 0.16]]) if (!steps && !(gate && d < BANK - 0.1)) { const A = point(s, d), B = point(e, d), C = point(e, d + w), D = point(s, d + w), y0 = y(s, d) - 0.05, y1 = y(e, d) - 0.05, m = out.get("stone"), col = [0.62, 0.6, 0.56], v = (p, q) => [p[0], q, p[1]]; m.quad(v(A, y0 + h), v(B, y1 + h), v(C, y1 + h), v(D, y0 + h), col); m.quad(v(C, y1 - 0.15), v(D, y0 - 0.15), v(D, y0 + h), v(C, y1 + h), col); m.quad(v(A, y0), v(B, y1), v(B, y1 + h), v(A, y0 + h), col) }
+  }
+  // Walls and rails beside a way that stays at the level of the street.
+  for (const q of T_.cuts) for (const k of [-1, 1]) {
+    const s = q.s + k * q.w, st = out.at(...point(s, 4)).get("stone"), iron = out.get("metal"), h = level(s) + 0.2, B = T_.bank(s), v = (a, d, y) => { const p = point(a, d); return [p[0], y, p[1]] }, col = [0.68, 0.66, 0.61], top = (d) => d <= FLAT ? h : max(0.2, h * (B - d) / (B - FLAT)), a = s, b = s + k * 0.3
+    for (const [d0, d1] of [[0, FLAT / 2], [FLAT / 2, FLAT], [FLAT, B]]) { const side = (u, g) => { const Q = [v(u, d0, 0), v(u, d1, 0), v(u, d1, top(d1)), v(u, d0, top(d0))]; g > 0 ? st.quad(...Q, col, [[d0, 0], [d1, 0], [d1, top(d1)], [d0, top(d0)]]) : st.quad(Q[1], Q[0], Q[3], Q[2], col, [[d1, 0], [d0, 0], [d0, top(d0)], [d1, top(d1)]]) }; side(a, -k); side(b, k); const t = [v(a, d0, top(d0)), v(a, d1, top(d1)), v(b, d1, top(d1)), v(b, d0, top(d0))]; k > 0 ? st.quad(t[0], t[1], t[2], t[3], col, null, [0, 1, 0]) : st.quad(t[3], t[2], t[1], t[0], col, null, [0, 1, 0]) }
+    const c = s + k * 0.15, dark = [0.05, 0.05, 0.05]; for (const y of [0.45, 0.9]) { iron.bar(v(c, 0.1, h + y), v(c, FLAT, h + y), 0.02, 0.02, 6, dark); iron.bar(v(c, FLAT, h + y), v(c, B, top(B) + y), 0.02, 0.02, 6, dark) } for (let d = 0.1; d < B; d += 1.15) iron.bar(v(c, d, top(d)), v(c, d, top(d) + 0.9), 0.018, 0.018, 6, dark)
   }
   for (const { s, w } of STEPS) {
     const BANK = T_.bank(s)

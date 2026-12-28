@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id)
 const PLACES = [
   [72.7, 118.3, 15, "Neptúnova fontána", "park na Hlavnej"], [25, 29, 34, "Konkatedrála sv. Mikuláša", "prvá zmienka v roku 1347"], [71, 20, 11, "Rákócziho palác", "Krajské múzeum"],
   [22, 122, 13, "Mestská radnica", "radnica s balkónom"], [24, -20, 20, "Evanjelický kostol", "kostol Svätej Trojice"], [-14.5, -123, 16, "Mariánske súsošie", "horná časť Hlavnej"],
-  [97, 163, 13, "Obelisk", "Hlavná ulica"], [238, 464, 34, "Katedrála sv. Jána Krstiteľa", "gréckokatolícka katedrála"],
+  [-172, 197, 17, "Floriánova brána", "posledná zachovaná mestská brána"], [-100, 160.5, 13, "Floriánova ulica", "z Hlavnej cez radnicu k mestskej bráne"], [97, 163, 13, "Obelisk", "Hlavná ulica"], [238, 464, 34, "Katedrála sv. Jána Krstiteľa", "gréckokatolícka katedrála"],
 ]
 const SCALE = 1.7, X0 = -470, Z0 = -790, W = 1080, H = 1590
 

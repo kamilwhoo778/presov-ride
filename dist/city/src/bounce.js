@@ -1,6 +1,7 @@
 // Indirect light. A map of the town seen from above tells every point how much sky the houses leave it and how much
 // warm light the sunlit ground in front of it throws back. Pure arrays; render.js hands the result to the shaders.
 import { SUN } from "./sun.js"
+import { WELLS } from "./passages.js"
 
 export const AREA = { x: -420, z: -680, w: 1024, h: 1600, cell: 2 } // metres; the texture has w / cell by h / cell points
 const W = AREA.w / AREA.cell, H = AREA.h / AREA.cell
@@ -26,6 +27,7 @@ function blur(map, r) {
 export function bounce(city) {
   const high = new Float32Array(W * H), rooms = new Float32Array(W * H), sunny = new Float32Array(W * H)
   for (const b of city.buildings) { fill(high, b.r, (b.top || b.high || 6) + (b.small ? 0 : 1.5)); if (b.nr === "141" || b.id === 82412536) fill(rooms, b.r, 1) }
+  for (const b of city.buildings) for (const q of b.ways || []) for (const [a, e] of WELLS[q.look] || []) fill(high, [q.at(a, -q.w / 2), q.at(e, -q.w / 2), q.at(e, q.w / 2), q.at(a, q.w / 2)], 0, Math.min)
   for (const [x, z, needle] of city.trees) { const r = needle ? 2.4 : 2; fill(high, [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], needle ? 5 : 3) }
   const flat = Math.hypot(SUN[0], SUN[2]), rise = (SUN[1] / flat) * AREA.cell, dx = SUN[0] / flat, dz = SUN[2] / flat
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {

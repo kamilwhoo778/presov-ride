@@ -57,5 +57,5 @@ for (const b of city.buildings) for (const q of b.ways || []) for (const closed 
   for (let i = 0; i < 900 && Math.hypot(end[0] - p[0], end[1] - p[1]) > 0.3; i++) { const r = world.move(p[0], p[1], q.u[0] * 0.05, q.u[1] * 0.05, 0.35); p = [r.x, r.z] }
   assert(Math.hypot(end[0] - p[0], end[1] - p[1]) < 0.6, `way through ${b.nr} ${q.name}`); ways++
 }
-world.closed = false; assert(ways === 30, `ways ${ways}`)
+world.closed = false; assert(ways === 32, `ways ${ways}`)
 console.log(`Room tests passed (${entered} shops entered)`)
