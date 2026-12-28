@@ -2,9 +2,10 @@
 
 Usage: python extract.py map.json facades.json out.json   (needs shapely)
 map.json: https://api.openstreetmap.org/api/0.6/map.json?bbox=21.2325,48.9915,21.2475,49.0045
+Run fronts.py on the result: it picks the wall of each photographed house that faces the street.
 Units are metres. X east, Z south, origin 48.9983 N 21.2396 E.
 """
-import json, math, sys
+import json, math, os, sys
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree

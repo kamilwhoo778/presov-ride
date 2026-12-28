@@ -87,11 +87,13 @@ export function pierced(f, m, u0, u1, v0, v1, o, depth, col, reveal = col, d = 0
 // What a shop window shows: goods, books, bar, clothes, office, white shelves, salon, nothing.
 const TRADE = [[1, /book|station|copy|religion|kiosk|music/], [2, /cafe|restaurant|bar|pub|nightclub|wine|alcohol|fast_food|ice_cream|confection|pastry|bakery|deli/], [3, /clothes|shoes|household_linen|sewing|tailor|outdoor|baby/], [4, /bank|travel|office|pawn|estate|insurance|bureau|doors|laundry/], [5, /optic|pharmacy|cosmet|chemist|jewel|perfum|health|mobile|electronics|cannabis|e-cig/], [6, /beauty|hair|massage|tattoo|clinic|doctor|dentist/]]
 export const trade = (kind) => (TRADE.find(([, re]) => re.test(kind || "")) || [0])[0]
+// Number of the house that is being built. Its windows carry it, and the rooms behind them follow from it.
+const houses = new Map(), house = { seed: 1 }, numbered = (id) => { if (!houses.has(id)) houses.set(id, houses.size + 1); return houses.get(id) }
 export function glazing(f, out, o, top, d, col, r, opt = {}) {
   const glass = out.get("glass"), paint = out.get("paint")
   // Tint varies per window: dark rooms, pale curtains.
   const k = r(), tint = opt.shop ? [Math.pow((opt.kind + 0.5) / 8, 1 / 2.2), Math.pow(Math.min(1, raise.y / 2), 1 / 2.2), 1] : k < 0.3 ? [0.75, 0.72, 0.66] : k < 0.5 ? [0.5, 0.46, 0.4] : [0.2, 0.22, 0.24]
-  f.fan(glass, [[o.u0, o.v0], [o.u1, o.v0], ...top.slice().reverse()], d, tint, (u, v) => [(u - o.u0) / (o.u1 - o.u0), (v - o.v0) / (o.v1 - o.v0)])
+  f.fan(glass, [[o.u0, o.v0], [o.u1, o.v0], ...top.slice().reverse()], d, tint, (u) => [2 + house.seed + (Math.max(-3.9, (opt.shop ? 0 : o.v0 - 0.85) + raise.y) + 4) / 64, u])
   const t = opt.t || 0.07, z = d + 0.035, lo = top[0][1], w = o.u1 - o.u0
   f.block(paint, o.u0, o.u0 + t, o.v0, lo, d, z, col)
   f.block(paint, o.u1 - t, o.u1, o.v0, lo, d, z, col)
@@ -183,11 +185,11 @@ export function balcony(f, out, u0, u1, v, trim) {
 }
 
 export function describe(b) {
-  const r = random(b.id), s = b.style || {}
+  const r = random(b.id), s = b.style || {}, seed = (house.seed = numbered(b.id))
   const levels = b.levels || (b.nr ? (r() < 0.8 ? 2 : 3) : 2)
   const wall = rgb(b.c || PALETTE[Math.floor(r() * PALETTE.length)])
   return {
-    r, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
+    r, seed, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
     band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, gf: b.gf, up: b.up, up2: b.up2, uw: b.uw, ut: b.ut, pls: b.pls, pan: b.pan, quo: b.quo, rustu: b.rustu, niche: b.niche, coat: b.coat, balc: b.balc, jul: b.jul, ori: b.ori, gfr: b.gfr ? rgb(b.gfr) : null, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
@@ -199,6 +201,7 @@ export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
 export function streetFront(f, out, s, sign) {
   const { r, wall, trim, gh, uh, levels } = s, m = out.get("plaster"), w = f.w, H = eaves(s)
   if (w < 1.4) { f.rect(m, 0, w, 0, H, 0, wall); cornice(f, out, 0, w, H, trim, false); return }
+  house.seed = s.seed
   if (s.gf) return measured(f, out, s, sign, H)
   const own = s.bays && w > s.width * 0.8, n = Math.max(1, own ? s.bays : Math.round(w / s.bay)), bw = w / n
   const way = s.way, taken = (i) => way && i * (w / n) < way.u1 + 0.3 && (i + 1) * (w / n) > way.u0 - 0.3
@@ -261,6 +264,7 @@ export function streetFront(f, out, s, sign) {
   }
   if (s.rusticated) for (let v = 0.75; v < gh - 0.2; v += 0.42)
     for (let i = 0; i < n; i++) { const a = i * bw, q = bw * 0.1; f.rect(m, a, a + q, v, v + 0.03, 0.004, shade(ground, 0.6)); f.rect(m, a + bw - q, a + bw, v, v + 0.03, 0.004, shade(ground, 0.6)) }
+  if (levels < 2 && H > gh) f.rect(m, 0, w, gh, H, 0, wall) // a house of one storey: the strip up to the eaves
   // String course over the ground floor.
   f.block(m, 0, w, gh - 0.1, gh + 0.04, 0, 0.1, trim)
   f.block(m, 0, w, gh + 0.04, gh + 0.14, 0, 0.16, trim)
@@ -340,6 +344,7 @@ function measured(f, out, s, sign, H) {
       if (s.rustu) for (let v = v0 + 0.55; v < v1 - 0.6; v += 0.4) for (const [p, q] of [[a, o.u0 - 0.28], [o.u1 + 0.28, b]]) if (q - p > 0.08) f.rect(m, p, q, v, v + 0.028, 0.004, shade(wall, 0.66))
     }
   }
+  if (levels < 2 && H > gh) f.rect(m, 0, w, gh, H, 0, wall) // a house of one storey: the strip up to the eaves
   f.block(m, 0, w, gh - 0.1, gh + 0.04, 0, 0.1, trim)
   f.block(m, 0, w, gh + 0.04, gh + 0.14, 0, 0.16, trim)
   if (s.band && levels > 2) f.block(m, 0, w, gh + uh - 0.02, gh + uh + 0.12, 0, 0.09, trim)

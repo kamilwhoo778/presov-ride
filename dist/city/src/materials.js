@@ -15,7 +15,10 @@ uniform float uHaze;
 vec3 airColor(vec3 dir) {
   float s = max(dot(normalize(vec3(dir.x, dir.y * 0.6, dir.z)), uSun), 0.0);
   vec3 c = mix(vec3(0.50, 0.57, 0.66), vec3(0.80, 0.77, 0.72), smoothstep(0.0, 1.0, s * 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz)) + 0.1));
-  return c + vec3(1.25, 1.02, 0.76) * (0.35 * pow(s, 6.0) + 0.7 * pow(s, 40.0));
+  // Beams between the clouds: they all run together in the sun, so they depend only on the angle around it.
+  vec3 side = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), up = cross(side, uSun);
+  float a = atan(dot(dir, up), dot(dir, side)), beam = sin(a * 9.0 + 0.7) * sin(a * 14.0 + 2.1) + 0.5 * sin(a * 31.0) * sin(a * 23.0 + 1.0);
+  return c + vec3(1.25, 1.06, 0.84) * (0.42 * pow(s, 6.0) * (1.0 + 0.55 * beam * (1.0 - smoothstep(0.97, 1.0, s))) + 0.7 * pow(s, 40.0));
 }
 float airAmount(vec3 from, vec3 to) {
   vec3 d = to - from;
@@ -158,6 +161,10 @@ void getAlbedo() {
   }
 }
 `
+// Roughness: the scanned map, broken up by the same noise as the colour. Hands and rain polish some places, dust dulls others.
+const ROUGH = (code) => code.replace("void getGlossiness() {", "uniform sampler2D uNoise;\nvoid getGlossiness() {").replace("dGlossiness += 0.0000001;", `
+  vec2 gp = abs(dVertexNormalW.y) > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
+  dGlossiness = clamp(dGlossiness * (0.72 + 0.62 * texture2D(uNoise, gp * 0.093 + 0.3).r) + 0.16 * (texture2D(uNoise, gp * 0.61).g - 0.5), 0.02, 0.98);`)
 // The haze between the houses lies in the shadow of the same clouds as the ground.
 const cloudyHaze = (code) => code.replace("void main() {", `
   uniform sampler2D uNoise;
@@ -249,7 +256,7 @@ export class Materials {
     scope.resolve("uSun").setValue(SUN)
     scope.resolve("uHaze").setValue(0.0014)
     scope.resolve("uTime").setValue(0)
-    scope.resolve("uNoise").setValue(noiseTexture(this.device))
+    scope.resolve("uNoise").setValue(this.noise = noiseTexture(this.device))
     pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).set("fogPS", FOG)
     const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL), set = chunks.set.bind(chunks)
     chunks.set = (name, code) => set(name, name === "volumetricFogPS" ? cloudyHaze(code) : code) // the engine registers it late
@@ -275,7 +282,7 @@ export class Materials {
     this.map.set("gold", this.plain({ gloss: 0.8, metalness: 1, weather: [0.05, 0, 0, 0] }))
     this.map.set("bronze", this.plain({ gloss: 0.6, metalness: 0.7, weather: [0.5, 0, 0.3, 0] }))
     this.map.set("cloth", this.plain({ gloss: 0.12, weather: [0.1, 0, 0, 0] }))
-    this.map.set("lamp", this.plain({ gloss: 0.7, emissive: [0.9, 0.72, 0.42] }))
+    this.map.set("lamp", this.plain({ gloss: 0.7, emissive: [4.3, 3.4, 2.2] }))
     this.map.set("glass", this.glass())
     this.map.set("window", this.windows())
     this.map.set("pane", this.pane())
@@ -307,6 +314,7 @@ export class Materials {
     m.bumpiness = bump
     m.gloss = gloss
     this.weather(m, weather, JOINTS[name])
+    this.chunk(m, "glossPS", ROUGH(pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("glossPS")))
     m.update()
     return m
   }
@@ -322,61 +330,109 @@ export class Materials {
   // Panes: dark rooms with curtains behind a mirror of the sky; every pane is tilted slightly so reflections break up.
   glass() {
     const m = this.base()
+    m.emissiveMap = this.noise // never read: it only makes the engine hand over the texture coordinates
     m.gloss = 0.97
     m.metalness = 0
     m.reflectivity = 1.35
     this.chunk(m, "diffusePS", uniformsFirst(`
 float roomHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 dRoomLight; // emissive map of the room: what shines by itself, whatever the light in the street
+vec3 roomTint(float h) { vec3 t = 0.5 + 0.27 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67))); t.g = max(t.g, 0.88 * min(t.r, t.b)); return t; } // paints people buy: no violet, nothing loud
 void getAlbedo() {
-  // The room behind the pane, found by following the line of sight into a box.
+  // The room behind the pane, found by following the line of sight into a box. Every house has a number of its own
+  // (vUv0.x, with the height of the floor in the fraction; vUv0.y: metres along the front), and from it come the size
+  // of its rooms, walls, floors, lamps, furniture and goods.
   vec3 c = saturate(vVertexColor.rgb), n = normalize(dVertexNormalW), t = vec3(n.z, 0.0, -n.x), ray = -dViewDirW;
-  bool shop = c.b > 0.95;
-  float kind = floor(c.r * 8.0), ground = shop ? c.g * 2.0 : 0.0;
-  vec3 size = shop ? vec3(kind == 2.0 ? 4.6 : 3.4, 3.7, 3.4) : vec3(2.6, 3.6, 2.8);
-  vec2 q = vec2(dot(vPositionW, t), vPositionW.y - ground - (shop ? 0.0 : 3.7)), cell = floor(q / size.xy);
-  if (shop) cell.y = 0.0;
-  vec2 p = q - cell * size.xy;
+  bool shop = c.b > 0.95, known = vUv0.x > 1.5;
+  float kind = floor(c.r * 8.0), S = known ? floor(vUv0.x) : 7.0, base = known ? fract(vUv0.x) * 64.0 - 4.0 : shop ? c.g * 2.0 : floor((vPositionW.y - 3.7) / 3.6) * 3.6 + 3.7;
+  #define OWN(k) roomHash(vec2(S, k))
+  float a1 = OWN(1.0), a2 = OWN(2.0), a3 = OWN(3.0), a4 = OWN(4.0), a5 = OWN(5.0), a6 = OWN(6.0);
+  vec3 size = shop ? vec3((kind == 2.0 ? 4.2 : 3.2) + 1.8 * a1, 3.4 + 0.5 * a2, 2.8 + 2.6 * a3) : vec3(2.9 + 1.7 * a1, 2.8 + 0.4 * a2, 2.6 + 1.6 * a3);
+  vec2 q = vec2(known ? vUv0.y : dot(vPositionW, t), vPositionW.y - base); float cell = floor(q.x / size.x);
+  vec2 p = vec2(q.x - cell * size.x, clamp(q.y, 0.0, size.y - 0.01));
   vec3 d = vec3(dot(ray, t), ray.y, max(dot(ray, -n), 0.05));
   vec3 far = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (d.x > 0.0 ? max(d.x, 1e-3) : min(d.x, -1e-3)), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (d.y > 0.0 ? max(d.y, 1e-3) : min(d.y, -1e-3)), size.z / d.z);
-  float k = min(far.x, min(far.y, far.z)), id = roomHash(cell + floor(vPositionW.xz * 0.05));
+  float k = min(far.x, min(far.y, far.z)), id = roomHash(vec2(cell + S * 1.7, floor(base + 0.5) + 3.0)), id2 = fract(id * 57.31);
   vec3 h = vec3(p, 0.0) + d * k;
   bool cafe = kind == 2.0, wear = kind == 3.0, desk = kind == 4.0, white = kind == 5.0, salon = kind == 6.0, shut = kind == 7.0;
-  vec3 tone = mix(vec3(0.30, 0.26, 0.21), vec3(0.24, 0.26, 0.27), id);
-  if (shop) tone = cafe ? vec3(0.34, 0.21, 0.12) : wear ? vec3(0.42, 0.39, 0.35) : desk ? vec3(0.46, 0.47, 0.48) : white ? vec3(0.62, 0.62, 0.6) : salon ? vec3(0.5, 0.46, 0.43) : tone;
-  float light = 0.0;
+  vec3 tone = shop ? (cafe ? vec3(0.34, 0.21, 0.12) : wear ? vec3(0.42, 0.39, 0.35) : desk ? vec3(0.46, 0.47, 0.48) : white ? vec3(0.62, 0.62, 0.6) : salon ? vec3(0.5, 0.46, 0.43) : vec3(0.36, 0.33, 0.28)) : vec3(0.5, 0.46, 0.4);
+  // The colour the owner has chosen, and what hangs on or covers the wall.
+  float grey = dot(tone, vec3(0.33)), choice = shop ? a4 : fract(a4 + id2);
+  tone = mix(tone, grey * (0.45 + 1.1 * roomTint(choice)), shop ? (white ? 0.2 : 0.45) : 0.3);
+  if (shop && a5 > 0.8) tone *= 0.55;
+  vec3 plain = tone; float light = 0.0, along = k == far.z ? h.x : h.z;
   if (k == far.y) {
-    if (d.y > 0.0) { tone = shop ? tone * 0.9 + 0.12 : vec3(0.5, 0.47, 0.42); light = shop && !shut ? smoothstep(0.24, 0.06, length(fract(vec2(h.x / 1.13, h.z / 1.0)) - 0.5)) : 0.0; }
-    else tone = cafe || !shop ? vec3(0.15, 0.10, 0.07) : vec3(0.3, 0.28, 0.25);
-  } else if (shop && !shut) {
-    float along = k == far.z ? h.x : h.z, w = kind == 1.0 ? 0.05 : cafe ? 0.09 : wear ? 0.075 : white ? 0.13 : 0.24, tall = wear ? 1.25 : white ? 0.34 : 0.42;
-    float row = (h.y - (cafe ? 1.15 : 0.1)) / tall;
-    vec2 item = vec2(floor(along / w), floor(row));
-    float r1 = roomHash(item + id * 31.0), r2 = roomHash(item + 1.3), r3 = roomHash(item + 2.9), top = wear ? 0.62 + 0.25 * r2 : cafe ? 0.72 : 0.45 + 0.42 * roomHash(item + 7.7), gap = fract(along / w), up = fract(row);
-    vec3 goods = mix(vec3(0.1 + 0.45 * r1), vec3(r1, r2, r3) * 0.55, wear ? 0.55 : 0.4);
-    if (cafe) goods = mix(vec3(0.05, 0.1, 0.05), vec3(0.32, 0.12, 0.05), r1) * (up > 0.5 ? smoothstep(0.42, 0.3, abs(gap - 0.5)) * 0.6 + 0.4 : 1.0);
-    if (white) goods = mix(vec3(0.75), goods, 0.55);
-    bool rack = row > 0.0 && h.y < (cafe ? 2.35 : 2.5) && !(cafe && k != far.z);
-    if (desk || salon) {
-      // Posters, or mirrors over a counter.
-      float u = fract(along / 1.25); bool frame = u > 0.14 && u < 0.86 && h.y > (salon ? 0.95 : 1.1) && h.y < 2.25;
-      if (frame) tone = salon ? vec3(0.62, 0.64, 0.66) * (0.7 + 0.3 * h.y / 2.2) : mix(vec3(0.12, 0.25, 0.42), vec3(0.72, 0.5, 0.25), clamp((h.y - 1.1) + 0.5 * roomHash(vec2(floor(along / 1.25), id)) - 0.3, 0.0, 1.0));
-      else if (h.y < 0.9) tone *= 0.55;
-    } else if (rack) tone = up < 0.05 ? tone * 1.25 : up < top && gap > (kind == 1.0 ? 0.06 : 0.14) ? goods : tone * 0.6;
-    // Tables and chairs, or a counter, halfway into the room.
-    float kz = size.z * (cafe ? 0.45 : 0.3) / d.z; vec3 m = vec3(p, 0.0) + d * kz;
-    if (kz < k && m.y > 0.0) {
-      float s = fract(m.x / 1.5) - 0.5;
-      if (cafe && (abs(m.y - 0.74) < 0.02 && abs(s) < 0.24 || m.y < 0.74 && abs(s) < 0.015 || m.y < 0.9 && abs(abs(s) - 0.36) < 0.018)) { tone = vec3(0.12, 0.07, 0.04); k = kz; }
-      if (cafe && length(vec2(s * 1.5, m.y - 1.95)) < 0.09) { light = 1.0; k = kz; }
-      if (!cafe && id > 0.45 && m.y < 1.0 && m.x > 0.7 && m.x < 2.7) { tone = m.y > 0.95 ? vec3(0.5) : (wear || white ? vec3(0.45, 0.43, 0.4) : vec3(0.24, 0.17, 0.11)); k = kz; }
-      h = vec3(p, 0.0) + d * k;
+    if (d.y > 0.0) {
+      tone = plain * 0.35 + (shop ? 0.24 : 0.3);
+      vec2 g = h.xz; float sort = floor(a6 * 3.0);
+      if (shop && !shut) light = sort == 0.0 ? smoothstep(0.24, 0.06, length(fract(vec2(g.x / (0.9 + 0.5 * a1), g.y / 1.0)) - 0.5))
+        : sort == 1.0 ? step(abs(fract(g.x / (1.3 + a2)) - 0.5), 0.045) * step(0.12, fract(g.y / 1.5))
+        : step(abs(fract(g.x / 1.8) - 0.5), 0.17) * step(abs(fract(g.y / 1.8) - 0.5), 0.17) * 0.55;
+    } else {
+      // Boards, chequered tiles, large slabs or plain stone.
+      float sort = floor(a5 * 4.0); vec2 g = h.xz; vec3 wood = mix(vec3(0.2, 0.12, 0.07), vec3(0.4, 0.29, 0.18), a3);
+      tone = sort == 0.0 || !shop && sort != 1.0 ? wood * (0.75 + 0.5 * roomHash(vec2(floor(g.x / 0.14), floor(g.y / 1.1 + 3.0 * roomHash(vec2(floor(g.x / 0.14), S))))))
+        : sort == 1.0 ? mix(vec3(0.1), vec3(0.5, 0.48, 0.44), mod(floor(g.x / 0.4) + floor(g.y / 0.4), 2.0))
+        : vec3(0.36, 0.34, 0.31) * (sort == 2.0 ? 0.85 + 0.15 * step(0.03, min(fract(g.x / 0.6), fract(g.y / 0.6))) : 1.0);
+    }
+  } else {
+    float cover = floor(a2 * 5.0);
+    if (cover == 0.0) tone *= h.y < 1.1 ? 0.5 : 1.0; // panelling up to the waist
+    else if (cover == 1.0) tone *= 0.8 + 0.2 * step(0.5, fract(along / 0.24)); // stripes
+    else if (cover == 2.0) { vec2 b = vec2(along / 0.26 + 0.5 * mod(floor(h.y / 0.09), 2.0), h.y / 0.09); tone *= 0.65 + 0.35 * step(0.08, fract(b.x)) * step(0.16, fract(b.y)) * (0.75 + 0.25 * roomHash(floor(b))); } // brick
+    else if (cover == 3.0 && k == far.z) tone = roomTint(a4 + 0.4) * grey * 1.1; // one wall in another colour
+    if (shop && !shut) {
+      float w = (kind == 1.0 ? 0.05 : cafe ? 0.09 : wear ? 0.075 : white ? 0.13 : 0.24) * (0.8 + 0.6 * a3), tall = (wear ? 1.25 : white ? 0.34 : 0.42) * (0.85 + 0.35 * a1);
+      float row = (h.y - (cafe ? 1.15 : 0.1)) / tall, bay = 0.9 + 0.7 * a6;
+      vec2 item = vec2(floor(along / w), floor(row));
+      float r1 = roomHash(item + id * 31.0), r2 = roomHash(item + 1.3 + S), r3 = roomHash(item + 2.9), top = wear ? 0.62 + 0.25 * r2 : cafe ? 0.72 : 0.45 + 0.42 * roomHash(item + 7.7), gap = fract(along / w), up = fract(row);
+      vec3 goods = mix(vec3(0.1 + 0.45 * r1), mix(vec3(r1, r2, r3), roomTint(a1 + 0.25 * r1), 0.5) * 0.6, wear ? 0.55 : 0.6);
+      if (cafe) goods = mix(vec3(0.05, 0.1, 0.05), mix(vec3(0.32, 0.12, 0.05), roomTint(a1) * 0.3, 0.4), r1) * (up > 0.5 ? smoothstep(0.42, 0.3, abs(gap - 0.5)) * 0.6 + 0.4 : 1.0);
+      if (white) goods = mix(vec3(0.75), goods, 0.55);
+      bool rack = row > 0.0 && h.y < (cafe ? 2.35 : 2.1 + 0.6 * a5) && !(cafe && k != far.z) && (a4 < 0.55 || k == far.z || cafe) && roomHash(vec2(floor(along / bay), S + (k == far.z ? 0.0 : 5.0))) > 0.08;
+      if (desk || salon) {
+        // Posters, or mirrors over a counter.
+        float step_ = 1.0 + 0.7 * a1, u = fract(along / step_), low = salon ? 0.95 : 0.9 + 0.5 * a3; bool frame = u > 0.14 && u < 0.86 && h.y > low && h.y < 2.0 + 0.4 * a6;
+        if (frame) tone = salon ? vec3(0.62, 0.64, 0.66) * (0.7 + 0.3 * h.y / 2.2) : mix(roomTint(a5 + 0.3 * floor(along / step_)) * 0.35, roomTint(a5 + 0.45 + 0.2 * floor(along / step_)) * 0.75, clamp((h.y - low) + 0.5 * roomHash(vec2(floor(along / step_), id)) - 0.3, 0.0, 1.0));
+        else if (h.y < 0.9) tone *= 0.55;
+      } else if (rack) tone = up < 0.05 || fract(along / bay) < 0.03 ? plain * 1.25 : up < top && gap > (kind == 1.0 ? 0.06 : 0.14) ? goods : plain * 0.6;
+    } else if (!shop) {
+      // A flat: a door, a cupboard or bookcase, pictures.
+      float place = fract(id * 13.7) * (size.x - 1.2), x = along - place;
+      if (k == far.z && id2 < 0.35 && x > 0.0 && x < 0.95 && h.y < 2.1) tone = vec3(0.62, 0.59, 0.53) * (x < 0.07 || x > 0.88 || h.y > 2.02 ? 0.7 : 1.0);
+      else if (id2 > 0.35 && id2 < 0.75 && x > 0.0 && x < 1.3 && h.y < 1.9) { vec2 b = vec2(floor(x / 0.05), floor(h.y / 0.36)); tone = fract(h.y / 0.36) < 0.08 || x < 0.04 || x > 1.26 ? vec3(0.22, 0.14, 0.08) : roomTint(roomHash(b + S)) * 0.3 * (0.4 + 0.6 * roomHash(b + 4.0)); }
+      else { vec2 b = vec2(abs(fract((along + place) / 1.7) - 0.5) * 1.7, abs(h.y - 1.65)); if (b.x < 0.36 && b.y < 0.27) tone = b.x > 0.32 || b.y > 0.23 ? vec3(0.16, 0.1, 0.05) : roomTint(id2 + h.y * 0.35) * 0.5; }
     }
   }
-  tone = tone * (shop ? (shut ? 0.16 : cafe ? 0.7 : 0.55) : 0.2) * exp(-h.z * (shop ? 0.16 : 0.5)) + light * (cafe ? vec3(1.6, 1.0, 0.5) : vec3(1.1, 1.05, 0.95));
-  float curtain = shop ? 0.0 : smoothstep(0.18, 0.55, c.r) * step(0.32, fract(q.x * 0.31 + c.g * 7.0));
-  float fold = 0.82 + 0.18 * sin(q.x * 42.0 + sin(q.y * 1.3) * 1.5);
-  dAlbedo = mix(tone, c * fold * 0.55, curtain);
+  // What stands half way into the room: tables and lamps, a counter, or a lamp over the table of a flat.
+  float kz = size.z * (cafe ? 0.35 + 0.2 * a5 : 0.3 + 0.15 * a5) / d.z; vec3 m = vec3(p, 0.0) + d * kz;
+  if (kz < k && m.y > 0.0) {
+    if (shop && !shut && !desk && !salon) {
+      float gapx = 1.2 + 0.8 * a6, s = (fract(m.x / gapx) - 0.5) * gapx, hang = 1.75 + 0.45 * a3;
+      if (cafe && (abs(m.y - 0.74) < 0.02 && abs(s) < 0.36 || m.y < 0.74 && abs(s) < 0.022 || m.y < 0.9 && abs(abs(s) - 0.5) < 0.026)) { tone = mix(vec3(0.12, 0.07, 0.04), roomTint(a4) * 0.12, 0.5); light = 0.0; k = kz; }
+      else if (cafe && length(vec2(s, m.y - hang)) < 0.07 + 0.05 * a2) { light = 1.0; k = kz; }
+      else if (cafe && abs(s) < 0.008 && m.y > hang) { tone = vec3(0.03); light = 0.0; k = kz; }
+      else if (!cafe && id > 0.35 && m.y < 1.0 && m.x > 0.5 + a1 && m.x < 2.2 + a1) { tone = m.y > 0.95 ? vec3(0.5) : mix(wear || white ? vec3(0.45, 0.43, 0.4) : vec3(0.24, 0.17, 0.11), roomTint(a5) * 0.4, 0.45); light = 0.0; k = kz; }
+    } else if (!shop) {
+      vec2 b = vec2(m.x - size.x * (0.35 + 0.3 * id2), size.y - m.y);
+      if (abs(b.x) < 0.01 && b.y < 0.6 || b.y > 0.6 && b.y < 0.84 && abs(b.x) < 0.08 + (b.y - 0.6) * (0.4 + 0.5 * a6)) { tone = mix(vec3(0.6, 0.55, 0.45), roomTint(a5) * 0.6, 0.4); k = kz; }
+    }
+    h = vec3(p, 0.0) + d * k;
+  }
+  tone = tone * (shop ? (shut ? 0.16 : cafe ? 0.7 : 0.55) : 0.26) * exp(-h.z * (shop ? 0.14 : 0.35));
+  // Curtains: each household has its own cloth, drawn differently in every room.
+  float drawn = shop ? 0.0 : smoothstep(0.18, 0.55, c.r) * step(0.32, fract(q.x * 0.31 + c.g * 7.0)), blind = shop || a6 < 0.72 ? 0.0 : step(0.55, id2) * step(size.y * (0.35 + 0.4 * id), q.y);
+  float fold = 0.82 + 0.18 * sin(q.x * (30.0 + 26.0 * a1) + sin(q.y * 1.3) * 1.5);
+  vec3 cloth = mix(c, dot(c, vec3(0.33)) * (0.55 + 0.9 * roomTint(a5)), 0.35 * a3);
+  dAlbedo = mix(tone, cloth * fold * 0.55, drawn);
+  if (blind > 0.0) dAlbedo = vec3(0.42, 0.4, 0.36) * (0.7 + 0.3 * step(0.25, fract(q.y / 0.05)));
+  // Lamps over the shelves, their light on the goods, and now and then a lit room upstairs.
+  vec3 lamp = cafe ? vec3(1.5, 0.92, 0.45) : wear || salon ? vec3(1.15, 1.0, 0.8) : vec3(1.05, 1.03, 0.98);
+  lamp *= mix(vec3(1.0), vec3(1.12, 0.96, 0.76), a2); if (!shop) lamp = vec3(1.35, 0.9, 0.5);
+  float lit = shop ? (shut ? 0.0 : (0.65 + 0.6 * exp(-abs(h.y - 2.4) * 0.9)) * (0.85 + 0.4 * a3) * (cafe ? 1.5 : 1.0)) : step(0.88, id) * 2.4;
+  dRoomLight = lamp * (light * 4.5 + dAlbedo * lit); dAlbedo *= shop ? 0.4 : 0.8; // the sun hardly reaches the back of a shop
 }`))
+    this.chunk(m, "emissivePS", "void getEmission() { dEmission = dRoomLight; }\n")
     this.chunk(m, "normalMapPS", `
 void getNormal() {
   vec2 cell = floor(vec2((vPositionW.x + vPositionW.z) * 1.15, vPositionW.y * 0.8));
@@ -481,6 +537,9 @@ void getEmission() {
     const m = this.base()
     m.diffuseMap = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })
     m.gloss = 0.6
+    // Emissive map: the pale parts of a sign, letters or light box, are lit from behind. Taken from the same picture.
+    m.emissiveMap = m.diffuseMap; m.emissive.set(1, 1, 1); m.diffuse.set(0.6, 0.6, 0.6)
+    this.chunk(m, "emissivePS", "void getEmission() { float k = dot(dAlbedo, vec3(0.3, 0.59, 0.11)); dEmission = dAlbedo * (0.2 + 1.3 * smoothstep(0.12, 0.42, k)); }\n")
     m.update()
     this.map.set("sign", m)
   }
@@ -565,13 +624,14 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
         m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)
         // Skin: light bleeds past the terminator, red furthest.
         this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 1.1 : 0.98} * max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 1.1 : 0.98} * max((dot(n, -l) + 0.22) / 1.22, 0.0)
+  + 0.55 * pow(max(dot(v, l), 0.0), 5.0) * pow(1.0 - max(dot(n, v), 0.0), 1.5); } // sun behind thin skin: ears, nostrils, fingers`)
         this.chunk(m, "combinePS", pc.ShaderChunks.get(d, pc.SHADERLANGUAGE_GLSL).get("combinePS").replace("ret += albedo * dDiffuseLight;", `
   float lum = dot(dDiffuseLight, vec3(0.33));
   float band = exp(-pow((lum - 0.75) * 1.5, 2.0));
   ret += albedo * dDiffuseLight * mix(vec3(1.0), vec3(1.16, 0.97, 0.92), band);
   float rim = pow(1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0), 3.0);
-  ret += albedo * vec3(0.9, 0.42, 0.28) * rim * lum * 0.35;`))
+  ret += albedo * vec3(1.0, 0.36, 0.22) * rim * lum * 0.45;`))
       }
       if (part === "body" && !hero) {
         this.chunk(m, "lightDiffuseLambertPS", "float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return 0.98 * max(dot(n, -l), 0.0); }"); this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
