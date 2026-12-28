@@ -87,7 +87,10 @@ export function place(city, world) {
     if (inPark(x, z) || onBank(x, z, true)) continue
     const s = 0.88 + r() * 0.28
     taken.push([x, z])
-    if (needle) add("spruce", x, z, r() * 6, x < 60 && x > 50 && z < 60 ? 1.12 : 0.5 + r() * 0.35, 0.3)
+    // Two old black pines behind the choir of St Nicholas, a purple plum in front of its tower.
+    if (x > 51 && x < 56 && z > 51 && z < 54) add("pine", x, z, x < 53 ? 2.4 : 5.2, x < 53 ? 1 : 1.08, 0.32)
+    else if (x > 15 && x < 17 && z > 61 && z < 64) add("plum", x, z, 1.2, 1, 0.2)
+    else if (needle) add("spruce", x, z, r() * 6, x < 60 && x > 50 && z < 60 ? 1.12 : 0.5 + r() * 0.35, 0.3)
     else if (x < -8 || z < -80 || (x < 60 && z > 60)) add("globe", x, z, r() * 6, s * 1.05, 0.16)
     else add("linden", x, z, r() * 6, s * 0.78, 0.25)
   }

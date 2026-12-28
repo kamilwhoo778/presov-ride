@@ -52,6 +52,7 @@ export class Interiors {
         q.items = []; q.root.destroy(); q.root = null }
     }
     this.mix += ((here ? 1 : 0) - this.mix) * (1 - Math.exp(-dt * 3)); if (here) this.last = here
+    this.scope.resolve("uWithin").setValue(this.mix); this.scope.resolve("uWithinSun").setValue(this.mix)
     const g = this.last?.glow || [0, 0, 0, 0]; this.scope.resolve("uRoomGlow").setValue([g[0], g[1], g[2], this.last ? 1 : 0])
     return here
   }

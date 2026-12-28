@@ -77,7 +77,12 @@ vec2 discPoint(int i, float n, float turn) {
 }
 float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 cam, vec4 soft, vec3 lightDir) {
   float range = cam.y - cam.z, uvPerMetre = 0.5 / cam.x, texel = 1.0 / (float(textureSize(shadowMap, 0).x) * uvPerMetre);
-  float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShot * 0.618034);
+  // Where the graphics card tells rows apart, four neighbouring pixels share one random turn, each takes a different
+  // quarter of it, and they average. Elsewhere every pixel turns on its own.
+  vec2 cell = floor(gl_FragCoord.xy * 0.5), side = mod(floor(gl_FragCoord.xy), 2.0);
+  bool team = abs(dFdy(dFdx(side.x * side.y))) > 0.5 && abs(dFdx(at.z)) + abs(dFdy(at.z)) < 0.35 / range; // not across outlines
+  if (!team) { cell = gl_FragCoord.xy; side = vec2(0.0); }
+  float turn = 6.2831853 * (fract(52.9829189 * fract(dot(cell, vec2(0.06711056, 0.00583715))) + uShot * 0.618034) + (side.x + 2.0 * side.y) * 0.25 / 2.399963);
   float facing = clamp(abs(dot(dVertexNormalW, uSun)), 0.12, 1.0), slope = sqrt(1.0 - facing * facing) / facing;
   float z = min(at.z, 0.9999), search = soft.w;
   // This very spot counts first: without it single pixels of a shadow whose search misses would light up as dots.
@@ -91,17 +96,21 @@ float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 
     // Only something high enough above this spot can throw its half-shadow this far.
     if (gap > (r + texel) * slope * 0.5 + 0.004 && gap * soft.z * 1.7 + texel * 2.5 > r) found += vec2(gap, 1.0);
   }
+  vec2 pair = found + (0.5 - side.x) * dFdx(found), four = pair + (0.5 - side.y) * dFdy(pair); if (team) found = max(four, 0.0);
   float radius = clamp(found.x / max(found.y, 0.01) * soft.z, texel * 1.3, search), lit = 1.0;
   if (found.y > 0.1) {
-    lit = 0.0;
-    for (int i = 0; i < int(soft.x); i++) {
-      vec2 o = discPoint(i, soft.x, turn + 1.7);
+    // Taken in scattered order: deep inside a shadow the first ones settle it and the rest is saved.
+    int n = int(soft.x), done = 0; lit = 0.0; bool deep = found.y > soft.y * 0.9;
+    for (int i = 0; i < n; i++) {
+      vec2 o = discPoint((i * 5) % n, soft.x, turn + 1.7);
       float d = texture2DLod(shadowMap, at.xy + o * radius * uvPerMetre, 0.0).r;
-      lit += step((z - d) * range, length(o) * radius * slope * 0.75 + texel * slope * 0.5 + 0.006);
+      lit += step((z - d) * range, length(o) * radius * slope * 0.75 + texel * slope * 0.5 + 0.006); done++;
+      if (done == 7 && lit == 0.0 && deep) break;
     }
-    lit /= soft.x;
+    lit /= float(done);
   }
   lit = clamp(lit, 0.0, 1.0);
+  float row = lit + (0.5 - side.x) * dFdx(lit), all = row + (0.5 - side.y) * dFdy(row); if (team) lit = clamp(all, 0.0, 1.0);
   return mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.5) * cloudShade();
 }
 `
@@ -248,7 +257,7 @@ export class Materials {
     scope.resolve("uRoomGlow").setValue([0, 0, 0, 0])
     scope.resolve("uEye").setValue([0, 0, 0])
     scope.resolve("uCloud").setValue(0.38)
-    scope.resolve("uShot").setValue(0)
+    scope.resolve("uShot").setValue(0); scope.resolve("uWithin").setValue(0); scope.resolve("uWithinSun").setValue(0)
   }
   async load(base, progress = () => {}) {
     const names = [...new Set(Object.values(SETS).map((s) => s[0])), "parquet"], d = this.device
@@ -428,10 +437,12 @@ void getEmission() {
     m.emissive.set(1, 1, 1); m.emissiveVertexColor = true; m.vertexColorGamma = true; if (sun) m.diffuseVertexColor = true
     m.useSkybox = false; m.useLighting = sun; m.useFog = false; m.gloss = 0.2; if (back) m.cull = pc.CULLFACE_NONE
     if (sun) this.chunk(m, "ambientModifierPS", "vec3 modifyAmbient(vec3 ambient, vec3 n) { return vec3(0.0); }\nfloat getReflectionOcclusion() { return 0.0; }\n")
+    if (sun) this.chunk(m, "lightDiffuseLambertPS", "uniform float uWithinSun;\nfloat getLightDiffuse(vec3 n, vec3 v, vec3 l) { return max(dot(n, -l), 0.0) * mix(0.16, 1.0, uWithinSun); }\n")
     this.chunk(m, "emissivePS", uniformsFirst(`
 uniform sampler2D uRoomMap;
 uniform sampler2D uRoomNor;
 uniform float uTime;
+uniform float uWithin; // 1 inside, 0 for somebody who looks in from the daylight
 uniform vec4 uRoom;
 uniform vec3 uEye;
 float roomHash1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -446,7 +457,7 @@ void getEmission() {
   vec3 bump = vec3(0.0, 0.0, 1.0);
   ${t && relief ? `bump = texture2D(uRoomNor, q * uRoom.x).xyz * 2.0 - 1.0; c *= 1.0 + ${relief.toFixed(2)} * (bump.x * 0.5 + bump.y * 0.8);` : ""}
   ${pattern}
-  dEmission = c;
+  dEmission = c * mix(0.32, 1.0, uWithin);
 }`))
     if (t) m.setParameter("uRoomMap", t)
     if (t && relief) m.setParameter("uRoomNor", this.tex[`${set}_nor`])

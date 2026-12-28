@@ -17,7 +17,10 @@ export class Film extends pc.CameraFrameEffect {
         c *= mix(vec3(0.88, 0.99, 1.09), vec3(1.01, 1.0, 0.985), smoothstep(0.04, 0.55, l));
         // Film: deep but readable shadows, strong middle, highlights that roll off softly.
         c = clamp(c, 0.0, 1.0);
-        c = mix(c, c * c * (3.0 - 2.0 * c), 0.62);
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.62 * (1.0 - 0.85 * smoothstep(0.45, 0.85, l)));
+        // Sunlit walls keep their colour and drawing: only lamps, the sun and glints come near white.
+        float lit = dot(c, vec3(0.25, 0.65, 0.1)), held = lit < 0.6 ? lit : 0.6 + 0.4 * (1.0 - exp(-(lit - 0.6) * 1.55)) / 0.7;
+        c = mix(vec3(held), c * held / max(lit, 1e-3), 1.0 + 0.35 * smoothstep(0.6, 0.95, lit));
         c = vec3(0.012, 0.014, 0.016) + 0.965 * c;
         c = mix(raw, c, uFilm.y);
         vec2 p = floor(gl_FragCoord.xy) + uFilm.z;

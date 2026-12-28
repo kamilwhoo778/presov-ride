@@ -114,7 +114,27 @@ export function trees(q = 1) {
     if (core) wood.lathe(0, 0, 0, [0, 0.2, 0.4, 0.6, 0.78].map((t) => [core * (0.78 - t) * 1.28 * wide, 0.5 + H * 0.94 * t]), 14, [0.1, 0.14, 0.065])
     return { leaf, wood }
   }
-  out.spruce = conifer(23, 13, 2.9, 0.82, 40, [0.6, 0.84, 0.8], 0)
+  out.spruce = conifer(23, 13, 2.9, 0.82, 44, [0.56, 0.72, 0.5], 0.34)
+  { // Purple-leaved plum: low, broad, dark red.
+    const r = random(91), leaf = new Mesh(), wood = new Mesh(), top = trunk(wood, 0.13, 1.75, 0.1, [0.06, 0.03], 5)
+    const tips = crown(leaf, r, [[0, 3.7, 0, 1.7, 1.35], [1.1, 3.1, 0.5, 1.25, 1], [-1, 3.2, 0.6, 1.25, 1], [0.1, 3, -1.2, 1.3, 0.95], [0.2, 4.7, 0.1, 1.1, 0.9]], { count: 2600, size: 0.5, tint: [0.62, 0.22, 0.27], cell: far ? [0, 1] : LINDEN, q, deep: 0.6, floor: 1.9 })
+    limb(wood, r, top, tips, 0.09, 7, stop, 0.007)
+    out.plum = { leaf, wood }
+  }
+  { // Black pine: a bare leaning trunk, long boughs that carry flat cushions of dark needles, storey above storey with sky between.
+    const r = random(83), leaf = new Mesh(), wood = new Mesh(), lean = [1.5, 0.5], H = 13, on = (y) => { const t = y / H; return [lean[0] * t * t, y, lean[1] * t * t] }
+    trunk(wood, 0.27, H, 0.05, lean, 6)
+    const boughs = Array.from({ length: 19 }, (_, k) => { const t = k / 18, y = 4.4 + t * 8.2; return { y, a: k * 2.39996 + r() * 0.5, l: (3.7 - 2.7 * pow(t, 1.35)) * (0.72 + r() * 0.42), rise: -0.1 + t * 0.55 } }), masses = []
+    for (const b of boughs) {
+      const o = on(b.y), P = (f, w = 0) => [o[0] + cos(b.a) * b.l * f - sin(b.a) * w, o[1] + b.rise * b.l * f + 0.12 * f * f * b.l, o[2] + sin(b.a) * b.l * f + cos(b.a) * w], g = 0.085 - 0.045 * (b.y / H)
+      wood.bar(o, P(0.45), g, g * 0.75, 6, BARK); wood.bar(P(0.45), P(0.95), g * 0.75, 0.018, 5, BARK)
+      const own = [[P(1), 0.95], [P(0.72, 0.62), 0.8], [P(0.66, -0.66), 0.78]]; if (b.l > 2.2) own.push([P(0.42, 0.2), 0.62])
+      own.forEach(([p, w], i) => { const s = w * (0.75 + b.l * 0.13); masses.push([p[0], p[1] + 0.16, p[2], s, s * 0.5]); if (i) wood.bar(P(i === 3 ? 0.2 : 0.45), p, 0.028, 0.01, 4, BARK) })
+    }
+    masses.push([...on(H).map((v, i) => v + (i === 1 ? 0.1 : 0)), 0.85, 0.7])
+    crown(leaf, r, masses, { count: 9000, size: 0.52, tint: [0.6, 0.64, 0.28], cell: q < 0.6 ? [0, 1] : [YEW, YEW, ROSETTE], slim: 1, q: max(q, 0.5), up: 0.55, deep: 0.25 })
+    out.pine = { leaf, wood }
+  }
   out.yew = conifer(31, 9, 3.7, 0.62, 30, [0.62, 0.76, 0.44], 0.62)
   { // Low spreading juniper: arching sprays from the middle, layer above layer.
     const r = random(53), leaf = new Mesh(), wood = new Mesh(), n = round(300 * q), z = 0.44 / sqrt(max(q, 0.2))

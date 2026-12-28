@@ -6,9 +6,9 @@ import { AIR, SUN, loadTexture } from "./materials.js"
 import { LITE } from "./device.js"
 
 export const LEVELS = {
-  safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [4, 4], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
-  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [8, 6], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
-  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [16, 10], ssao: 0.5, fine: true, shafts: 0, scale: 1, people: 54 },
+  safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [8, 5], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [18, 8], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
+  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [26, 12], ssao: 0.5, fine: true, shafts: 0, scale: 1, people: 54 },
   high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 16], ssao: 0.5, fine: true, shafts: 14, scale: 1, people: 60 },
 }
 export function guessLevel() {
@@ -100,7 +100,7 @@ export class View {
     f.update()
     this.resize()
   }
-  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.45 : 0 }
+  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.25 : 0 }
   // Once a frame, when the camera stands where it should. close: distance of a face that is being talked to.
   shoot(dt, close = 0) {
     const f = this.frame, g = this.focus, k = 1 - Math.exp(-dt * 3)

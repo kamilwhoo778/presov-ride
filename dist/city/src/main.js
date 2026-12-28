@@ -278,7 +278,7 @@ function furnish(app, city, world, mats, bust) {
     fountain: [[BASIN.x, 1.2, BASIN.z, 1.5, 4.5]], birds: pick(1).map(([x, z]) => [x, 6, z, 1, 9]), coo: [[31, 17, 44, 0.9, 10], [18, 14, 122, 0.8, 8]],
     traffic: [[-60, 2, -330, 1.4, 45], [330, 2, 560, 1.4, 45], [150, 2, 60, 0.8, 35]],
   }
-  const models = [1, 0.36, 0.13].map((q) => trees(q)), tall = { linden: 11.5, yew: 9.5, column: 13, spruce: 13.5, globe: 4.4, dome: 3.6 }, forest = new Forest(app)
+  const models = [1, 0.36, 0.13].map((q) => trees(q)), tall = { linden: 11.5, yew: 9.5, column: 13, spruce: 13.5, pine: 14, plum: 5.6, globe: 4.4, dome: 3.6 }, forest = new Forest(app)
   for (const kind of Object.keys(models[0])) if (spots.items[kind]) forest.add(models.map((m) => m[kind]), (part) => mats.get(part === "leaf" ? "tree" : part === "wood" ? "bark" : part), spots.items[kind], tall[kind] || 2)
   const kinds = { bench: kit.bench, stool: kit.stool, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
   for (const [kind, list] of Object.entries(spots.items)) if (kinds[kind]) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(kind === "fence" && part === "metal" ? "thin" : part), new Float32Array(list), part !== "lamp")
