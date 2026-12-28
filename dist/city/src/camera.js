@@ -47,8 +47,20 @@ export class Eye {
     this.clear = room < this.clear ? room : mix(this.clear, room, damp(dt, 3))
     const d = Math.min(want, this.clear)
     const sway = 0.006, x = px - sx * cp * d, z = pz - sz * cp * d, y = Math.max(0.22, this.target[1] + 0.1 + Math.sin(this.pitch) * d)
-    this.entity.setPosition(x, y + Math.sin(this.time * 0.9) * sway, z)
+    const talk = this.converse(dt, s), t = this.near * this.near * (3 - 2 * this.near), at = talk ? [mix(x, talk[0], t), mix(y, talk[1], t), mix(z, talk[2], t)] : [x, y, z]
+    this.entity.setPosition(at[0], at[1] + Math.sin(this.time * 0.9) * sway, at[2])
     this.aim(yaw, this.pitch, s.riding ? -s.lean * 0.12 : 0)
+  }
+  // In a conversation the camera moves past the shoulder so that the other face is in view, left of the answers.
+  converse(dt, s) {
+    const on = s.partner && this.idle > 1.2 && !s.riding
+    this.near = Math.max(0, Math.min(1, (this.near || 0) + (on ? dt / 1.1 : -dt / 0.7)))
+    if (s.partner) this.met = s.partner; if (!this.met || !this.near) return null
+    const [qx, qz] = this.met, l = Math.hypot(qx - s.x, qz - s.z) || 1, fx = (qx - s.x) / l, fz = (qz - s.z) / l
+    if (on && this.near < 0.05) this.hand = [1, -1].map((h) => [h, this.world.ray(s.x, s.z, (fz * h * 1.2 - fx * 1.6) / 2, (-fx * h * 1.2 - fz * 1.6) / 2, 2.3)]).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]
+    const [h, room] = this.hand || [1, 2.3], k = Math.min(1, Math.max(0.3, (room - 0.3) / 2)), x = s.x + (fz * h * 1.2 - fx * 1.6) * k, z = s.z + (-fx * h * 1.2 - fz * 1.6) * k
+    if (on) { const yaw = Math.atan2(qx - x, qz - z) - (innerWidth > innerHeight ? 0.27 : 0); this.yaw = wrap(this.yaw + wrap(yaw - this.yaw) * damp(dt, 4)); this.pitch = mix(this.pitch, 0.04, damp(dt, 4)) }
+    return [x, s.y + (s.seated ? 1.25 : 1.58), z]
   }
   aim(yaw, pitch, roll) { this.entity.setRotation(...qmul(qaxis(0, 1, 0, yaw + Math.PI), qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll)))) }
 }

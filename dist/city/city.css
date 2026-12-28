@@ -38,7 +38,9 @@ button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{ou
 #mic.on{background:#c8402b}
 .talking:not(.touch) #where{opacity:0}
 .talking:not(.touch) #say{left:auto;right:436px;transform:none;max-width:min(560px,calc(100vw - 464px))}
-.touch #talk{right:18px;left:18px;width:auto;bottom:auto;top:216px}
+.touch #talk{right:18px;left:18px;width:auto;bottom:108px}
+.touch.talking #prompt{opacity:0}
+@media (orientation:landscape){.touch #talk{left:auto;right:106px;bottom:16px;width:min(360px,46vw)}.touch.talking #say{top:20px}}
 .touch #options{min-height:0}
 .touch #options kbd{display:none}
 .touch #options button{padding-left:16px}

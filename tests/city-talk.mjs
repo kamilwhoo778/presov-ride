@@ -5,6 +5,7 @@ import { understand, direction, Mind, PLACES } from "../dist/city/src/mind.js"
 const book = JSON.parse(readFileSync(new URL("../dist/city/data/voices.json", import.meta.url)))
 const cases = {
   "Kde je fontána?": "place:fountain", "ako sa dostanem ku katedrále": "place:cathedral", "Hľadám najbližšiu lekáreň": "place:pharmacy", "kde sa tu dá najesť": "place:food", "som hladný": "place:food", "kde su zachody": "place:toilet", "Kde majú dobrú kávu?": "place:cafe", "kde je zastavka trolejbusu": "place:stop",
+  "Porozprávaj mi o fontáne": "about", "Kto postavil tú fontánu?": "about", "Čo je to za kostol?": "about", "Povedzte mi, kde je divadlo": "place:theatre", "Koľko máte rokov?": "age", "Som smutný": "sad", "Poraďte mi kaviareň": "place:cafe", "Ako sa vám žije v Prešove?": "love_city",
   "Kedy ide trolejbus?": "bus", "Ako sa máš?": "how", "jak še maš": "how", "Ako sa voláte?": "name", "odkiaľ si": "from", "Čo robíš?": "job", "povedz vtip": "joke", "Ďakujem pekne": "thanks", "si blbec": "rude", "Aké je počasie?": "weather", "páči sa ti tu?": "love_city",
   "Čo sa tu oplatí vidieť?": "see", "povedz mi niečo o histórii mesta": "history", "si skutočný človek?": "real", "dovidenia": "bye", "Fandíš Tatranu?": "football", "ahoj": "hello", "hrá sa tu niekde hudba?": "music", "bflm psvz": "unknown", "Kam idete?": "plans", "kde je najbližší bankomat": "place:bank", "prepáčte": "sorry", "haha to bolo dobré": "laugh",
 }

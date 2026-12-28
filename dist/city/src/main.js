@@ -115,8 +115,7 @@ async function main() {
     scope.resolve("uTime").setValue(performance.now() / 1000)
     dt = Math.min(dt, 0.1)
     const [ax, ay] = playing ? input.axes() : [0, 0], tall = innerHeight
-    eye.look(input.look[0], input.look[1])
-    if (input.look[0] === 0 && input.look[1] === 0) eye.idle = Math.max(eye.idle, dt)
+    if (input.look[0] || input.look[1]) eye.look(input.look[0], input.look[1])
     eye.zoom = Math.max(0.55, Math.min(1.9, eye.zoom * (1 + input.wheel * 0.08)))
     const act = playing ? offer() : null
     if (playing) {
@@ -188,7 +187,7 @@ async function main() {
       if (talk && !body.sit && body.speed < 0.1) { body.talking = line ? 1 : 0; body.listening = !line }
       else if (talk && body.sit) { if (line) avatar.rig.gesture("talk", { mask: "right", loop: true, weight: 0.8 }); else avatar.rig.rest() }
       if (hero.aboard) avatar.hideHead(true)
-      subject = { ...body, riding: false, lean: 0, seated: !!body.sit, talking: !!talk }
+      subject = { ...body, riding: false, lean: 0, seated: !!body.sit, talking: !!talk, partner: talk ? [talk.p.walker.x, talk.p.walker.z] : null }
       const b = hero.bike; b.step(0, { gas: 0, brake: 1, steer: 0 })
       bikeModel.update({ x: b.x, y: world.height(b.x, b.z), z: b.z, yaw: b.yaw, steer: 0, lean: 0, crank: b.crank, spin: b.spin }, true)
     }

@@ -19,7 +19,7 @@ export const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u0
 
 // Word beginnings that give a subject away. The number is how sure we can be.
 const PLACE_WORDS = {
-  fountain: "fontan neptun", nicholas: "mikulas konkatedral", hall: "radnic", cathedral: "katedral krstitel", palace: "rakoci muze palac", lutheran: "evanjel", column: "mariansk stlp susos", synagogue: "synagog zidovsk", theatre: "divadl",
+  fountain: "fontan neptun", nicholas: "mikulas konkatedral kostol", hall: "radnic", cathedral: "katedral krstitel greckokat", palace: "rakoci muze palac", lutheran: "evanjel", column: "mariansk stlp susos", synagogue: "synagog zidovsk", theatre: "divadl",
   pharmacy: "lekar liek", bank: "bank penaz", cafe: "kaviar kav cukrar kolac", food: "restaura najest hladny hladna jedl obed pizz papat", ice: "zmrzlin", stop: "zastavk", toilet: "wc zachod toalet vecko cik", info: "infocent informac turistick",
 }
 const RULES = [
@@ -35,25 +35,29 @@ const RULES = [
   ["bus", 3, "kedy ide", "kedy pojde", "autobus", "mhd", "listok", "linka", "stvork", "osmick", "spoj", "kedy pride"], ["trolley", 2.7, "trolejbus", "trolej"], ["football", 3, "tatran", "futbal", "hadzan", "sport", "hokej"], ["kosice", 3, "kosic", "kosican", "bratislav"],
   ["money", 3, "peniaze", "plat ", "euro", "pozic", "drah", "zaplat", "drobn"], ["politics", 3, "politi", "vlad", "volb", "premier", "prezident", "primator", "fico"], ["family", 3, "rodin", "manzel", "deti", "vnuc", "mama", "otec", "brat ", "sestr"],
   ["real", 3, "skutocn", "robot", "umela", "npc", "pocitac", "je to hra", "v hre", "realn", "zivy", "si ai", "si clovek", "ste clovek", "chatbot"], ["music", 2.8, "hudb", "koncert", "spieva", "hras na", "kapel", "pesnick"], ["bike", 2.6, "bicyk", "bajk", "cyklo", "kolobezk"],
-  ["love_city", 3, "paci sa ti", "paci sa vam", "radi tu", "rad tu", "rada tu", "zije sa", "ake je mesto"], ["plans", 3, "kam ides", "kam idete", "plany", "co robis dnes", "co budes", "co budete", "kam mas"], ["help", 3, "pomoc", "pomoz", "poradi", "porad", "mozem sa spytat", "mam otazk", "stratil"],
+  ["age", 3.2, "kolko mas rokov", "kolko mate rokov", "kolko rokov", "aky si stary", "aka si stara", "vek "], ["sad", 3, "som smutn", "je mi smutno", "je mi zle", "mam zly den", "som sam", "nemam nikoho", "place mi"],
+  ["love_city", 3, "sa ti zije", "sa vam zije", "paci sa ti", "paci sa vam", "radi tu", "rad tu", "rada tu", "zije sa", "ake je mesto"], ["plans", 3, "kam ides", "kam idete", "plany", "co robis dnes", "co budes", "co budete", "kam mas"], ["help", 3, "pomoc", "pomoz", "poradi", "porad", "mozem sa spytat", "mam otazk", "stratil"],
   ["bad", 2, "zle", "smutn", "nic moc", "unaven", "bolest", "boli ma", "nudim", "nepaci"], ["good", 1.8, "dobre", "super", "vyborne", "fajn", "skvel", "paradn", "krasn", "paci sa mi"], ["hello", 1.6, "ahoj", "cau", "dobry den", "dobry vecer", "nazdar", "servus", "zdrav", "cauko", "hey", "dobre rano", "hello", "cavte"],
 ]
-const YES = /^(ano|hej|jasne|ta hej|ta ano|samozrejme|pravdaze|urcite|jo|no jasne|hej hej|ok|okej|yes|mhm|veru|som)\b/, NO = /^(nie|neni|ne|vobec|este nie|no nie|ani|nikdy|nope)\b/
-const WHERE = /\b(kde|kadial|kam|cesta|dostan|najdem|hladam|blizk|najbliz|najst|ukaz|smer|daleko)/
+const YES = /^(ano|hej|jasne|ta hej|ta ano|samozrejme|pravdaze|urcite|jo|no jasne|hej hej|ok|okej|yes|mhm|veru)\b/, NO = /^(nie|neni|ne|vobec|este nie|no nie|ani|nikdy|nope)\b/
+const ABOUT = /\b(porozprav|povedz|povedat|hovor|co vies|co viete|co je|vies nieco|viete nieco|aky|aka|ake|star|histori|kto|kedy|preco|z ktoreho)/
+const WHERE = /\b(kde|kadial|kam|cesta|dostan|najdem|hladam|blizk|najbliz|najst|porad|ukaz|smer|daleko)/
 
+const SIGHTS = new Set(["fountain", "nicholas", "hall", "cathedral", "palace", "lutheran", "column", "synagogue", "theatre"])
 // What a sentence is about: { intent, place }. Answers to a question just asked come first.
 export function understand(text, asked, own = []) {
   const s = norm(text), padded = ` ${s} `
   if (!s) return { intent: "quiet" }
   const has = (w) => padded.includes(" " + w)
-  if (asked) { if (NO.test(s)) return { intent: "no" }; if (YES.test(s)) return { intent: "yes" } }
-  let place = null, long = 0
-  for (const [k, words] of Object.entries(PLACE_WORDS)) for (const w of words.split(" ")) if (w.length > long && has(w)) { place = k; long = w.length }
+  if (asked) { if (NO.test(s)) return { intent: "no" }; if (YES.test(s) || /^som( tu| prv\w*| tu prv\w*)?$/.test(s)) return { intent: "yes" } }
+  let place = null, long = 0, church = false
+  for (const [k, words] of Object.entries(PLACE_WORDS)) for (const w of words.split(" ")) if (w.length > long && has(w)) { place = k; long = w.length; church = w === "kostol" }
   const where = WHERE.test(s)
   let best = null, sure = 0
   for (const [k, n, ...words] of RULES) { let v = 0; for (const w of words) if (has(w)) v = Math.max(v, n + w.length * 0.06); if (v > sure) { sure = v; best = k } }
   if (best === "rude") return { intent: "rude" }
-  if (place && (where || !best || sure < 2.4)) return { intent: "place", place }
+  if (place && !where && ABOUT.test(s) && SIGHTS.has(place)) return { intent: "about", place, church }
+  if (place && (where || !best || sure < 2.4)) return { intent: "place", place, church }
   // Topics only this person can talk about, recognised by the words of the question.
   const said = new Set(s.split(" ").filter((w) => w.length > 3).map((w) => w.slice(0, 5)))
   for (const [i, q] of own.entries()) { const need = norm(q).split(" ").filter((w) => w.length > 3).map((w) => w.slice(0, 5)), hit = need.filter((w) => said.has(w)).length; if (hit >= 2 && hit / need.length > 0.55) return { intent: "own", topic: i } }
@@ -89,12 +93,15 @@ export class Mind {
   reply(told, ctx = {}) {
     let { intent } = told; if (!this.asked && (intent === "yes" || intent === "no")) intent = "good"
     const say = (...k) => ({ lines: k.map((x) => this.pick(x)), smile: SMILE.has(intent), shrug: SHRUG.has(intent) }), asked = this.asked
-    this.turns++; this.asked = null; this.used.add(intent === "place" ? "p_" + told.place : intent === "own" ? "own" + told.topic : intent)
+    this.turns++; this.asked = null; this.used.add(intent === "place" ? "p_" + told.place : intent === "own" ? "own" + told.topic : intent === "about" ? "a_" + told.place : intent)
+    // "That church" is the one nearby.
+    if (told.church) told = { ...told, place: ["nicholas", "cathedral", "lutheran"].map((k) => [k, direction(k, ctx.x, ctx.z, 0).d]).sort((a, b) => a[1] - b[1])[0][0] }
     let out
     if ((intent === "yes" || intent === "no") && asked) return asked === "how" ? say(intent === "yes" ? "good" : "bad") : say(`${asked}_${intent}`)
     if (intent === "bye") return { lines: [this.person.bye], over: true, wave: true }
     if (intent === "place") { const w = direction(told.place, ctx.x, ctx.z, ctx.yaw); return { ...say("p_" + told.place, w.way, w.far), place: w } }
-    if (intent === "own") { const t = this.person.talk[told.topic].filter((l) => l[0] === 1); out = { lines: t.map((l) => l.slice(1)) } }
+    if (intent === "about") out = say("a_" + told.place)
+    else if (intent === "own") { const t = this.person.talk[told.topic].filter((l) => l[0] === 1); out = { lines: t.map((l) => l.slice(1)) } }
     else if (intent === "name") { out = { lines: [(this.book.names[this.person.voice].find((n) => n[0] === this.name) || this.book.names[this.person.voice][0])[1], ...(this.memory.name ? [] : [this.pick("meet")])] }; this.memory.name = 1 }
     else if (intent === "job" || intent === "from") out = { lines: [this.person[intent]] }
     else if (intent === "bus") out = say(ctx.coming ? "buscome" : "bus")
