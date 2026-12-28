@@ -64,6 +64,25 @@ async function open(browser, options, query) {
     assert(r.on && r.ride > 8 && r.kmh > 12, "gets on and rides"); assert(r.off && r.stand && r.finite, "gets off onto free ground"); assert(r.street, "street name")
     assert(r.offer === "Sadnúť si" && r.seated && r.hips > 0.45 && r.hips < 0.7 && r.up && r.stand2, "sits on a bench and gets up")
     assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.choices.length >= 3 && r.mine === "Ty" && r.where, "conversation goes both ways"); assert(r.people >= 50, "a busy street"); assert(/^Nastúpiť/.test(r.board) && r.rode > 300 && r.home, "rides the trolleybus"); assert(r.hop < 0.12 && r.air < 0.2, "no jumps in the animation"); assert(r.foot === 1, "foot on the ground when standing still")
+    // Half a minute in the life of everybody else: nobody jerks, feet do not slide, cyclists do not ride through each other.
+    const crowd = await page.evaluate(() => {
+      const c = lab.crowd, h = lab.hero, rate = c.rate, last = new Map(), out = { frames: 0, jerks: 0, slide: 0, planted: 0, apart: 9 }; c.rate = () => 1
+      for (let i = 0; i < 1800; i++) {
+        c.update(1 / 60, h, null); lab.transit.update(1 / 60, h, c.list)
+        const bikes = c.list.filter((p) => p.role === "cycle" && p.bike); if (i > 120) bikes.forEach((a, k) => bikes.slice(k + 1).forEach((b) => { out.apart = Math.min(out.apart, Math.hypot(a.bike.x - b.bike.x, a.bike.z - b.bike.z)) }))
+        for (const p of c.list) {
+          if (p.inside || p.step) { last.delete(p); continue }
+          const r = p.avatar.rig, at = (n) => r.world[r.at[n]].p, w = p.role === "cycle" ? p.bike : p.walker, n = [...at("Bip01 Pelvis")], f = ["Bip01 L Foot", "Bip01 R Foot"].map((k) => [...at(k)]), o = last.get(p)
+          if (o && Math.hypot(w.x - o.x, w.z - o.z) < 0.5 && Math.hypot(n[0] - o.n[0], n[2] - o.n[2]) < 5) {
+            out.frames++; if (Math.hypot(n[0] - o.n[0] - w.x + o.x, n[1] - o.n[1], n[2] - o.n[2] - w.z + o.z) > 0.08) out.jerks++
+            f.forEach((q, k) => { if (r.feet[k].locked && o.held[k]) { out.planted++; out.slide += Math.hypot(q[0] - o.f[k][0], q[2] - o.f[k][2]) * 1000 } })
+          }
+          last.set(p, { n, f, x: w.x, z: w.z, held: r.feet.map((q) => q.locked) })
+        }
+      }
+      c.rate = rate; out.slide /= out.planted; return out
+    })
+    console.log(JSON.stringify(crowd)); assert(crowd.frames > 50000 && crowd.jerks / crowd.frames < 1e-4 && crowd.slide < 1 && crowd.apart > 1.2, "passers-by move smoothly")
     // Every sound and every spoken line decodes.
     const heard = await page.evaluate(async () => {
       lab.sound.start(); const s = lab.sound, book = await (await fetch("./data/voices.json")).json(), keys = new Set(JSON.stringify(book).match(/[MF]\d[0-9a-f]{8}/g).filter((_, i) => i % 6 === 0))

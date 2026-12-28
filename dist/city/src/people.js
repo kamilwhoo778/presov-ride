@@ -184,7 +184,7 @@ export class Crowd {
       p.alert = max(0, (p.alert || 0) - dt)
       if (p.answer > 0 && (p.answer -= dt) <= 0) { if (p.answerWith) this.say(p, p.answerWith); p.avatar.rig.gesture(p.avatar.rig.set === "f" ? "fwave" : "wave", { mask: "right" }) }
       this.react(p, d, at, hero, talking || (still && !!partner), speaking, dt)
-      const g = (p.step ? p.step.y : 0) + this.world.height(body.x, body.z); p.gy = (p.gy ?? g) + (g - (p.gy ?? g)) * (1 - exp(-dt * 11)); if (d > 40 && !p.step) p.gy = g
+      const g = (p.step ? p.step.y : 0) + this.world.height(body.x, body.z); p.gy = (p.gy ?? g) + (g - (p.gy ?? g)) * (1 - exp(-dt * 11)); if (abs(g - p.gy) > 0.45 && !p.step) p.gy = g
       body.y = p.gy
       if (p.point) { p.pointFor -= dt; if (p.pointFor <= 0) p.point = null }
       if (p.point) body.point = [p.point[0], p.point[1]]
