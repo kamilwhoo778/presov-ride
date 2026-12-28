@@ -102,7 +102,7 @@ export class View {
     f.update()
     this.resize()
   }
-  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.25 : 0 }
+  setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = 0 }
   // Once a frame, when the camera stands where it should. close: distance of a face that is being talked to.
   shoot(dt, close = 0) {
     const f = this.frame, g = this.focus, k = 1 - Math.exp(-dt * 3)
@@ -126,12 +126,12 @@ export class View {
     p.t += dt; p.n++; if (dt > 0.0195) p.late++
     if (p.n < 40) return
     const mean = p.t / p.n, late = p.late / p.n; p.t = p.n = p.late = 0
-    const floor = this.q.scale * 0.62
+    const floor = this.q.scale * 0.85
     if (mean > 0.0181 && late > 0.2) {
       if (p.rose) { p.wait = Math.min(120, p.wait * 2.5); p.rose = false }
       p.good = 0
       if (this.scale > floor + 0.01) { this.setScale(Math.max(floor, this.scale * Math.max(0.84, Math.min(0.95, 0.0166 / mean)))); this.frame.update() }
-    } else if (late < 0.08 && this.scale < this.q.scale - 0.01 && (p.good += 40 * mean) > p.wait) { p.good = 0; p.rose = true; this.setScale(Math.min(this.q.scale, this.scale + 0.06)); this.frame.update() }
+    } else if (late < 0.08 && this.scale < this.q.scale && (p.good += 40 * mean) > p.wait) { p.good = 0; p.rose = true; this.setScale(Math.min(this.q.scale, this.scale + 0.06)); this.frame.update() }
     else if (late < 0.08) p.rose = p.good < p.wait * 0.5 && p.rose
   }
   resize() { this.app.resizeCanvas(window.innerWidth, window.innerHeight) }
