@@ -102,6 +102,7 @@ for c in range(3):
     hole = ~known.ravel() & (own >= 0)
     flat[hole, c] = middle[own[hole]]
 rgb[owner < 0] = np.where(known[owner < 0][:, None], rgb[owner < 0], 0.3)
+rgb = np.maximum(rgb, 0.06)  # never quite black, not even in a gap between two houses
 print("mean light", rgb[ok].mean(0), "known %.3f" % (ok.sum() / (owner >= 0).sum()), "p99", np.percentile(rgb[ok], 99))
 im = Image.fromarray((np.sqrt(np.clip(rgb / 2, 0, 1)) * 255 + 0.5).astype("u1"))  # value * value * 2 = light
 im.save(ROOT + "/dist/city/assets/tex/light.webp", quality=88, method=6)

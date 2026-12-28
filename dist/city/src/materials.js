@@ -107,7 +107,13 @@ vec2 discPoint(int i, float n, float turn) {
 }
 float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 cam, vec4 soft, vec3 lightDir) {
   #ifndef THIN
-  if (dot(dVertexNormalW, uSun) < -0.32) return 0.0; // turned away from the sun: no need to look for shadows
+  float towards = dot(dVertexNormalW, uSun);
+  #ifdef FLAT
+  // Walls and paving: where the sun only grazes them the shadow map cannot tell rough from shaded and draws a raster.
+  float graze = smoothstep(0.0, 0.13, towards); if (graze <= 0.0) return 0.0;
+  #else
+  if (towards < -0.32) return 0.0; // turned away from the sun: no need to look for shadows
+  #endif
   #endif
   float range = cam.y - cam.z, uvPerMetre = 0.5 / cam.x, texel = 1.0 / (float(textureSize(shadowMap, 0).x) * uvPerMetre);
   // Where the graphics card tells rows apart, four neighbouring pixels share one random turn, each takes a different
@@ -144,6 +150,9 @@ float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 
   }
   lit = clamp(lit, 0.0, 1.0);
   float row = lit + (0.5 - side.x) * dFdx(lit), all = row + (0.5 - side.y) * dFdy(row); if (team) lit = clamp(all, 0.0, 1.0);
+  #ifdef FLAT
+  lit *= graze;
+  #endif
   return mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.5) * cloudShade();
 }
 `
@@ -337,6 +346,7 @@ export class Materials {
     m[slot] = this.noise; m[slot + "Uv"] = 1
     if (slot === "aoMap") this.chunk(m, "aoPS", "void getAO() { dAo = 1.0; }\n"); else this.chunk(m, "emissivePS", "void getEmission() { dEmission = vec3(0.0); }\n")
     this.chunk(m, "ambientModifierPS", "#define BAKED\n" + INDIRECT)
+    this.chunk(m, "shadowSoftPS", "#define FLAT\n" + SHADOW)
   }
   async light(url, { size, ground: [x, z, k, pad] }) {
     const t = await loadTexture(this.device, url, false, { mipmaps: false, minFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }), set = (n, v) => this.device.scope.resolve(n).setValue(v)
