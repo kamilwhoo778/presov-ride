@@ -1,0 +1,68 @@
+Prešov on foot and by bike: sources and licences
+
+Map, building outlines, streets, house numbers, shops
+  © OpenStreetMap contributors, Open Database Licence 1.0
+  https://www.openstreetmap.org/copyright
+  The derived file data/city.json is available under the same licence.
+Elevation
+  Terrain Tiles (Mapzen, AWS Open Data) https://registry.opendata.aws/terrain-tiles/
+People
+  Microsoft Rocketbox Avatar Library, MIT licence
+  https://github.com/microsoft/Microsoft-Rocketbox
+  Copyright (c) Microsoft Corporation. Converted and re-textured for the web.
+Motion
+  Walking, running, talking and sitting: Microsoft Rocketbox, MIT licence.
+  Sitting down and getting up: CMU Graphics Lab Motion Capture Database, trials
+  13_04 and 13_06, http://mocap.cs.cmu.edu (created with funding from NSF EIA-0196217)
+Voices
+  Synthetic Slovak speech made with Supertonic 3 by Supertone
+  https://huggingface.co/Supertone/supertonic-3 (OpenRAIL-M). No real person is speaking.
+Sounds
+  Freesound clips from the FSD50K set, all CC0 https://freesound.org
+  422756, 422762 KieranKeegan; 378708, 378714; 168709 qubodup; 218300 SpliceSound;
+  390139 melliug; 223127 keweldog; 271038 FairhavenCollection; 415019 NickPeeters;
+  156969 martats; 390849 nickyg11p; 387991 DCPoke; 264154 Reitanna; 394657 AGC66
+  Trolleybuses, buses, doors and horns are synthesised in the browser.
+Music
+  Made for the game with ACE-Step 1.5 (turbo), MIT licence, https://github.com/ace-step/ACE-Step-1.5
+  Instrumental pieces generated from written descriptions; no existing recording was used.
+Textures, sky and leaves
+  Poly Haven, CC0 https://polyhaven.com
+  Surfaces: asphalt_02, beige_wall_002, castle_wall_slates, concrete_wall_008, granite_tile,
+  herringbone_parquet, oak_veneer_01, painted_plaster_wall, roof_slates_03, square_cobblestone, wood_planks and others.
+  Paving (granite setts laid in arcs, flags of the main street) made for the game with Patina Toolset, Apache-2.0,
+  https://github.com/Kim2091/patina-toolset - recipes in tools/city/patina.
+  Sky: kloppenheim_06_puresky. Leaves: tree_small_02, fir_sapling_medium, others drawn for the game.
+Bicycle
+  "Vintage Bicycle" by VladNeko, CC BY 4.0, optimised and rigged
+  https://sketchfab.com/3d-models/vintage-bicycle-1795f6e907634afda88fdaf45f67b279
+  https://creativecommons.org/licenses/by/4.0/
+Engine and libraries
+  PlayCanvas, MIT licence, https://github.com/playcanvas/engine
+  earcut, ISC licence, https://github.com/mapbox/earcut
+
+Interiors were modelled for the game from published photographs; shop names and places are
+OpenStreetMap data. Names and signs belong to their owners, who are not connected with the game.
+The fountain, its figures and the park were modelled from photographs on
+Wikimedia Commons and aerial imagery. Sign colours follow the shops' own logos.
+Trolleybuses and buses were modelled from published dimensions and press photographs.
+The game is not connected with the transport company.
+House fronts were modelled by hand from photographs on Wikimedia Commons and
+colours measured on aerial imagery. No photograph is included in the game.
+Shop names come from OpenStreetMap and may be out of date.
+
+MIT licence (Rocketbox, PlayCanvas)
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions: The above copyright
+notice and this permission notice shall be included in all copies or
+substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
+WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+THE USE OR OTHER DEALINGS IN THE SOFTWARE.
