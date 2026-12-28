@@ -209,11 +209,13 @@ export class Rig {
     }
   }
   // Bend a captured sit-down or stand-up so that it meets this particular seat.
+  // The hips are raised to its height, the feet stay on the ground (see plant).
   lower({ hip }, name) {
     const c = this.clips.clips[name], [s, e] = name === "standup" ? [c.hips[1], c.hips[0]] : c.hips
     if (!c.hips) return
     const w = smooth((s[1] - this.a.p[1]) / (s[1] - e[1]))
     for (let i = 0; i < 3; i++) this.a.p[i] += w * (hip[i] / (i === 1 ? 1 : this.hipScale) - e[i])
+    this.lift = w * (hip[1] - e[1]) * this.hipScale
   }
   inertia(dt) {
     const target = this.a, n = target.q.length
@@ -229,7 +231,7 @@ export class Rig {
     }
     this.pending = 0
     this.fade = min(1, this.fade + dt / this.fadeTime)
-    const k = 1 - this.fade ** 3 * (this.fade * (this.fade * 6 - 15) + 10)
+    const k = (this.blend = 1 - this.fade ** 3 * (this.fade * (this.fade * 6 - 15) + 10))
     for (let i = 0; i < n; i++) this.pose.q[i] = k > 0 ? qmul(qnlerp([0, 0, 0, 1], this.offsetQ[i], k), target.q[i]) : target.q[i].slice()
     for (let i = 0; i < 3; i++) this.pose.p[i] = target.p[i] + this.offsetP[i] * k
     this.previous = { q: this.pose.q.map((q) => q.slice()), p: this.pose.p.slice() }
@@ -304,9 +306,13 @@ export class Rig {
   plant(dt, body) {
     const W = this.world, up = [0, 1, 0]
     let need = 0
+    // How far a seat keeps the whole body above where it was captured; fades out with the pose itself.
+    if (this.action && body.sit) this.lifted = this.lastLift = this.lift || 0
+    else this.lifted = min(this.lifted || 0, (this.lastLift || 0) * this.blend)
     const goals = LEGS.map((leg, k) => {
       const f = this.feet[k], ankle = W[this.at[leg[2]]], toe = W[this.at[leg[3]]]
       const g = this.groundAt(toe.p[0], toe.p[2])
+      ankle.p[1] -= this.lifted; toe.p[1] -= this.lifted
       const clearance = min(toe.p[1] - (body.y || 0), ankle.p[1] - (body.y || 0) - 0.07)
       // How fast the animated foot moves over the ground decides whether it is supporting weight.
       const at = [ankle.p[0], ankle.p[2]], v = f.prev && dt ? hypot(at[0] - f.prev[0], at[1] - f.prev[1]) / dt : 0

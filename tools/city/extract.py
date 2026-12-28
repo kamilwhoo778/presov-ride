@@ -162,7 +162,91 @@ for w in ways.values():
     elif kind == "service":
         yard.append(line.buffer(2.2))
 extent = axis.buffer(330).envelope
-road = unary_union(road).intersection(extent).buffer(1.5).buffer(-1.5).difference(solid)
+# Public transport: the way each vehicle takes along the main street, in its own lane, with the stops it serves.
+NORTH = [293593302, 293593303, 1550485690, 373623454, 710574689, 290589016, 1550485687, 1550485689, 1550485688]
+WEST_OUT, WEST_IN, EAST = [32252198], [291939691], [185662023, 185662020, 185662021, 374574471, 185662016, 32111812]
+
+
+CORNERS = []
+
+
+def lane(ids, right=1.75):
+    """Follow ways, move into the right-hand lane, round the corners and place a point every 2 m."""
+    line = []
+    for i, back in ids:
+        q = pts(ways[i])[::-1] if back else pts(ways[i])
+        line += q[1:] if line and math.dist(line[-1], q[0]) < 0.5 else q
+    base = LineString(line)
+    n = int(base.length / 2)
+    raw = []
+    for k in range(n + 1):
+        a, b, c = base.interpolate(k * 2), base.interpolate(max(0, k * 2 - 1)), base.interpolate(min(base.length, k * 2 + 1))
+        l = math.dist((b.x, b.y), (c.x, c.y)) or 1
+        raw.append((a.x - (c.y - b.y) / l * right, a.y + (c.x - b.x) / l * right))
+    out = []
+    for k in range(n + 1):
+        w = [(math.exp(-(j / 2.6) ** 2), raw[min(n, max(0, k + j))]) for j in range(-6, 7)]
+        t = sum(a for a, _ in w)
+        out.append((sum(a * q[0] for a, q in w) / t, sum(a * q[1] for a, q in w) / t))
+    # On the inside of a sharp corner the shifted line folds back on itself: a long vehicle takes such
+    # a corner in one sweep of about 9 m radius.
+    turn = lambda k: abs((math.atan2(out[k + 1][1] - out[k][1], out[k + 1][0] - out[k][0]) - math.atan2(out[k][1] - out[k - 1][1], out[k][0] - out[k - 1][0]) + math.pi) % (2 * math.pi) - math.pi)
+    while True:
+        worst = max(range(1, len(out) - 1), key=turn)
+        if turn(worst) < 0.42:
+            break
+        CORNERS.append(Point(out[worst]))
+        a, b = max(1, worst - 11), min(len(out) - 2, worst + 11)
+        way = lambda i, j: ((out[j][0] - out[i][0]) / math.dist(out[i], out[j]), (out[j][1] - out[i][1]) / math.dist(out[i], out[j]))
+        P, Q, s, e = out[a], out[b], way(a - 1, a), way(b, b + 1)
+        C = [P, (P[0] + s[0] * 8, P[1] + s[1] * 8), (Q[0] - e[0] * 8, Q[1] - e[1] * 8), Q]
+        out[a:b + 1] = [tuple(sum(w * c[i] for w, c in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3), C)) for i in (0, 1)) for t in (k / 14 for k in range(15))]
+    for _ in range(3):
+        even = LineString(out)
+        out = [(q.x, q.y) for q in (even.interpolate(k * 2) for k in range(int(even.length / 2) + 1))]
+        out = [out[0]] + [tuple((out[k - 1][c] + 2 * out[k][c] + out[k + 1][c]) / 4 for c in (0, 1)) for k in range(1, len(out) - 1)] + [out[-1]]
+    path = LineString(out)
+    halts = []
+    for e in nodes.values():
+        t = tags(e)
+        if t.get("public_transport") != "platform" or t.get("name") not in ("Na Hlavnej", "Trojica") or t.get("trolleybus") != "yes":
+            continue
+        x, z = xz(e)
+        d = path.project(Point(x, z))
+        a, b = path.interpolate(d - 1), path.interpolate(d + 1)
+        if (b.x - a.x) * (z - a.y) - (b.y - a.y) * (x - a.x) > 0 and path.distance(Point(x, z)) < 9:
+            halts.append([round(d, 1), t["name"], round(x, 2), round(z, 2)])
+    return {"p": [[round(x, 2), round(z, 2)] for x, z in out], "stops": sorted(halts)}
+
+
+up, down = [(i, False) for i in NORTH], [(i, True) for i in NORTH[::-1]]
+transit = {
+    "north-west": lane(up + [(i, False) for i in WEST_OUT]), "north-east": lane(up + [(i, False) for i in EAST]),
+    "south-west": lane([(i, False) for i in WEST_IN] + down), "south-east": lane([(i, True) for i in EAST[::-1]] + down),
+}
+
+
+def sweep(path, wheelbase=5.9, joint=7.7, trailer=4.2):
+    """The ground an articulated vehicle covers when its front axle follows the path."""
+    A = [path.interpolate(k * 0.25) for k in range(int(path.length * 4))]
+    B = path.interpolate(0)
+    head = math.atan2(A[40].y - B.y, A[40].x - B.x)
+    tracks, b, c = [[], [], []], (A[0].x - math.cos(head) * wheelbase, A[0].y - math.sin(head) * wheelbase), (A[0].x - math.cos(head) * (joint + trailer), A[0].y - math.sin(head) * (joint + trailer))
+    for a in A:
+        h = math.atan2(a.y - b[1], a.x - b[0])
+        b = (a.x - math.cos(h) * wheelbase, a.y - math.sin(h) * wheelbase)
+        j = (a.x - math.cos(h) * joint, a.y - math.sin(h) * joint)
+        t = math.atan2(j[1] - c[1], j[0] - c[0])
+        c = (j[0] - math.cos(t) * trailer, j[1] - math.sin(t) * trailer)
+        for track, q in zip(tracks, ((a.x, a.y), b, c)):
+            track.append(q)
+    return unary_union([LineString(t).buffer(1.75) for t in tracks])
+
+
+# Kerbs at the sharpest corners are rounded so far that these vehicles get round them.
+CORNERS = unary_union([p.buffer(26) for p in CORNERS])
+swept = unary_union([sweep(LineString(t["p"])).intersection(CORNERS) for t in transit.values()])
+road = unary_union([*road, swept]).intersection(extent).buffer(1.5).buffer(-1.5).difference(solid)
 green = []
 for w in ways.values():
     t = tags(w)
@@ -281,64 +365,6 @@ for (p, _, bare), (a, _) in zip(benches, facing):
     # Stored as the engine turns things: zero looks south, a quarter turn looks east.
     points["benches"].append([round(p.x, 2), round(p.y, 2), round(math.atan2(math.cos(a), math.sin(a)), 3), int(bare)])
 
-# Public transport: the way each vehicle takes along the main street, in its own lane, with the stops it serves.
-NORTH = [293593302, 293593303, 1550485690, 373623454, 710574689, 290589016, 1550485687, 1550485689, 1550485688]
-WEST_OUT, WEST_IN, EAST = [32252198], [291939691], [185662023, 185662020, 185662021, 374574471, 185662016, 32111812]
-
-
-def lane(ids, right=1.75):
-    """Follow ways, move into the right-hand lane, round the corners and place a point every 2 m."""
-    line = []
-    for i, back in ids:
-        q = pts(ways[i])[::-1] if back else pts(ways[i])
-        line += q[1:] if line and math.dist(line[-1], q[0]) < 0.5 else q
-    base = LineString(line)
-    n = int(base.length / 2)
-    raw = []
-    for k in range(n + 1):
-        a, b, c = base.interpolate(k * 2), base.interpolate(max(0, k * 2 - 1)), base.interpolate(min(base.length, k * 2 + 1))
-        l = math.dist((b.x, b.y), (c.x, c.y)) or 1
-        raw.append((a.x - (c.y - b.y) / l * right, a.y + (c.x - b.x) / l * right))
-    out = []
-    for k in range(n + 1):
-        w = [(math.exp(-(j / 2.6) ** 2), raw[min(n, max(0, k + j))]) for j in range(-6, 7)]
-        t = sum(a for a, _ in w)
-        out.append((sum(a * q[0] for a, q in w) / t, sum(a * q[1] for a, q in w) / t))
-    # On the inside of a sharp corner the shifted line folds back on itself: a long vehicle takes such
-    # a corner in one sweep of about 9 m radius.
-    turn = lambda k: abs((math.atan2(out[k + 1][1] - out[k][1], out[k + 1][0] - out[k][0]) - math.atan2(out[k][1] - out[k - 1][1], out[k][0] - out[k - 1][0]) + math.pi) % (2 * math.pi) - math.pi)
-    while True:
-        worst = max(range(1, len(out) - 1), key=turn)
-        if turn(worst) < 0.42:
-            break
-        a, b = max(1, worst - 11), min(len(out) - 2, worst + 11)
-        way = lambda i, j: ((out[j][0] - out[i][0]) / math.dist(out[i], out[j]), (out[j][1] - out[i][1]) / math.dist(out[i], out[j]))
-        P, Q, s, e = out[a], out[b], way(a - 1, a), way(b, b + 1)
-        C = [P, (P[0] + s[0] * 8, P[1] + s[1] * 8), (Q[0] - e[0] * 8, Q[1] - e[1] * 8), Q]
-        out[a:b + 1] = [tuple(sum(w * c[i] for w, c in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3), C)) for i in (0, 1)) for t in (k / 14 for k in range(15))]
-    for _ in range(3):
-        even = LineString(out)
-        out = [(q.x, q.y) for q in (even.interpolate(k * 2) for k in range(int(even.length / 2) + 1))]
-        out = [out[0]] + [tuple((out[k - 1][c] + 2 * out[k][c] + out[k + 1][c]) / 4 for c in (0, 1)) for k in range(1, len(out) - 1)] + [out[-1]]
-    path = LineString(out)
-    halts = []
-    for e in nodes.values():
-        t = tags(e)
-        if t.get("public_transport") != "platform" or t.get("name") not in ("Na Hlavnej", "Trojica") or t.get("trolleybus") != "yes":
-            continue
-        x, z = xz(e)
-        d = path.project(Point(x, z))
-        a, b = path.interpolate(d - 1), path.interpolate(d + 1)
-        if (b.x - a.x) * (z - a.y) - (b.y - a.y) * (x - a.x) > 0 and path.distance(Point(x, z)) < 9:
-            halts.append([round(d, 1), t["name"], round(x, 2), round(z, 2)])
-    return {"p": [[round(x, 2), round(z, 2)] for x, z in out], "stops": sorted(halts)}
-
-
-up, down = [(i, False) for i in NORTH], [(i, True) for i in NORTH[::-1]]
-transit = {
-    "north-west": lane(up + [(i, False) for i in WEST_OUT]), "north-east": lane(up + [(i, False) for i in EAST]),
-    "south-west": lane([(i, False) for i in WEST_IN] + down), "south-east": lane([(i, True) for i in EAST[::-1]] + down),
-}
 city = {
     "source": "OpenStreetMap contributors, ODbL 1.0",
     "origin": [LAT, LON],

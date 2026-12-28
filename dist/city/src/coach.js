@@ -314,6 +314,8 @@ export function fold() {
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b] = [P[i], P[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]), n = [0, (b[0] - a[0]) / l, -(b[1] - a[1]) / l], o = (p, e) => [0, p[1] + n[1] * e, p[0] + n[2] * e]
     for (const [x0, e0, x1, e1] of [[-d, 0, 0, 0.03], [0, 0.03, d, 0]]) { const q = [[x0, e0, a], [x1, e1, a], [x1, e1, b], [x0, e0, b]].map(([x, e, p]) => { const v = o(p, e); return [x, v[1], v[2]] }); m.quad(q[0], q[1], q[2], q[3], grey, undefined, n.map((v, k) => (k ? v * 0.8 : x0 < 0 ? -0.6 : 0.6))) ; m.quad(q[3], q[2], q[1], q[0], grey, undefined, n) }
+    // The valley between two folds: it opens on the outside of a bend, so there is spare cloth behind the next fold.
+    { const q = [[d, 0, a], [d + 0.1, -0.02, a], [d + 0.1, -0.02, b], [d, 0, b]].map(([x, e, p]) => { const v = o(p, e); return [x, v[1], v[2]] }), dark = [0.4, 0.41, 0.43]; m.quad(q[0], q[1], q[2], q[3], dark, undefined, n); m.quad(q[3], q[2], q[1], q[0], dark, undefined, n) }
   }
   return { inside: m }
 }

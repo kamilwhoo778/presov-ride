@@ -48,7 +48,7 @@ export class Sitting {
     this.path = [at(side, 0.56)]
     // Coming from behind: around the nearer end of the bench first.
     if (lz < 0.45) { const s = Math.sign(lx || 1) * 1.35; this.path.unshift(at(s, 0.75)); if (abs(lx) < 1.2) this.path.unshift(at(s, -0.5)) }
-    this.exit = at(side, 0.72)
+    this.exit = at(side, 1.04) // far enough to be clear of the seat, the last 30 cm are not walked
     const c = rig.clips.clips[rig.set === "f" ? "fseat" : "seat"]
     this.hip = [0, c.hips[0][1] + bench.y * 0, -REACH]
     if (instant) { this.stage = "seated"; Object.assign(p, { x: this.feet[0], z: this.feet[1], yaw: bench.yaw, speed: 0, turn: 0 }) }

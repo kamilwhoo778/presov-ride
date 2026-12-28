@@ -51,12 +51,18 @@ export class Avatar {
   hideHead(on) { for (const m of this.meshes) if (m.part !== "body") m.visible = !on }
   morph(name, v) { for (const m of this.morphs) { try { m.setWeight(name, v) } catch { /* this face has no such shape */ } } }
   // Blend from the pose on screen to whatever comes next, for getting on and off the bicycle.
-  crossfade(seconds) { this.from = { ...this.now }; this.fromRoot = this.root; this.mix = 0; this.mixTime = seconds }
+  crossfade(seconds) { this.from = { ...this.now }; this.fromRoot = this.root; this.mix = 0; this.mixTime = seconds; this.fromBase = this.lastBase }
   update(dt, body, close = true) {
     this.time += dt
     this.rig.update(dt, body)
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / this.mixTime)
     const k = ease(this.mix), base = [body.x, body.y || 0, body.z], inv = qaxis(0, 1, 0, -body.yaw), turn = qaxis(0, 1, 0, body.yaw)
+    // Getting on or off moves the point the pose is measured from (beside the bicycle, on it): keep the body where it was.
+    if (this.fromBase && this.fromRoot) {
+      const o = this.fromBase, w = qrot(qaxis(0, 1, 0, o.yaw), this.fromRoot.p).map((v, i) => v + o.p[i] - base[i])
+      if (Math.hypot(w[0], w[2]) < 2.5) this.fromRoot = { p: qrot(inv, w), q: qmul(inv, qmul(qaxis(0, 1, 0, o.yaw), this.fromRoot.q)) }
+    }
+    this.fromBase = null; this.lastBase = { p: base, yaw: body.yaw }
     this.rig.locals((name, q, p) => {
       if (p) {
         let rel = qrot(inv, [p[0] - base[0], p[1] - base[1], p[2] - base[2]]), rq = qmul(inv, q)
