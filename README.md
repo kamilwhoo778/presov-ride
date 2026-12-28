@@ -21,6 +21,12 @@ You start on Hlavná ulica in front of the co-cathedral and can walk, run or rid
 - Tests: `node tests/city-data.cjs`, `node tests/city-talk.mjs`, `node tests/city-drive.mjs`, `node tests/city-geometry.mjs`, `node tests/city-movement.mjs`, `node tests/city-rooms.mjs`, `node tests/city-phone.cjs` and `node tests/city-browser.cjs` (need Playwright).
 - Sources and licences: `dist/city/CREDITS.txt`.
 
+## Touch controls
+
+Drag the joystick to walk and push to the outer ring to sprint. Tap **Beh** to toggle running or hold it for a temporary sprint. **Pohľad** turns the view on foot and switches between bicycle cameras when riding. **Zvonec** rings the bell. The bench button follows the current interaction. The narrow phone layout staggers the buttons in two rows.
+
+Adjust the sizing and arc offsets in the touch section of `dist/city/city.css`. The `STICK` settings in `dist/city/src/ui.js` control the deadzone, sprint thresholds, thumb travel and tap duration. Run `node tests/city-touch.cjs` with Playwright to check layout and multi-touch.
+
 ## Checking rendering changes
 
 Run `node tests/city-resolution.mjs` for render scale and projected wire width. Run `node tests/city-materials.cjs` with Playwright for mip filtering, roughness conversion, normal filtering, surface wear and foliage coverage. Set `CHROMIUM_PATH` to use a local Chromium executable.

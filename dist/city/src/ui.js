@@ -70,14 +70,55 @@ export class UI {
     talk.changed = false
     $("options").replaceChildren(...(talk.choices || []).map(([, line], i) => { const b = document.createElement("button"), k = document.createElement("kbd"); k.textContent = i + 1; b.append(k, line[1]); b.addEventListener("click", () => { talk.choose(i); $("view").focus() }); return b }))
   }
-  prompt(key, label, riding) { this.text("do", riding ? "Dolu" : label ? label.split(" ")[0] : "Akcia"); this.show(key, label) }
-  show(key, label) { const e = $("prompt"); e.classList.toggle("on", !!label); if (label) { this.text("prompt-key", key); this.text("prompt-text", label) } }
+  prompt(action, point) {
+    const label = action?.label || "", caption = action?.caption || label.split(" ")[0] || "Akcia"
+    const button = $("do"), prompt = $("prompt")
+    if (this.action !== action?.label || this.caption !== caption) {
+      this.action = action?.label
+      this.caption = caption
+      this.text("action-label", caption)
+      button.setAttribute("aria-label", label || caption)
+      button.classList.toggle("bench", !!action?.bench)
+      button.setAttribute("aria-disabled", String(!action))
+      this.text("prompt-key", "E")
+      this.text("prompt-text", label)
+      prompt.classList.toggle("on", !!label)
+    }
+    if (!this.input.touch) return
+    const anchored = point && point.z > 0
+    prompt.style.left = anchored ? Math.max(innerWidth * .25, Math.min(innerWidth * .75, point.x)) + "px" : ""
+    prompt.style.top = anchored ? Math.max(100, Math.min(innerHeight * .56, point.y)) + "px" : ""
+  }
   progress(v) { $("bar").style.transform = `scaleX(${v})` }
+}
+
+export const STICK = Object.freeze({ deadzone: 0.1, sprint: 0.89, release: 0.78, travel: 0.58, tapMs: 260 })
+
+// Each surface owns exactly one pointer. A second finger can use another surface.
+function capture(element, start, move, finish) {
+  let owner = null
+  const stop = e => {
+    if (owner === null || (e && owner !== e.pointerId)) return
+    const id = owner
+    owner = null
+    if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
+    finish(e?.type === "pointerup")
+  }
+  element.addEventListener("pointerdown", e => {
+    if (owner !== null || e.button !== 0) return
+    e.preventDefault()
+    element.setPointerCapture(e.pointerId)
+    owner = e.pointerId
+    start(e)
+  })
+  if (move) element.addEventListener("pointermove", e => { if (owner === e.pointerId) move(e) })
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) element.addEventListener(event, stop)
+  return () => stop()
 }
 
 export class Input {
   constructor(canvas) {
-    this.keys = new Set(); this.hit = new Set(); this.stick = [0, 0]; this.held = new Set(); this.look = [0, 0]; this.wheel = 0; this.touch = matchMedia("(pointer: coarse)").matches
+    this.keys = new Set(); this.hit = new Set(); this.stick = [0, 0]; this.held = new Set(); this.look = [0, 0]; this.wheel = 0; this.touch = matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0
     document.body.classList.toggle("touch", this.touch)
     addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || document.getElementById("menu").classList.contains("on")) return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
     addEventListener("keyup", (e) => this.keys.delete(e.code))
@@ -88,17 +129,71 @@ export class Input {
     canvas.addEventListener("pointerdown", (e) => { if (id !== null) return; id = e.pointerId; last = [e.clientX, e.clientY]; try { canvas.setPointerCapture(id) } catch { /* pointer already gone */ } if (e.pointerType === "mouse" && !document.body.classList.contains("talking") && !document.pointerLockElement) { try { canvas.requestPointerLock?.()?.catch?.(() => {}) } catch { /* not allowed here */ } } })
     canvas.addEventListener("pointermove", (e) => { if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0024); else if (e.pointerId === id) { turn(e.clientX - last[0], e.clientY - last[1], e.pointerType === "touch" ? 0.0062 : 0.004); last = [e.clientX, e.clientY] } })
     const end = (e) => { if (e.pointerId === id) id = null }
-    canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end)
+    canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end); canvas.addEventListener("lostpointercapture", end)
     canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY) }, { passive: false })
-    const pad = $("stick"), knob = $("knob"); let sid = null
-    const move = (e) => { const b = pad.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / (r * 0.8), y = (e.clientY - b.top - r) / (r * 0.8), l = Math.max(1, Math.hypot(x, y)); this.stick = [x / l, y / l]; knob.style.transform = `translate(${(x / l) * r * 0.55}px,${(y / l) * r * 0.55}px)` }
-    pad.addEventListener("pointerdown", (e) => { sid = e.pointerId; pad.setPointerCapture(sid); move(e) })
-    pad.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e) })
-    for (const n of ["pointerup", "pointercancel"]) pad.addEventListener(n, () => { sid = null; this.stick = [0, 0]; knob.style.transform = "" })
-    for (const b of document.querySelectorAll("[data-key]")) { const code = b.dataset.key; b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.hit.add(code); this.held.add(code); b.classList.add("down") }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, () => { this.held.delete(code); b.classList.remove("down") }) }
+    const pad = $("stick"), knob = $("knob")
+    this.latched = this.outer = false
+    this.resetTouches = [() => { id = null; last = null }]
+    let box
+    const move = e => {
+      const r = box.width / 2, dx = (e.clientX - box.left - r) / r, dy = (e.clientY - box.top - r) / r
+      const length = Math.hypot(dx, dy), radius = Math.min(1, length)
+      const strength = Math.max(0, radius - STICK.deadzone) / (1 - STICK.deadzone)
+      const x = dx / (length || 1), y = dy / (length || 1)
+      this.stick = [strength * x, strength * y]
+      this.outer = radius >= (this.outer ? STICK.release : STICK.sprint)
+      const travel = STICK.travel * r * radius
+      knob.style.transform = `translate(${x * travel}px,${y * travel}px)`
+      this.runFeedback()
+    }
+    this.resetTouches.push(capture(pad, e => {
+      box = pad.getBoundingClientRect()
+      pad.classList.add("tracking")
+      move(e)
+    }, move, () => {
+      this.stick = [0, 0]
+      this.outer = false
+      pad.classList.remove("tracking")
+      knob.style.transform = ""
+      this.runFeedback()
+    }))
+    for (const button of document.querySelectorAll("#pads button")) {
+      const code = button.dataset.key
+      let began
+      const tap = () => {
+        if (code === "ShiftLeft") { this.latched = !this.latched; this.runFeedback() }
+        else this.hit.add(code === "KeyB" ? "TouchBell" : code)
+      }
+      this.resetTouches.push(capture(button, () => {
+        began = performance.now()
+        this.held.add(code)
+        button.classList.add("down")
+        if (code !== "ShiftLeft") tap()
+        this.runFeedback()
+      }, null, completed => {
+        this.held.delete(code)
+        button.classList.remove("down")
+        if (completed && code === "ShiftLeft" && performance.now() - began < STICK.tapMs) tap()
+        this.runFeedback()
+      }))
+      // A synthesized touch click can also have zero detail. Only replay keyboard/assistive clicks.
+      button.addEventListener("click", e => { if (!e.detail && !e.pointerType && !e.sourceCapabilities?.firesTouchEvents) tap() })
+    }
+    addEventListener("resize", () => this.release())
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.release() })
   }
-  release() { this.keys.clear(); this.held.clear(); this.stick = [0, 0] }
-  on(...codes) { return codes.some((c) => this.keys.has(c) || this.held.has(c)) }
+  runFeedback() {
+    const running = this.on("ShiftLeft", "ShiftRight")
+    $("run").setAttribute("aria-pressed", String(running))
+    $("stick").classList.toggle("running", running)
+  }
+  release() {
+    for (const stop of this.resetTouches) stop()
+    this.keys.clear(); this.held.clear(); this.flush()
+    this.latched = this.outer = false
+    this.runFeedback()
+  }
+  on(...codes) { return codes.some(c => this.keys.has(c) || this.held.has(c) || (c === "ShiftLeft" && (this.outer || this.latched))) }
   pressed(c) { return this.hit.has(c) }
   axes() {
     const x = (this.on("KeyD", "ArrowRight") ? 1 : 0) - (this.on("KeyA", "ArrowLeft") ? 1 : 0) + this.stick[0], y = (this.on("KeyW", "ArrowUp") ? 1 : 0) - (this.on("KeyS", "ArrowDown") ? 1 : 0) - this.stick[1]

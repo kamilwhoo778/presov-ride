@@ -99,19 +99,17 @@ async function main() {
   function offer() {
     if (hero.boarding || hero.alight) return null
     if (hero.aboard) { const a = hero.aboard; return a.u === 1 && a.v.drive.state === "open" && a.v.drive.open > 0.8 ? { label: "Vystúpiť", run: () => alight() } : null }
-    if (hero.riding) return hero.speed < 1.5 && !hero.leaving ? { label: "Zosadnúť", run: () => { hero.leaving = true } } : hero.leaving ? null : { label: "", run: () => { hero.leaving = true } }
+    if (hero.riding) return hero.speed < 1.5 && !hero.leaving ? { label: "Zosadnúť", run: () => { hero.leaving = true } } : hero.leaving ? null : { label: "", caption: "Dolu", run: () => { hero.leaving = true } }
     if (talk) return { label: "Ukončiť rozhovor", run: () => stopTalk(true) }
-    const list = [], person = crowd.nearest(hero.x, hero.z, hero.yaw, hero.sitting ? 1.9 : 2.4)
+    if (hero.sitting) return hero.sitting.seated ? { label: "Vstať", bench: hero.bench, run: rise } : null
+    const list = [], person = crowd.nearest(hero.x, hero.z, hero.yaw, 2.4)
     if (person) list.push({ d: person.d - 0.5, label: `Prihovoriť sa (${person.p.name})`, run: () => { talk = new Talk(person.p, crowd, hero, { rode: hero.rode > crowd.time - 25, ran: hero.ran > crowd.time - 5 }) } })
-    if (hero.sitting) { if (hero.sitting.seated) list.push({ d: 1.7, label: "Vstať", run: rise }) }
-    else {
-      const door = transit.door(hero.x, hero.z, 1.9); if (door) list.push({ d: door.d - 1.6, label: `Nastúpiť (${door.v.line} ${door.v.goal})`, run: () => board(door) })
-      const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z); if (away < 2.4) list.push({ d: away - 0.6, label: "Nasadnúť na bicykel", run: () => mount() })
-      for (const b of crowd.benches) {
-        if (Math.hypot(b.x - hero.x, b.z - hero.z) > 2.6) continue
-        const free = [0, 1].filter((k) => !b.taken[k]).map((k) => [Math.hypot(b.x + Math.cos(b.yaw) * SEATS[k] - hero.x, b.z - Math.sin(b.yaw) * SEATS[k] - hero.z), k]).sort((p, q) => p[0] - q[0])[0]
-        if (free && free[0] < 2 && world.free(b.x + Math.sin(b.yaw) * 0.95, b.z + Math.cos(b.yaw) * 0.95, 0.25)) list.push({ d: free[0], label: "Sadnúť si", run: () => sit(b, free[1]) })
-      }
+    const door = transit.door(hero.x, hero.z, 1.9); if (door) list.push({ d: door.d - 1.6, label: `Nastúpiť (${door.v.line} ${door.v.goal})`, run: () => board(door) })
+    const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z); if (away < 2.4) list.push({ d: away - 0.6, label: "Nasadnúť na bicykel", run: () => mount() })
+    for (const b of crowd.benches) {
+      if (Math.hypot(b.x - hero.x, b.z - hero.z) > 2.6) continue
+      const free = [0, 1].filter((k) => !b.taken[k]).map((k) => [Math.hypot(b.x + Math.cos(b.yaw) * SEATS[k] - hero.x, b.z - Math.sin(b.yaw) * SEATS[k] - hero.z), k]).sort((p, q) => p[0] - q[0])[0]
+      if (free && free[0] < 2 && world.free(b.x + Math.sin(b.yaw) * 0.95, b.z + Math.cos(b.yaw) * 0.95, 0.25)) list.push({ d: free[0], label: "Sadnúť si", bench: b, run: () => sit(b, free[1]) })
     }
     return list.sort((a, b) => a.d - b.d)[0] || null
   }
@@ -124,19 +122,26 @@ async function main() {
     else { hero.walker = new Walker(world, at.x, at.z, hero.walker.yaw); const b = world.nearestFree(at.x + 1.3, at.z + 0.6, 0.6); Object.assign(hero.bike, { x: b.x, z: b.z, speed: 0, yaw: hero.walker.yaw }) }
     eye.snap(eye.yaw)
   }
+  const promptAnchor = new pc.Vec3(), promptPixel = new pc.Vec3()
   function frame(dt) {
     scope.resolve("uTime").setValue(performance.now() / 1000)
     dt = Math.min(dt, 0.1)
     const [ax, ay] = playing ? input.axes() : [0, 0], tall = innerHeight
     if (input.look[0] || input.look[1]) eye.look(input.look[0], input.look[1])
     eye.zoom = Math.max(0.55, Math.min(1.9, eye.zoom * (1 + input.wheel * 0.08)))
-    const act = playing ? offer() : null
     if (playing) {
-      if (input.pressed("KeyE")) act?.run()
-      if (input.pressed("KeyV")) { eye.first = !eye.first; eye.pos = null }
+      if (input.pressed("KeyE")) offer()?.run()
+      if (input.pressed("KeyV")) {
+        if (hero.riding) { eye.first = !eye.first; eye.pos = null }
+        else eye.look(Math.PI, 0)
+      }
       if (input.pressed("KeyH")) { labels = !labels; document.body.classList.toggle("bare", !labels) }
       if (input.pressed("KeyR")) rescue()
-      if (input.pressed("KeyB")) { if (hero.riding) { sound.bell(); crowd.bell(hero) } else { avatar.rig.gesture("wave", { mask: "right" }); crowd.wave(hero) } }
+      if (input.pressed("TouchBell") || (hero.riding && input.pressed("KeyB"))) {
+        sound.bell(); crowd.bell(hero)
+      } else if (input.pressed("KeyB")) {
+        avatar.rig.gesture("wave", { mask: "right" }); crowd.wave(hero)
+      }
       if (talk) { for (let i = 0; i < 4; i++) if (input.pressed(`Digit${i + 1}`) || input.pressed(`Numpad${i + 1}`)) talk?.choose(i); if (input.pressed("KeyT")) setTimeout(() => $("words").focus()) }
       if (input.pressed("KeyM")) setSound(sound.muted)
       if (input.pressed("KeyN")) setMusic(!sound.music)
@@ -231,7 +236,14 @@ async function main() {
     view.adapt(dt, { room: hero.room?.eye ?? 1, sunlit: shine, towards: hero.room ? 0 : Math.max(0, ear.f[0] * SUN[0] + ear.f[1] * SUN[1] + ear.f[2] * SUN[2]) ** 2 });  view.shoot(dt, face || 0)
     if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
-    if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
+    if (playing) {
+      const action = offer(), bench = action?.bench
+      if (bench && input.touch) {
+        promptAnchor.set(bench.x, world.height(bench.x, bench.z) + 1.78, bench.z)
+        view.camera.camera.worldToScreen(promptAnchor, promptPixel)
+      }
+      ui.prompt(action, bench ? promptPixel : null)
+    }
     // Step down once or twice if the device cannot keep up and nobody chose a level.
     if (playing && !chosen && !params.has("lab") && document.visibilityState === "visible") { frames++; if (frames > 90) { slow += dt; if (frames === 210) { if (slow / 120 > 0.037 && view.level !== "low" && view.level !== "safe") view.setLevel(view.level === "high" ? "medium" : "low"); frames = slow = 0 } } }
     input.flush()
