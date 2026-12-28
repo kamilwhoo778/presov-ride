@@ -248,10 +248,11 @@ export class Rig {
     const follow = this.follow.step(clamp(-turn * 0.03, -0.09, 0.09), dt)
     const lead = this.head[0].step(clamp(wrap(body.lookYaw || 0), -1.05, 1.05), dt), nod = this.head[1].step(clamp(body.lookPitch || 0, -0.4, 0.35), dt)
     if (body.ride) return
+    this.bowed = (this.bowed || 0) + ((body.bow || 0) - (this.bowed || 0)) * (1 - Math.exp(-dt * 5)); const bow = this.bowed
     const breathe = sin(this.time * 1.55) * 0.012 * (1 + body.speed * 0.5)
     this.additive = [
-      ["Bip01 Spine1", follow * 0.35, this.pitchAngle * 0.25 - breathe * 0.4, 0],
-      ["Bip01 Spine2", follow * 0.65 + lead * 0.1, breathe, -this.leanAngle * 0.4],
+      ["Bip01 Spine1", follow * 0.35, this.pitchAngle * 0.25 - breathe * 0.4 + bow * 0.6, 0],
+      ["Bip01 Spine2", follow * 0.65 + lead * 0.1, breathe + bow, -this.leanAngle * 0.4],
       ["Bip01 Neck", lead * 0.32 - follow * 0.4, nod * 0.4, 0],
       ["Bip01 Head", lead * 0.45 - follow * 0.4, nod * 0.6 - this.pitchAngle * 0.5, -this.leanAngle * 0.5],
       ["Bip01 L UpperArm", follow * 0.5, -this.pitchAngle * 0.8, 0.0],

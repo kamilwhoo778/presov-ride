@@ -148,7 +148,33 @@ export class Crowd {
     if (p.line && !p.line.done) return
     p.line = this.sound.say(line, () => { const h = p.avatar.bones["Bip01 Head"].getPosition(); return [h.x, h.y, h.z] }, p)
     if (wave) p.avatar.rig.gesture(p.avatar.rig.set === "f" ? "fwave" : "wave", { mask: "right" })
+    this.feel(p, line[2] || "", 1.5 + line[1].length * 0.075)
+    if (line[2] === "laugh" && !p.sitting && p.walker.speed < 0.3) p.avatar.rig.gesture(p.avatar.rig.set === "f" ? "flaugh" : "laugh", { mask: "upper", weight: 0.85 })
     return p.line
+  }
+  // A feeling shows for a while: in the face, the head and the shoulders.
+  feel(p, what, seconds) { p.feels = what; p.feelsUntil = this.time + seconds }
+  emote(p, body, speaking, listening) {
+    const e = (p.feelsUntil > this.time && p.feels) || (p.moodUntil > this.time && p.mood) || "", t = this.time + p.pace * 50
+    p.avatar.mood = e; if (body.speed > 0.4) return
+    let pitch = 0, yaw = 0, bow = 0
+    if (e === "joy") pitch = speaking ? 0.07 * sin(t * 5.2) : 0
+    else if (e === "laugh") { pitch = -0.08 + 0.09 * abs(sin(t * 8.5)); bow = 0.03 + 0.03 * sin(t * 8.5) }
+    else if (e === "sad" || e === "sigh") { pitch = 0.17 + 0.03 * sin(t * 1.3); bow = e === "sad" ? 0.1 : 0.06 }
+    else if (e === "angry") { pitch = 0.05 + (speaking ? 0.06 * sin(t * 7.5) : 0); yaw = speaking ? 0.05 * sin(t * 5) : 0; bow = 0.05 }
+    else if (e === "fear") { yaw = 0.05 * sin(t * 9); bow = -0.03 }
+    else if (e === "surprise") { pitch = -0.1; bow = -0.05 }
+    else if (e === "tender") pitch = 0.05 + 0.05 * sin(t * 2.4)
+    else if (e === "shy") { yaw = 0.42 * (sin(t * 0.7) > 0 ? 1 : -1); pitch = 0.16 }
+    // Whoever listens nods now and then.
+    if (listening && !speaking && (t % 3.1) < 0.95) pitch += 0.11 * sin(((t % 3.1) / 0.95) * 6.283) ** 2
+    body.lookPitch = (body.lookPitch || 0) + pitch; body.lookYaw = (body.lookYaw || 0) + yaw; body.bow = bow
+  }
+  // Somebody was run into: those nearby turn round, one of them says something.
+  stir(victim, hero) {
+    let near = null, best = 8
+    for (const o of this.list) { if (o === victim || o.role === "cycle" || o.inside) continue; const e = hypot(o.walker.x - victim.walker.x, o.walker.z - victim.walker.z); if (e > 9) continue; o.alert = 3; if (e < best && o.walker.speed < 2 && o.role !== "phone") { best = e; near = o } }
+    if (near) this.witness = { p: near, at: this.time + 1.7 }
   }
   hush(p) { this.sound.stop(p.line); p.line = null }
   nearest(x, z, yaw, reach = 2.4) {
@@ -219,6 +245,9 @@ export class Crowd {
       body.lookYaw = talking || p.alert > 0 || (d < 4.5 && !other && abs(at) < 1.7) ? max(-1.2, min(1.2, gaze)) * 0.8 : face !== null && looks ? max(-1.1, min(1.1, face)) * 0.75 : body.lookYaw || (p.role === "stop" ? sin(this.time * 0.3 + p.pace * 40) * 0.6 : 0)
       p.alert = max(0, (p.alert || 0) - dt)
       if (p.answer > 0 && (p.answer -= dt) <= 0) { if (p.answerWith) this.say(p, p.answerWith); p.avatar.rig.gesture(p.avatar.rig.set === "f" ? "fwave" : "wave", { mask: "right" }) }
+      this.emote(p, body, speaking, talking)
+      if (this.witness?.p === p && this.time > this.witness.at) { this.witness = null; if (!speaking) this.say(p, this.common(p, "witness")) }
+      if (p.recoil > 0) { p.recoil -= dt; const v = p.recoil * 4 * dt, x = w.x - sin(w.yaw) * v * cos(at) - 0, z = w.z - cos(w.yaw) * v * cos(at); if (this.world.free(x, z, 0.3)) { w.x = w.px = x; w.z = w.pz = z } }
       this.react(p, d, at, hero, talking || (still && !!partner), speaking, dt)
       const g = (p.step ? p.step.y : 0) + this.world.height(body.x, body.z); p.gy = (p.gy ?? g) + (g - (p.gy ?? g)) * (1 - exp(-dt * 11)); if (abs(g - p.gy) > 0.45 && !p.step) p.gy = g
       body.y = p.gy
@@ -342,7 +371,9 @@ export class Crowd {
     if (talking || speaking || hero.aboard || this.bark > 0 || p.step || (p.mate && p.line && !p.line.done)) return
     const say = (line, wait, wave) => { this.say(p, line, wave); this.bark = wait }
     if (hero.riding && d < 2.6 && hero.speed > 3.2) { say(p.me.bike, 6); p.alert = 2 }
-    else if (!hero.riding && d < 0.75 && hero.speed > 2.6) { say(this.common(p, "crash"), 5); p.alert = 2 }
+    else if (!hero.riding && d < 0.75 && hero.speed > 2.6) {
+      const more = this.time - (p.hit ?? -99) < 30; p.hit = this.time; say(this.common(p, more ? "crashmore" : "crash"), 5); p.alert = 3; p.recoil = 0.32; p.mood = "angry"; p.moodUntil = this.time + (more ? 25 : 8); this.stir(p, hero)
+    }
     else if (!hero.riding && d < 0.75 && hero.speed > 1 && !p.sitting) say(p.me.mind, 5)
     else if (!hero.riding && d < 3 && hero.speed > 3 && abs(at) < 1.3) { say(this.common(p, "rush"), 14); p.alert = 2 }
     else if (hero.sitting?.seated && p.bench && p.bench === hero.bench && p.beside !== hero.sitting) { p.beside = hero.sitting; say(this.common(p, "besides"), 7); p.alert = 3 }
@@ -407,6 +438,8 @@ export class Talk {
   act(r) {
     const { p, crowd } = this, rig = p.avatar.rig, f = rig.set === "f" ? "f" : ""
     if (r.smile) p.happy = crowd.time + 5
+    if (r.feeling) { p.mood = r.feeling; p.moodUntil = crowd.time + 16 }
+    if (r.intent === "rude") for (const o of crowd.list) if (o !== p && hypot(o.walker.x - p.walker.x, o.walker.z - p.walker.z) < 7) o.alert = 2.5
     if (r.place) { p.point = r.place.at; p.pointFor = 4.6 }
     else if (r.shrug) rig.gesture(f + "shrug", { mask: "upper" })
     else if (r.wave && !p.sitting) rig.gesture(f + "wave", { mask: "right" })

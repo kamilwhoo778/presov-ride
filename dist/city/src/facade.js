@@ -190,7 +190,7 @@ export function describe(b) {
     r, levels, wall, trim: b.t ? rgb(b.t) : mix(WHITE, wall, 0.18 + r() * 0.15), ground: b.gc ? rgb(b.gc) : r() < 0.3 ? shade(wall, 0.9) : wall,
     gh: b.gh || 3.7 + r() * 0.4, uh: b.uh || 3.35 + r() * 0.35, bay: b.bay || 2.5 + r() * 0.6, bays: b.bays, ped: b.ped || ["flat", "tri", "arc", "key", "none", "flat"][Math.floor(r() * 6)],
     top: b.ped2 || ["flat", "none", "key"][Math.floor(r() * 3)], frame: b.fr ? rgb(b.fr) : r() < 0.55 ? FRAME : BROWN, arch: b.arch ?? (r() < 0.2 ? 0.35 : 0),
-    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
+    band: b.band ?? r() < 0.5, pil: b.pil ?? r() < 0.35, gate: b.gate, attic: b.attic, balcony: b.balcony, oriel: b.oriel, garden: b.flowers, shops: b.shops || [], blind: b.blind, awn: b.awn, arch1: b.arch1, rusticated: b.rust ?? r() < 0.35, ground0: b.ground, wood: b.wood ? rgb(b.wood) : [BROWN, GREEN, rgb("#6d2f1f"), rgb("#4a2c1c")][Math.floor(r() * 4)],
   }
 }
 export const eaves = (s) => s.gh + (s.levels - 1) * s.uh + 0.55
@@ -235,7 +235,7 @@ export function streetFront(f, out, s, sign) {
         f.block(out.get("paint"), c - width / 2 - 0.04, c + width / 2 + 0.04, gh - 0.86, gh - 0.86 + h2 + 0.06, 0, 0.07, DARK)
         f.rect(out.get("sign"), c - width / 2, c + width / 2, gh - 0.83, gh - 0.83 + h2, 0.075, [1, 1, 1], uv)
       }
-      if (!isDoor && r() < 0.2 && bw > 2.2) {
+      if (!isDoor && r() < 0.2 && bw > 2.2 && !s.awn) {
         // Striped awning.
         const col = [[0.5, 0.12, 0.1], [0.12, 0.3, 0.2], [0.75, 0.68, 0.5], [0.16, 0.22, 0.38]][Math.floor(r() * 4)], y = gh - 1.0, z = 1.15, paint = out.get("cloth")
         for (let k = 0, q = 10; k < q; k++) {
@@ -251,7 +251,7 @@ export function streetFront(f, out, s, sign) {
     else { f.block(out.get("stone"), a, o.u0 - 0.13, 0, 0.45, 0, 0.05, stone, false); f.block(out.get("stone"), o.u1 + 0.13, b, 0, 0.45, 0, 0.05, stone, false) }
     for (let k = 1; k < levels; k++) {
       const v0 = gh + (k - 1) * uh, v1 = k === levels - 1 ? H : v0 + uh, half = Math.min(0.56, bw * 0.27), tall = k === 1 ? 1.95 : levels === 2 ? 1.9 : 1.55
-      const win = { u0: c - half, u1: c + half, v0: v0 + 0.85, v1: v0 + 0.85 + Math.min(tall, uh - 1.3), arch: s.arch && k === 1 ? s.arch : 0 }
+      const win = { u0: c - half, u1: c + half, v0: v0 + 0.85, v1: v0 + 0.85 + Math.min(tall, uh - 1.3), arch: k === 1 ? s.arch1 ?? s.arch : 0 }
       const t = pierced(f, m, a, b, v0, v1, win, 0.2, wall)
       glazing(f, out, win, t, -0.17, s.frame, r)
       surround(f, m, win, t, trim, k === 1 ? s.ped : s.top)

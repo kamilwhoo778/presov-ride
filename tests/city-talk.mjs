@@ -11,6 +11,18 @@ const cases = {
 }
 for (const [text, want] of Object.entries(cases)) { const r = understand(text); assert.equal(r.intent === "place" ? "place:" + r.place : r.intent, want, text) }
 assert.equal(understand("hej, prvýkrát", true).intent, "yes"); assert.equal(understand("Nie, bývam tu", true).intent, "no")
+// Feelings, complaints, small talk and typing mistakes.
+const more = { "Prečo hovoríš dookola pešo asi minútku?": "repeat", "stále to isté": "repeat", "si edgy": "edgy", "prečo si taká zlá": "edgy", "Hneváš sa na mňa?": "edgy", "zopakuj to": "sayagain", "čože?": "sayagain", "zasmej sa": "dolaugh", "zaspievaj niečo": "sing", "nahnevaj sa": "doangry", "zomrela mi babka": "death", "rozišla som sa s frajerom": "breakup", "mám dnes narodeniny": "birthday", "zajtra mám skúšku": "exam", "objímeš ma?": "hug", "máš frajera?": "partner", "máš psa?": "pets", "čo máš rád?": "likes", "o čom snívaš?": "dream", "povedz mi tajomstvo": "secret", "aký je zmysel života": "meaning", "nudím sa": "bored", "bojím sa": "fear", "som unavená": "tired", "bolí ma hlava": "sick", "som šťastná": "happy", "do you speak english?": "english", "koľko je dva plus dva": "math", "prečo?": "why", "včera som bol s kamarátmi v kine": "ack", "môj sused kúpil nové auto": "ack", "akú farbu má obloha?": "unknown", "kde je floriánova brána": "place:gate", "kde je fontna": "place:fountain", "ako sa voláž": "name", "prepáč": "sorry", "ty si debil": "rude", "mám ťa rada": "love", "si pekná": "nice", "kam mám ísť na pivo": "drink", "som smutná": "sad", "nikto ma nemá rád": "sad", "ako sa máš": "how", "Povedz vtip": "joke", "Kedy ide autobus": "bus" , "co robis?":"job", "daj mi pokoj":"edgy","ľúbim ťa":"love","máš deti?":"family","páčiš sa mi":"nice","čo si myslíš o Fico":"politics","kto je najlepší futbalista":"football","mám hlad":"place:food","chce sa mi čúrať":"place:toilet","idem domov":"bye","dobré ráno":"hello","čo tu robíš":"job","kde bývaš":"from","si pekný":"nice","chýbaš mi":"love","som tehotná":"happy" }
+for (const [text, want] of Object.entries(more)) { const r = understand(text); assert.equal(r.intent === "place" ? "place:" + r.place : r.intent, want, text) }
+// Asking the same thing over and over gives different words, insults end the talk only after two warnings, an apology is accepted.
+{
+  const person = Object.values(book.people)[0], m = new Mind(person, "X", book, {}, Math.random), where = { x: 40, z: 60, yaw: 1 }
+  for (const q of ["Kde je lekáreň?", "bflm psvz?", "včera som bol s kamarátmi v kine", "prečo?"]) { let last = ""; for (let i = 0; i < 12; i++) { const t = m.reply(understand(q), where).lines.map((l) => l[1]).join(" "); assert.notEqual(t, last, q); last = t } }
+  const rude = () => m.reply(understand("si blbec"), where)
+  assert.equal(rude().over, false); assert.equal(rude().over, false); assert.ok(book.say[person.voice].forgive.some((l) => l[1] === m.reply(understand("prepáč"), where).lines[0][1])); assert.equal(rude().over, false); rude(); assert.equal(rude().over, true)
+  const said = m.reply(understand("povedz vtip"), where).lines[0]; assert.ok(m.reply(understand("čože?"), where).lines.includes(said), "repeats the last answer")
+  const moods = new Set(JSON.stringify(book).match(/"(joy|laugh|sad|sigh|angry|fear|surprise|tender|shy|calm)"\]/g)); assert.ok(moods.size >= 8, "spoken with feeling")
+}
 // Facing south (+z) from the origin: east is on the left hand.
 const at = PLACES.fountain[0]; for (const [x, z, yaw, way] of [[at[0], at[1] - 50, 0, "ahead"], [at[0], at[1] + 50, 0, "back"], [at[0] - 50, at[1], 0, "left"], [at[0] + 50, at[1], 0, "right"]]) assert.equal(direction("fountain", x, z, yaw).way, way)
 // Long random conversations with everybody.

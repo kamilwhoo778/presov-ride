@@ -16,6 +16,11 @@ export class Cast {
   create(name, options = {}) { return new Avatar(this, name, options) }
 }
 
+// Smile (below zero the corners drop), brows, narrowed eyes, open mouth, heavy lids.
+const FEELINGS = {
+  calm: [0.35, 0.12, 0.12, 0, 0], joy: [2.3, 0.3, 0.75, 0.2, 0], laugh: [2.7, 0.3, 1.2, 0.75, 0], sad: [-0.8, 0.5, 0.06, 0, 0.24], sigh: [-0.3, 0.3, 0.05, 0.04, 0.3],
+  angry: [-0.7, -0.5, 0.5, 0.1, 0], fear: [-0.12, 0.85, -0.22, 0.12, 0], surprise: [0.12, 0.95, -0.25, 0.16, 0], tender: [1.3, 0.36, 0.22, 0, 0.06], shy: [1.2, 0.3, 0.2, 0, 0.14],
+}
 export class Avatar {
   constructor(cast, name, { seed = 1, size = 1, tone = null } = {}) {
     const { model, mats } = cast.models.get(name), female = name[0] === "f"
@@ -84,14 +89,17 @@ export class Avatar {
     if (this.time > this.blinkAt + 0.2) this.blinkAt = this.time + (Math.sin(this.time * 91) > 0.82 ? 0.12 : 1.8 + 2.6 * Math.abs(Math.sin(this.time * 37)))
     const b = this.time - this.blinkAt, lid = b < 0 ? 0 : b < 0.07 ? b / 0.07 : Math.max(0, 1 - (b - 0.07) / 0.13)
     this.morph("blinkL", lid); this.morph("blinkR", lid)
-    const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), glad = (this.glad = (this.glad || 0) + ((this.happy ? 1 : 0) - (this.glad || 0)) * 0.08), smile = 0.16 + 0.1 * Math.sin(this.time * 0.23) + glad * 0.55
-    this.morph("squintL", 0.12 + effort * 0.18); this.morph("squintR", 0.12 + effort * 0.18)
-    this.morph("smileL", smile); this.morph("smileR", smile * 0.9)
-    const m = this.mouth
-    this.morph("funnel", m ? m.round * 0.6 : 0); this.morph("pucker", m ? m.round * 0.45 : 0)
-    if (m) { this.morph("smileL", smile + m.wide * 0.3); this.morph("smileR", smile * 0.9 + m.wide * 0.3) }
-    this.morph("jaw", m ? m.open * 0.62 : effort * 0.1 * (0.6 + 0.4 * Math.sin(this.time * 2.4)))
-    this.morph("browUp", 0.12 + 0.12 * Math.sin(this.time * 0.41))
+    const effort = Math.min(1, (body.effort || 0) * 0.5 + body.speed / 9), want = FEELINGS[this.mood] || (this.happy ? FEELINGS.joy : FEELINGS.calm), f = (this.felt ??= [...FEELINGS.calm])
+    want.forEach((v, i) => { f[i] += (v - f[i]) * 0.09 })
+    const [glad, brow, squint, open, droop] = f, smile = glad + 0.07 * Math.sin(this.time * 0.23), m = this.mouth
+    if (droop > 0.02) { this.morph("blinkL", Math.max(lid, droop)); this.morph("blinkR", Math.max(lid, droop)) }
+    this.morph("squintL", squint + effort * 0.18); this.morph("squintR", squint * 0.92 + effort * 0.18)
+    this.morph("smileL", smile + (m ? m.wide * 0.25 : 0)); this.morph("smileR", smile * 0.88 + (m ? m.wide * 0.25 : 0))
+    this.morph("funnel", m ? m.round * 0.6 : 0); this.morph("pucker", m ? m.round * 0.45 : glad < 0 ? 0.12 : 0)
+    this.morph("jaw", m ? m.open * (0.6 + open) : effort * 0.1 * (0.6 + 0.4 * Math.sin(this.time * 2.4)) + open * 0.45)
+    // Brows rise with stressed syllables.
+    this.beat = (this.beat || 0) + ((m ? m.open : 0) - (this.beat || 0)) * 0.12
+    this.morph("browUp", brow + 0.06 * Math.sin(this.time * 0.41) + this.beat * 0.35)
   }
   bone(name) { const p = this.bones[name].getPosition(); return [p.x, p.y, p.z] }
 }

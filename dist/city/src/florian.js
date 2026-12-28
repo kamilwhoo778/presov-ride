@@ -10,7 +10,7 @@ export const LINE = [[-11.2, 115.3], [-36.7, 128.1], [-67.7, 143.6], [-118, 169.
 const IRON = [0.05, 0.05, 0.05], OCHRE = rgb("#efbc68"), CREAM = rgb("#ecd9a4")
 // id: storeys, colours and habits of each house.
 const HOUSES = {
-  82411460: { levels: 3, c: "#c6c9ce", t: "#dcdee0", fr: "#3a312d", ped: "flat", ped2: "none", gh: 4.2, uh: 3.6, band: 1, pil: 0, rust: 0, arch: 0, awn: "#a02a2c" },
+  82411460: { levels: 2, c: "#b3bdc9", t: "#c9d3de", fr: "#2f2a2a", ped: "none", gh: 4.7, uh: 4.3, band: 1, pil: 0, rust: 0, arch: 0, rise: 3.4, roof: "slate", rc: "#5b5f66", awn: "#a02a2c" },
   82411675: { levels: 2, c: "#edd6a2", t: "#f4ead2", fr: "#6b4a34", ped: "tri", pil: 1, gh: 3.9, uh: 3.6, arch: 0, bays: 3, roof: "tiles" },
   82412381: { levels: 1, c: "#ece6c8", t: "#f3efe0", fr: "#2f4a3a", gh: 3.3, rise: 3, roof: "tiles", pil: 0, awn: "#e9e2d6", shops: [["Zmrzlina Croatia", "ice_cream"]] },
   82411926: { levels: 1, c: "#efdfae", t: "#e3bf6c", fr: "#4a3526", gh: 3.5, rise: 4.8, roof: "tiles", pil: 1, dormers: 3, shops: [["The MatCha Prešov", "cafe"], ["Oblečko", "clothes"]] },
@@ -19,7 +19,7 @@ const HOUSES = {
   82410848: { levels: 2, c: "#f2dc92", t: "#f2f4f0", fr: "#4a3526", gh: 3.4, uh: 3.1, ped: "flat", pil: 0, shops: [["OM Turkish Kebab", "fast_food"], ["Milk-Agro", "convenience"]], roof: "tiles" },
   82410740: { levels: 2, c: "#9cc3ab", t: "#dcf0ec", fr: "#f0ede4", gh: 3.5, uh: 3.2, roof: "tiles", ped: "flat", balcony: 1, bays: 4, flowers: 1, pil: 0, shops: [["The Punjab Indian Restaurant", "restaurant"]] },
   82412112: { levels: 2, c: "#ead7a0", t: "#f4ecd0", fr: "#5a3a26", gh: 3.9, uh: 3.6, roof: "tiles", ground: "windows", ped: "flat", pil: 1 },
-  82412416: { levels: 3, c: "#bcc1c2", t: "#d6d9d8", fr: "#2d2a29", gh: 4.5, uh: 3.8, arch: 0.8, ped: "arc", ped2: "key", rust: 1, band: 1, pil: 0, awn: "#b0282a" },
+  82412416: { levels: 3, c: "#bcc1c2", t: "#d6d9d8", fr: "#2d2a29", gh: 4.5, uh: 3.8, arch: 0.8, ped: "arc", ped2: "key", rust: 1, band: 1, pil: 0, gc: "#b3926a", awn: "#b0282a" },
   82411649: { levels: 2, c: "#f0dfac", t: "#e4ad58", fr: "#4a2f20", gh: 3.7, uh: 3.3, ped: "flat", pil: 0, rust: 0, bays: 6, awn: "#ece2c8", shops: [["Piváreň u Floriána", "pub"], ["Kaviareň & cukráreň Átrium", "cafe"]], roof: "tiles" },
   82412044: { levels: 2, c: "#d8ccd6", t: "#e8e2e6", fr: "#efece6", gh: 3.4, uh: 3.1, ped: "none", balcony: 0, bays: 3, pil: 0, shops: [["Black Moon Coffee", "cafe"]], roof: "tiles" },
   82410677: { levels: 2, c: "#e8a596", t: "#ead6d0", fr: "#4a3526", gh: 3.4, uh: 3.2, ped: "key", pil: 0, shops: [["Papiernictvo", "stationery"]], roof: "tiles" },
@@ -29,7 +29,7 @@ const HOUSES = {
   82412581: { levels: 3, c: "#efcd76", t: "#f3e6c4", fr: "#5a3a26", gh: 3.6, uh: 3.3, ped: "none", pil: 0, ground: "windows" },
   82410748: { levels: 2, c: "#efe4c4", t: "#f6f1e2", fr: "#4a3a30", gh: 3.6, uh: 3.2, ped: "none", pil: 0, roof: "tiles" },
   82410773: { levels: 2, c: "#d8c08c", t: "#d8c08c", gh: 3, uh: 2.7, rise: 4.4, roof: "tiles" },
-  82410084: { levels: 4, c: "#a7a196", t: "#d8dbdc", fr: "#3a3d40", gh: 3.9, uh: 3.3, ped: "none", ped2: "none", pil: 0, rust: 0 },
+  82410084: { levels: 4, arch: 0.8, arch1: 0, gc: "#d8cfba", c: "#8b8375", t: "#d8dbdc", fr: "#3a3d40", gh: 3.9, uh: 3.3, ped: "none", ped2: "none", pil: 0, rust: 0 },
   82412013: { levels: 2, c: "#e6d3a0", t: "#f0e6c6", fr: "#5a3a26", gh: 3.6, uh: 3.2, roof: "tiles", ped: "none", ground: "windows" },
   82412153: { levels: 2, c: "#e8d6a6", t: "#f0e6c6", fr: "#5a3a26", gh: 3.6, uh: 3.2, roof: "tiles", ped: "none", ground: "windows" },
   82410117: { levels: 2, c: "#e8ca80", t: "#f3ecd4", gh: 4.7, uh: 2.3, roof: "tiles", rise: 2.3, blind: 1 },
@@ -43,6 +43,8 @@ export function prepare(city) {
   city.florian = true
   hall.r = [[-8.4, 120.1], ...hall.r.filter((p) => hypot(p[0] + 2.7, p[1] - 130) < 0.3 || hypot(p[0] - 7, p[1] - 123.8) < 0.3 || hypot(p[0] - 10.6, p[1] - 130.1) < 0.3), [27.9, 119.5], [17.3, 102.9], [-12.1, 113.8]]; hall.f = [0, 1, 1, 0, 2, 0, 1]
   const i = next.r.findIndex((p) => Math.abs(p[0] + 9.74) < 0.1); next.r[i] = [-12.1, 113.8]
+  // The blue corner house is cut off wider than surveyed.
+  for (const b of list) if (b.id === 82411460) for (const p of b.r) { if (hypot(p[0] + 71.84, p[1] - 153.26) < 0.1) [p[0], p[1]] = CUT[0]; else if (hypot(p[0] + 73.82, p[1] - 152.93) < 0.1) [p[0], p[1]] = CUT[1] }
   for (const b of list) {
     const h = HOUSES[b.id]; if (!h) continue
     Object.assign(b, h, { street: 1 }); if (h.shops && !h.shops.length) b.shops = []
@@ -167,6 +169,47 @@ export function prison(b, ring, faces, out) {
 }
 
 // ---- What stands and hangs in the yard and the street.
+// Art Nouveau corner house: above the cut corner a tall shaped gable with a pair of windows under its own slate roof.
+const CUT = [[-71.35, 154.13], [-74.96, 153.55]]
+export function corner(b, ring, faces, out) {
+  const f = new Frame(...CUT), m = out.get("plaster"), slate = out.get("slate"), wall = rgb("#b3bdc9"), trim = rgb("#c9d3de"), w = f.w, H = 9.55, c = w / 2, roof = [0.5, 0.52, 0.56]
+  const half = [[c + 0.16, H - 0.1], [c + 0.16, H + 1.5], [c - 0.25, H + 2.5], [c - 0.75, H + 3.3], [0.55, H + 3.9]], edge = [...half.map(([x, y]) => [c + x, y]), ...half.map(([x, y]) => [c - x, y]).reverse()]
+  f.prism(m, edge, -0.35, 0.06, wall)
+  for (let i = 0; i < edge.length - 1; i++) { // roof over the gable, reaching forward and back into the main roof
+    const [p, q] = [edge[i], edge[i + 1]], up = (e) => [e[0] + (e[0] - c) * 0.05, e[1] + 0.1], [P, Q] = [up(p), up(q)]
+    const a = f.p(P[0], P[1], 0.5), d = f.p(Q[0], Q[1], 0.5), g = f.p(c + (Q[0] - c) * 0.96, H - 0.3, -7), h = f.p(c + (P[0] - c) * 0.96, H - 0.3, -7)
+    slate.quad(a, h, g, d, roof, [[0, 0], [6, 0], [6, 1], [0, 1]]); m.quad(d, g, h, a, [0.6, 0.6, 0.6]); m.quad(f.p(P[0], P[1] - 0.16, 0.5), f.p(Q[0], Q[1] - 0.16, 0.5), d, a, i < edge.length / 2 ? trim : trim); m.quad(a, d, f.p(Q[0], Q[1] - 0.16, 0.5), f.p(P[0], P[1] - 0.16, 0.5), trim)
+  }
+  for (const k of [-1, 1]) {
+    const u = c + k * 0.42, o = { u0: u - 0.32, u1: u + 0.32, v0: H + 1.15, v1: H + 2.6 }; f.rect(out.get("window"), o.u0, o.u1, o.v0, o.v1, 0.075, [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]); surround(f, m, o, [[o.u0, o.v1], [o.u1, o.v1]], trim, "none")
+    f.block(m, u - 0.3, u + 0.3, H + 0.3, H + 0.95, 0.06, 0.1, trim); f.block(m, u - 0.22, u + 0.22, H + 0.38, H + 0.87, 0.1, 0.12, wall)
+  }
+  // Relief panels below the windows of the first floor.
+  for (const k of [-1, 1]) { const u = c + k * 0.38; f.block(m, u - 0.3, u + 0.3, 4.85, 5.45, 0, 0.06, trim); f.block(m, u - 0.2, u + 0.2, 4.95, 5.35, 0.06, 0.08, wall) }
+  return false
+}
+// Long cloth awning along a wall: two rafters every two metres, a scalloped valance.
+function awning(out, a, b, u0, u1, y, depth, col, stripe) {
+  const f = new Frame(a, b), m = out.at(...a).get("cloth"), iron = out.get("metal"), n = Math.round((u1 - u0) / 0.32), drop = depth * 0.42, k = (u1 - u0) / n, c = rgb(col)
+  for (let i = 0; i < n; i++) {
+    const p = u0 + i * k, q = p + k, t = stripe && i % 2 ? [0.9, 0.87, 0.82] : shade(c, 0.96 + 0.06 * (i % 3)), low = shade(t, 0.7)
+    for (let j = 0; j < 3; j++) { const s = [j / 3, (j + 1) / 3], Y = (e) => y - drop * e - 0.05 * sin(PI * e), D = (e) => 0.03 + (depth - 0.03) * e
+      m.quad(f.p(p, Y(s[1]), D(s[1])), f.p(q, Y(s[1]), D(s[1])), f.p(q, Y(s[0]), D(s[0])), f.p(p, Y(s[0]), D(s[0])), t); m.quad(f.p(p, Y(s[0]) - 0.01, D(s[0])), f.p(q, Y(s[0]) - 0.01, D(s[0])), f.p(q, Y(s[1]) - 0.01, D(s[1])), f.p(p, Y(s[1]) - 0.01, D(s[1])), low) }
+    const v = y - drop; for (const [e, g] of [[p, p + k / 2], [p + k / 2, q]]) { const l = e === p ? 0.2 : 0.26, r = e === p ? 0.26 : 0.2; m.quad(f.p(e, v - l, depth), f.p(g, v - r, depth), f.p(g, v, depth), f.p(e, v, depth), t); m.quad(f.p(g, v - r, depth - 0.004), f.p(e, v - l, depth - 0.004), f.p(e, v, depth - 0.004), f.p(g, v, depth - 0.004), low) }
+  }
+  iron.bar(f.p(u0, y - drop - 0.02, depth - 0.02), f.p(u1, y - drop - 0.02, depth - 0.02), 0.02, 0.02, 6, IRON); f.block(iron, u0, u1, y - 0.02, y + 0.1, 0, 0.12, [0.16, 0.15, 0.15])
+  for (let u = u0 + 0.3; u < u1; u += 2.2) iron.bar(f.p(u, y - drop - 0.35, 0.02), f.p(u, y - drop - 0.03, depth - 0.04), 0.012, 0.012, 5, IRON)
+}
+const AWNINGS = [[[-94.83, 150.82], [-77.34, 141.49], 1.2, 8.6, 3.62, 1.7, "#8c2024"], [[-94.83, 150.82], [-77.34, 141.49], 9, 16.4, 3.62, 1.7, "#8c2024"], [CUT[1], [-85.53, 159.27], 0.8, 8.8, 3.55, 1.6, "#7e2a33", 1], [[-110.79, 159.33], [-94.83, 150.82], 0.8, 7.6, 2.95, 1.5, "#e9e0cc"], [[-110.79, 159.33], [-94.83, 150.82], 9.4, 17.2, 2.95, 1.5, "#e9e0cc"]]
+// "Pedestrian zone": white board with a blue disc, people and lines of small print.
+function zone(out, [x, z], [dx, dz], circle) {
+  const m = out.at(x, z).get("metal"), P = (u, y, d = 0) => [x + dz * u + dx * d, y, z - dx * u + dz * d], grey = [0.55, 0.56, 0.57]; m.bar([x, 0, z], [x, 3.25, z], 0.032, 0.032, 8, grey); circle(x, z, 0.08)
+  const face = (u0, u1, v0, v1, d, c) => { const q = [P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)], n = normalOf(q[0], q[1], q[2]); if (n[0] * dx + n[2] * dz < 0) q.reverse(); out.get("paint").quad(...q, c) }
+  face(-0.32, 0.32, 2.25, 3.2, 0.04, [0.93, 0.93, 0.92]); { const q = [P(-0.32, 2.25, 0.03), P(-0.32, 3.2, 0.03), P(0.32, 3.2, 0.03), P(0.32, 2.25, 0.03)], n = normalOf(q[0], q[1], q[2]); if (n[0] * dx + n[2] * dz > 0) q.reverse(); out.get("paint").quad(...q, grey) }
+  const paint = out.get("paint"); for (let i = 0; i < 20; i++) { const a = (i / 20) * 2 * PI, b = ((i + 1) / 20) * 2 * PI, q = [P(0, 2.78, 0.045), P(cos(a) * 0.22, 2.78 + sin(a) * 0.22, 0.045), P(cos(b) * 0.22, 2.78 + sin(b) * 0.22, 0.045)], n = normalOf(...q); if (n[0] * dx + n[2] * dz < 0) q.reverse(); paint.tri(...q, [dx, 0, dz], [[0, 0], [1, 0], [1, 1]], [0.05, 0.2, 0.55]) }
+  for (const [u, h] of [[-0.06, 0.24], [0.08, 0.16]]) { face(u - 0.022, u + 0.022, 2.66, 2.66 + h * 0.7, 0.05, [0.95, 0.95, 0.95]); face(u - 0.02, u + 0.02, 2.67 + h * 0.74, 2.67 + h * 0.9, 0.05, [0.95, 0.95, 0.95]) }
+  for (let i = 0; i < 10; i++) if (i !== 5) face(-0.24 + i * 0.049, -0.206 + i * 0.049, 3.07, 3.13, 0.045, [0.08, 0.08, 0.08]); for (const v of [2.48, 2.42, 2.36, 2.3]) face(-0.24, 0.24 - (v * 37) % 0.12, v, v + 0.018, 0.045, [0.2, 0.2, 0.2])
+}
 export function street(out, world) {
   const at = (s, o) => { let l = 0; for (let i = 0; i < LINE.length - 1; i++) { const [a, b] = [LINE[i], LINE[i + 1]], d = hypot(b[0] - a[0], b[1] - a[1]); if (s < l + d || i === LINE.length - 2) { const t = s - l, ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d; return [a[0] + ux * t - uz * o, a[1] + uz * t + ux * o, ux, uz] } l += d } }, circle = (x, z, r) => world?.addCircle(x, z, r)
   // Two smooth tracks in the setts, from the arch to the crossing (o > 0 is the north side).
@@ -174,6 +217,8 @@ export function street(out, world) {
   const bollard = (s, o) => { const [x, z] = at(s, o); out.at(x, z).get("stone").lathe(x, 0, z, [[0.15, 0], [0.15, 0.06], [0.125, 0.1], [0.12, 0.78], [0.1, 0.84], [0, 0.95]], 8, [0.86, 0.83, 0.76]); circle(x, z, 0.16) }
   for (const o of [-2.4, 0, 2.4]) bollard(71, o); for (const o of [-1.5, 1.5]) bollard(56, o)
   for (const o of [-1.25, 1.25]) { const x = -161.8 - o * 0.46 + (o > 0 ? 0 : 0), z = 192.2 - o * 0.88; out.at(x, z).get("metal").lathe(x, 0, z, [[0.09, 0], [0.09, 0.9], [0, 1.02]], 4, IRON, PI / 4); circle(x, z, 0.14) }
+  for (const a of AWNINGS) awning(out, ...a)
+  { const p = at(72.5, 3.9), q = at(60, 3.9), l = hypot(q[0] - p[0], q[1] - p[1]); zone(out, p, [(q[0] - p[0]) / l, (q[1] - p[1]) / l], circle) }
   kiosk(out, at, circle)
   // Lanterns on brackets, strings of small lights, umbrellas, tubs with box and flowers.
   for (const [s, o] of [[13, 4.1], [30, -4.6]]) {
@@ -209,7 +254,7 @@ function post(out, [x, z], circle) {
 }
 // Wooden terrace: a low deck, rails with crossed boards, tables with benches.
 function deck(out, at, circle, s0, s1, o0, o1, look) {
-  const wood = out.at(...at((s0 + s1) / 2, o0)).get("wood"), tone = [[0.55, 0.36, 0.22], [0.27, 0.18, 0.12], [0.46, 0.36, 0.24]][look], P = (s, o, y) => { const q = at(s, o); return [q[0], y, q[1]] }, street = Math.abs(o0) < Math.abs(o1) ? o0 : o1, back = street === o0 ? o1 : o0
+  const wood = out.at(...at((s0 + s1) / 2, o0)).get("wood"), tone = [[0.36, 0.25, 0.18], [0.24, 0.17, 0.12], [0.4, 0.33, 0.24]][look], P = (s, o, y) => { const q = at(s, o); return [q[0], y, q[1]] }, street = Math.abs(o0) < Math.abs(o1) ? o0 : o1, back = street === o0 ? o1 : o0
   const plank = (a, b, r = 0.045) => wood.bar(a, b, r, r, 4, tone)
   for (let s = s0; s < s1 - 0.01; s += (s1 - s0) / 8) { const e = s + (s1 - s0) / 8, q = [P(s, o0, 0.13), P(e, o0, 0.13), P(e, o1, 0.13), P(s, o1, 0.13)], n = normalOf(q[0], q[1], q[2]), uv = [[s, o0], [e, o0], [e, o1], [s, o1]]; n[1] > 0 ? wood.quad(...q, shade(tone, 0.8), uv) : wood.quad(q[3], q[2], q[1], q[0], shade(tone, 0.8), uv.reverse()); for (const o of [street]) { const w = [P(s, o, 0), P(e, o, 0), P(e, o, 0.13), P(s, o, 0.13)]; wood.quad(...w, shade(tone, 0.6)); wood.quad(w[1], w[0], w[3], w[2], shade(tone, 0.6)) } }
   const rail = (a, b) => { const l = hypot(a[0] - b[0], a[2] - b[2]), n = max(1, Math.round(l / 1.7)), Q = (t, y) => [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]; for (let i = 0; i <= n; i++) plank(Q(i / n, 0), Q(i / n, 1.12), 0.055); for (const y of [0.28, 1.05]) plank(Q(0, y), Q(1, y)); for (let i = 0; i < n; i++) { plank(Q(i / n, 0.3), Q((i + 1) / n, 1.03), 0.032); plank(Q(i / n, 1.03), Q((i + 1) / n, 0.3), 0.032) } for (let t = 0; t <= 1; t += 0.4 / l) circle(...[Q(t, 0)[0], Q(t, 0)[2]], 0.2) }

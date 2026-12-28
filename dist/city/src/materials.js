@@ -80,7 +80,9 @@ float getShadowPCSS(TEXTURE_ACCEPT(shadowMap), vec3 at, vec4 shadowParams, vec4 
   float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShot * 0.618034);
   float facing = clamp(abs(dot(dVertexNormalW, uSun)), 0.12, 1.0), slope = sqrt(1.0 - facing * facing) / facing;
   float z = min(at.z, 0.9999), search = soft.w;
-  vec2 found = vec2(0.0);
+  // This very spot counts first: without it single pixels of a shadow whose search misses would light up as dots.
+  vec2 found = vec2(0.0); float straight = (z - texture2DLod(shadowMap, at.xy, 0.0).r) * range;
+  if (straight > texel * slope * 0.5 + 0.006) found = vec2(straight, 1.0);
   for (int i = 0; i < int(soft.y); i++) {
     vec2 o = discPoint(i, soft.y, turn);
     o *= length(o); // most of the samples stay close, so that fine contact shadows are not missed
@@ -112,7 +114,7 @@ void getAlbedo() {
     vec3 c = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL};
     float top = max(c.r, 1e-3), skin = smoothstep(0.12, 0.3, (c.r - c.g) / top) * smoothstep(0.02, 0.1, (c.g - c.b) / top) * smoothstep(0.1, 0.22, c.r);
     vec3 axis = vec3(0.57735), dyed = c * cos(uTone.w) + cross(axis, c) * sin(uTone.w) + axis * dot(axis, c) * (1.0 - cos(uTone.w));
-    dAlbedo *= mix(max(dyed, 0.0) * uTone.rgb, c, skin);
+    dAlbedo *= mix(max(dyed, 0.0) * uTone.rgb, c * vec3(0.86, 0.83, 0.815), skin);
   #endif
 }
 `
@@ -544,10 +546,14 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
         m.gloss = 1
         m.bumpiness = part === "head" ? 0.85 : 1.1
       }
+      // Films hold a white board under a face in the shade: people get a little more of the light from the sky.
+      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(sky + glow,", "return 1.4 * mix(sky + glow,"))
       if (part === "head") {
+        // The scans are bright; in the evening sun skin has to keep its colour instead of burning out.
+        m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)
         // Skin: light bleeds past the terminator, red furthest.
         this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 0.85 : 0.72} * max((dot(n, -l) + 0.22) / 1.22, 0.0); }`)
         this.chunk(m, "combinePS", pc.ShaderChunks.get(d, pc.SHADERLANGUAGE_GLSL).get("combinePS").replace("ret += albedo * dDiffuseLight;", `
   float lum = dot(dDiffuseLight, vec3(0.33));
   float band = exp(-pow((lum - 0.75) * 1.5, 2.0));
@@ -555,7 +561,8 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return max((dot(n, -l) + 0.22) /
   float rim = pow(1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0), 3.0);
   ret += albedo * vec3(0.9, 0.42, 0.28) * rim * lum * 0.35;`))
       }
-      if (part === "body" && !hero) { this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
+      if (part === "body" && !hero) {
+        this.chunk(m, "lightDiffuseLambertPS", "float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return 0.72 * max(dot(n, -l), 0.0); }"); this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
       if (part === "body" && hero) {
         // Woven cloth catches light at grazing angles.
         m.useSheen = true

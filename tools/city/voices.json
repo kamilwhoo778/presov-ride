@@ -41,7 +41,8 @@
    "p_toilet": "Kde sú tu záchody?",
    "p_theatre": "Kde je divadlo?",
    "p_synagogue": "Kde je synagóga?",
-   "p_info": "Kde je infocentrum?"
+   "p_info": "Kde je infocentrum?",
+   "p_gate": "Kde je Floriánova brána?"
   }
  },
  "people": {
@@ -50,12 +51,12 @@
    "voice": "M2",
    "name": "Jožo",
    "greet": [
-    "Dobrý deň!",
-    "Zdravím vás!"
+    "[joy] Dobrý deň!",
+    "[joy] Zdravím vás!"
    ],
-   "bye": "Majte sa pekne!",
-   "mind": "Opatrne, prosím!",
-   "bike": "Pomaly, veď tu chodia ľudia!",
+   "bye": "[tender] Majte sa pekne!",
+   "mind": "[surprise] Opatrne, prosím!",
+   "bike": "[angry] Pomaly, veď tu chodia ľudia!",
    "talk": [
     [
      [
@@ -104,12 +105,12 @@
    "voice": "M3",
    "name": "Peter",
    "greet": [
-    "Čau!",
-    "Nazdar!"
+    "[joy] Čau!",
+    "[joy] Nazdar!"
    ],
-   "bye": "Tak zatiaľ, čau!",
-   "mind": "Hej, pozor!",
-   "bike": "Pekný bicykel!",
+   "bye": "[tender] Tak zatiaľ, čau!",
+   "mind": "[surprise] Hej, pozor!",
+   "bike": "[joy] Pekný bicykel!",
    "talk": [
     [
      [
@@ -158,12 +159,12 @@
    "voice": "M4",
    "name": "Milan",
    "greet": [
-    "Dobrý!",
-    "Pekný deň prajem."
+    "[joy] Dobrý!",
+    "[joy] Pekný deň prajem."
    ],
-   "bye": "Dovidenia!",
-   "mind": "Prepáčte, nevidel som vás.",
-   "bike": "Na chodníku pomalšie, mladý!",
+   "bye": "[tender] Dovidenia!",
+   "mind": "[surprise] Prepáčte, nevidel som vás.",
+   "bike": "[angry] Na chodníku pomalšie, mladý!",
    "talk": [
     [
      [
@@ -216,12 +217,12 @@
    "voice": "M5",
    "name": "Tomáš",
    "greet": [
-    "Ahoj!",
-    "Čau, ako sa máš?"
+    "[joy] Ahoj!",
+    "[joy] Čau, ako sa máš?"
    ],
-   "bye": "Maj sa!",
-   "mind": "Pozor, nech sa nezrazíme!",
-   "bike": "Krásne ti to ide!",
+   "bye": "[tender] Maj sa!",
+   "mind": "[surprise] Pozor, nech sa nezrazíme!",
+   "bike": "[joy] Krásne ti to ide!",
    "talk": [
     [
      [
@@ -270,12 +271,12 @@
    "voice": "F1",
    "name": "Anna",
    "greet": [
-    "Dobrý deň!",
-    "Dobrý deň prajem."
+    "[joy] Dobrý deň!",
+    "[joy] Dobrý deň prajem."
    ],
-   "bye": "Dovidenia, pekný deň!",
-   "mind": "Jéj, pozor!",
-   "bike": "Preboha, spomaľte!",
+   "bye": "[tender] Dovidenia, pekný deň!",
+   "mind": "[surprise] Jéj, pozor!",
+   "bike": "[angry] Preboha, spomaľte!",
    "talk": [
     [
      [
@@ -324,12 +325,12 @@
    "voice": "F2",
    "name": "Zuzka",
    "greet": [
-    "Ahoj!",
-    "Čau!"
+    "[joy] Ahoj!",
+    "[joy] Čau!"
    ],
-   "bye": "Čau, maj sa!",
-   "mind": "Ups, prepáč!",
-   "bike": "Zveziete ma?",
+   "bye": "[tender] Čau, maj sa!",
+   "mind": "[surprise] Ups, prepáč!",
+   "bike": "[joy] Zveziete ma?",
    "talk": [
     [
      [
@@ -378,12 +379,12 @@
    "voice": "F3",
    "name": "Mária",
    "greet": [
-    "Dobrý deň.",
-    "Dobrý deň, mladý muž."
+    "[joy] Dobrý deň.",
+    "[joy] Dobrý deň, mladý muž."
    ],
-   "bye": "S pánom Bohom!",
-   "mind": "Dávajte pozor, prosím vás!",
-   "bike": "Tí cyklisti, no toto!",
+   "bye": "[tender] S pánom Bohom!",
+   "mind": "[surprise] Dávajte pozor, prosím vás!",
+   "bike": "[angry] Tí cyklisti, no toto!",
    "talk": [
     [
      [
@@ -432,12 +433,12 @@
    "voice": "F4",
    "name": "Katka",
    "greet": [
-    "Ahojte!",
-    "Dobrý deň!"
+    "[joy] Ahojte!",
+    "[joy] Dobrý deň!"
    ],
-   "bye": "Pekný večer!",
-   "mind": "Pardon!",
-   "bike": "Tá rýchlosť! Opatrne!",
+   "bye": "[tender] Pekný večer!",
+   "mind": "[surprise] Pardon!",
+   "bike": "[angry] Tá rýchlosť! Opatrne!",
    "talk": [
     [
      [
@@ -486,12 +487,12 @@
    "voice": "F5",
    "name": "Lucia",
    "greet": [
-    "Čauko!",
-    "Ahoj!"
+    "[joy] Čauko!",
+    "[joy] Ahoj!"
    ],
-   "bye": "Tak ahoj!",
-   "mind": "Hej, pozor na mňa!",
-   "bike": "Juchú, dobrá jazda!",
+   "bye": "[tender] Tak ahoj!",
+   "mind": "[surprise] Hej, pozor na mňa!",
+   "bike": "[joy] Juchú, dobrá jazda!",
    "talk": [
     [
      [
@@ -537,12 +538,12 @@
   },
   "jan": {
    "greet": [
-    "Dobrý!",
-    "Pekný deň prajem."
+    "[joy] Dobrý!",
+    "[joy] Pekný deň prajem."
    ],
-   "bye": "Dovidenia!",
-   "mind": "Prepáčte, nevidel som vás.",
-   "bike": "Na chodníku pomalšie, mladý!",
+   "bye": "[tender] Dovidenia!",
+   "mind": "[surprise] Prepáčte, nevidel som vás.",
+   "bike": "[angry] Na chodníku pomalšie, mladý!",
    "model": "m03",
    "voice": "M4",
    "name": "Ján",
@@ -573,12 +574,12 @@
   },
   "stefan": {
    "greet": [
-    "Dobrý deň!",
-    "Zdravím vás!"
+    "[joy] Dobrý deň!",
+    "[joy] Zdravím vás!"
    ],
-   "bye": "Majte sa pekne!",
-   "mind": "Opatrne, prosím!",
-   "bike": "Pomaly, veď tu chodia ľudia!",
+   "bye": "[tender] Majte sa pekne!",
+   "mind": "[surprise] Opatrne, prosím!",
+   "bike": "[angry] Pomaly, veď tu chodia ľudia!",
    "model": "m05",
    "voice": "M2",
    "name": "Štefan",
@@ -609,12 +610,12 @@
   },
   "marek": {
    "greet": [
-    "Čau!",
-    "Nazdar!"
+    "[joy] Čau!",
+    "[joy] Nazdar!"
    ],
-   "bye": "Tak zatiaľ, čau!",
-   "mind": "Hej, pozor!",
-   "bike": "Pekný bicykel!",
+   "bye": "[tender] Tak zatiaľ, čau!",
+   "mind": "[surprise] Hej, pozor!",
+   "bike": "[joy] Pekný bicykel!",
    "model": "m13",
    "voice": "M3",
    "name": "Marek",
@@ -645,12 +646,12 @@
   },
   "filip": {
    "greet": [
-    "Ahoj!",
-    "Čau, ako sa máš?"
+    "[joy] Ahoj!",
+    "[joy] Čau, ako sa máš?"
    ],
-   "bye": "Maj sa!",
-   "mind": "Pozor, nech sa nezrazíme!",
-   "bike": "Krásne ti to ide!",
+   "bye": "[tender] Maj sa!",
+   "mind": "[surprise] Pozor, nech sa nezrazíme!",
+   "bike": "[joy] Krásne ti to ide!",
    "model": "m16",
    "voice": "M5",
    "name": "Filip",
@@ -681,12 +682,12 @@
   },
   "eva": {
    "greet": [
-    "Čauko!",
-    "Ahoj!"
+    "[joy] Čauko!",
+    "[joy] Ahoj!"
    ],
-   "bye": "Tak ahoj!",
-   "mind": "Hej, pozor na mňa!",
-   "bike": "Juchú, dobrá jazda!",
+   "bye": "[tender] Tak ahoj!",
+   "mind": "[surprise] Hej, pozor na mňa!",
+   "bike": "[joy] Juchú, dobrá jazda!",
    "model": "f04",
    "voice": "F5",
    "name": "Eva",
@@ -717,12 +718,12 @@
   },
   "jana": {
    "greet": [
-    "Dobrý deň!",
-    "Dobrý deň prajem."
+    "[joy] Dobrý deň!",
+    "[joy] Dobrý deň prajem."
    ],
-   "bye": "Dovidenia, pekný deň!",
-   "mind": "Jéj, pozor!",
-   "bike": "Preboha, spomaľte!",
+   "bye": "[tender] Dovidenia, pekný deň!",
+   "mind": "[surprise] Jéj, pozor!",
+   "bike": "[angry] Preboha, spomaľte!",
    "model": "f09",
    "voice": "F1",
    "name": "Jana",
@@ -753,12 +754,12 @@
   },
   "simona": {
    "greet": [
-    "Ahoj!",
-    "Čau!"
+    "[joy] Ahoj!",
+    "[joy] Čau!"
    ],
-   "bye": "Čau, maj sa!",
-   "mind": "Ups, prepáč!",
-   "bike": "Zveziete ma?",
+   "bye": "[tender] Čau, maj sa!",
+   "mind": "[surprise] Ups, prepáč!",
+   "bike": "[joy] Zveziete ma?",
    "model": "f17",
    "voice": "F2",
    "name": "Simona",
@@ -1133,38 +1134,75 @@
  },
  "say": {
   "again": [
-   "Á, to ste zase vy! / Á, to si zase ty!",
-   "Tak čo, už ste si to obzreli? / Tak čo, už si to tu prešiel?"
+   "[joy] Á, to ste zase vy! / [joy] Á, to si zase ty!",
+   "[joy] Tak čo, už ste si to obzreli? / [joy] Tak čo, už si to tu prešiel?",
+   "[laugh] Svet je malý, však? Čo bude tentoraz? / [laugh] Ty sa ma držíš ako kliešť! Čo bude tentoraz?"
   ],
   "rode": [
-   "Pekný bicykel máte. Čo potrebujete? / Pekný bicykel! Čo potrebuješ?"
+   "[joy] Pekný bicykel máte. Čo potrebujete? / [joy] Pekný bicykel! Čo potrebuješ?"
   ],
   "ran": [
-   "Vydýchajte sa, ja počkám. / Vydýchaj sa, ja počkám."
+   "[laugh] Vydýchajte sa, ja počkám. / [laugh] Vydýchaj sa, ja počkám."
   ],
   "how": [
-   "Ďakujem, dobre. Nohy slúžia, hlava tiež. A vy? / Dobre, vďaka. A ty?",
-   "Nesťažujem sa, aj tak by to nikto nepočúval. A vy? / Fajn, dnes ma nič nerozhádže. A ty?"
+   "[joy] Ďakujem, dobre. Nohy slúžia, hlava tiež. A vy? / [joy] Dobre, vďaka. A ty?",
+   "[joy] Nesťažujem sa, aj tak by to nikto nepočúval. A vy? / [joy] Fajn, dnes ma nič nerozhádže. A ty?",
+   "[sigh] Ale, koleno ma pobolieva, asi sa zmení počasie. A vy? / [sigh] Ále, zle som spal{|a}. Ale prežijem to. A ty?"
   ],
   "meet": [
-   "Teší ma! / Teší ma!"
+   "[joy] Teší ma! / [joy] Teší ma!"
   ],
   "see": [
-   "Mikuláša, radnicu, Rákócziho palác a fontánu s Neptúnom. To všetko máte na jednej ulici. / Mikuláša, Rákócziho palác a Neptúna. Všetko na jednej ulici, to dáš za hodinu.",
-   "Hlavná má tvar šošovky. Prejdite ju celú hore jednou stranou a dole druhou. / Prejdi Hlavnú hore jednou stranou a dole druhou. Každý dom je iný."
+   "[joy] Mikuláša, radnicu, Rákócziho palác a fontánu s Neptúnom. To všetko máte na jednej ulici. / [joy] Mikuláša, Rákócziho palác a Neptúna. Všetko na jednej ulici, to dáš za hodinu.",
+   "[calm] Hlavná má tvar šošovky. Prejdite ju celú hore jednou stranou a dole druhou. / [calm] Prejdi Hlavnú hore jednou stranou a dole druhou. Každý dom je iný."
   ],
-  "a_fountain": ["Neptúna mestu daroval obchodník Marek Holländer. Bol to prvý Žid, čo sa tu smel usadiť. / Neptúna dal mestu Marek Holländer, prvý Žid, čo sa tu smel usadiť. Pekný darček, nie?"],  "a_nicholas": ["Svätý Mikuláš je gotický kostol. Spomínajú ho už v štrnástom storočí. Pozrite si vnútri hlavný oltár. / Mikuláš je gotický, spomína sa už v štrnástom storočí. Choď si pozrieť hlavný oltár."],  "a_hall": ["Z balkóna radnice vyhlásili v roku tisíc deväťsto devätnásť Slovenskú republiku rád. Dlho nevydržala. / Z toho balkóna vyhlásili v roku tisíc deväťsto devätnásť Slovenskú republiku rád. Vydržala pár týždňov."],  "a_cathedral": ["Kedysi to bol kostol minoritov. Dnes je to gréckokatolícka katedrála svätého Jána Krstiteľa. / Kedysi patrila minoritom. Dnes je to katedrála gréckokatolíkov a vnútri je nádherná."],  "a_palace": ["Rákócziho palác je renesančný. Všimnite si tú ozdobnú atiku hore. Dnes je tam múzeum. / To je renesancia. Pozri sa hore na tú atiku! Dnes je tam múzeum."],  "a_lutheran": ["Evanjelický kostol je zo sedemnásteho storočia. Hneď vedľa stojí Kolégium, slávna škola. / Je zo sedemnásteho storočia. A vedľa je Kolégium, tam chodili študenti z celého Uhorska."],  "a_column": ["Mariánske súsošie je barokové, z osemnásteho storočia. / To je barok, osemnáste storočie. Dobré miesto na stretnutie."],  "a_synagogue": ["Synagóga je z konca devätnásteho storočia. Zvonka nenápadná, vnútri úchvatná. / Je z konca devätnásteho storočia. Zvonka nič, ale vnútri ti padne sánka."],  "a_theatre": ["Hrá tu Divadlo Jonáša Záborského. Muzikály, činohra, každý si vyberie. / Záborského divadlo. Choď na muzikál, neoľutuješ."],  "age": ["Na vek sa predsa nepýta! Povedzme, že si pamätám ešte staré trolejbusy. / Dosť na to, aby som mal{|a} rozum. A málo na to, aby som ho používal{|a}."],  "sad": ["To ma mrzí. Sadnite si na lavičku na slnko, svet bude hneď krajší. / To ma mrzí. Sadni si chvíľu na slnko, dobre? Bude lepšie."],  "history": [
+  "a_fountain": [
+   "Neptúna mestu daroval obchodník Marek Holländer. Bol to prvý Žid, čo sa tu smel usadiť. / Neptúna dal mestu Marek Holländer, prvý Žid, čo sa tu smel usadiť. Pekný darček, nie?"
+  ],
+  "a_nicholas": [
+   "Svätý Mikuláš je gotický kostol. Spomínajú ho už v štrnástom storočí. Pozrite si vnútri hlavný oltár. / Mikuláš je gotický, spomína sa už v štrnástom storočí. Choď si pozrieť hlavný oltár."
+  ],
+  "a_hall": [
+   "Z balkóna radnice vyhlásili v roku tisíc deväťsto devätnásť Slovenskú republiku rád. Dlho nevydržala. / Z toho balkóna vyhlásili v roku tisíc deväťsto devätnásť Slovenskú republiku rád. Vydržala pár týždňov."
+  ],
+  "a_cathedral": [
+   "Kedysi to bol kostol minoritov. Dnes je to gréckokatolícka katedrála svätého Jána Krstiteľa. / Kedysi patrila minoritom. Dnes je to katedrála gréckokatolíkov a vnútri je nádherná."
+  ],
+  "a_palace": [
+   "Rákócziho palác je renesančný. Všimnite si tú ozdobnú atiku hore. Dnes je tam múzeum. / To je renesancia. Pozri sa hore na tú atiku! Dnes je tam múzeum."
+  ],
+  "a_lutheran": [
+   "Evanjelický kostol je zo sedemnásteho storočia. Hneď vedľa stojí Kolégium, slávna škola. / Je zo sedemnásteho storočia. A vedľa je Kolégium, tam chodili študenti z celého Uhorska."
+  ],
+  "a_column": [
+   "Mariánske súsošie je barokové, z osemnásteho storočia. / To je barok, osemnáste storočie. Dobré miesto na stretnutie."
+  ],
+  "a_synagogue": [
+   "Synagóga je z konca devätnásteho storočia. Zvonka nenápadná, vnútri úchvatná. / Je z konca devätnásteho storočia. Zvonka nič, ale vnútri ti padne sánka."
+  ],
+  "a_theatre": [
+   "Hrá tu Divadlo Jonáša Záborského. Muzikály, činohra, každý si vyberie. / Záborského divadlo. Choď na muzikál, neoľutuješ."
+  ],
+  "age": [
+   "[laugh] Na vek sa predsa nepýta! Povedzme, že si pamätám ešte staré trolejbusy. / [laugh] Dosť na to, aby som mal{|a} rozum. A málo na to, aby som ho používal{|a}.",
+   "[shy] Dosť na to, aby som si vážil{|a} každé pekné popoludnie. / [laugh] Hádaj! Ale opatrne, aby som sa neurazil{|a}."
+  ],
+  "sad": [
+   "[tender] To ma mrzí. Sadnite si na lavičku na slnko, svet bude hneď krajší. / [tender] To ma mrzí. Sadni si chvíľu na slnko, dobre? Bude lepšie.",
+   "[tender] Och. Poďte, chvíľu postojíme spolu. Čo sa stalo? / [tender] Hej, som tu. Chceš mi o tom povedať?"
+  ],
+  "history": [
    "Mesto má korene v stredoveku. Mikuláša spomínajú už v roku tisíc tristo štyridsaťsedem. / Mikuláš sa spomína už v roku tisíc tristo štyridsaťsedem. Predstav si, koľko toho videl.",
    "V roku tisíc šesťsto osemdesiat sedem tu dal generál Caraffa popraviť mešťanov. Smutná kapitola. / V roku tisíc šesťsto osemdesiat sedem tu generál Caraffa popravoval mešťanov. Drsné časy."
   ],
   "eat": [
-   "Dajte si pirohy alebo holubky. A kto má odvahu, nech skúsi mačanku. / Daj si pirohy! A keď budeš hladný aj potom, tak ešte raz pirohy."
+   "[joy] Dajte si pirohy alebo holubky. A kto má odvahu, nech skúsi mačanku. / [joy] Daj si pirohy! A keď budeš hladný aj potom, tak ešte raz pirohy."
   ],
   "drink": [
-   "Večer? Pohár vína niekde vo dvore, tam je najpríjemnejšie. / Večer sa sedí vo dvoroch. Z ulice ich nevidno, treba nakuknúť do brány."
+   "[shy] Večer? Pohár vína niekde vo dvore, tam je najpríjemnejšie. / [shy] Večer sa sedí vo dvoroch. Z ulice ich nevidno, treba nakuknúť do brány."
   ],
   "weather": [
-   "Krásne, však? Len ten vetrík mohol zostať doma. / Super, nie? Také svetlo, že aj ja vyzerám dobre."
+   "[joy] Krásne, však? Len ten vetrík mohol zostať doma. / [joy] Super, nie? Také svetlo, že aj ja vyzerám dobre."
   ],
   "time": [
    "Hodinky nemám, ale podľa slnka sa už blíži večer. / Netuším, ale slnko už klesá, bude večer."
@@ -1173,64 +1211,71 @@
    "Cez Hlavnú chodí štvorka aj osmička. O chvíľu by mal niektorý ísť. / Štvorka aj osmička idú rovno cez Hlavnú. Chvíľu počkaj a niečo príde."
   ],
   "buscome": [
-   "Veď už ide, pozrite! / Pozri, práve nejaký ide!"
+   "[surprise] Veď už ide, pozrite! / [surprise] Pozri, práve nejaký ide!"
   ],
   "trolley": [
-   "Trolejbusy tu jazdia od roku tisíc deväťsto šesťdesiat dva. Bez nich by to nebol Prešov. / Trolejbusy sú naša pýcha. Jazdia tu od roku tisíc deväťsto šesťdesiat dva."
+   "[joy] Trolejbusy tu jazdia od roku tisíc deväťsto šesťdesiat dva. Bez nich by to nebol Prešov. / [joy] Trolejbusy sú naša pýcha. Jazdia tu od roku tisíc deväťsto šesťdesiat dva."
   ],
   "thanks": [
-   "Nemáte za čo. / Nemáš za čo!",
-   "Rád{|a} som pomoh{ol|la}. / V pohode!"
+   "[tender] Nemáte za čo. / [tender] Nemáš za čo!",
+   "[joy] Rád{|a} som pomoh{ol|la}. / [joy] V pohode!",
+   "[joy] To je maličkosť. Pekný deň vám prajem! / [joy] Niet za čo! Na to sme tu."
   ],
   "sorry": [
-   "Nič sa nestalo. / V pohode, nič sa nestalo."
+   "[tender] Nič sa nestalo. / [tender] V pohode, nič sa nestalo.",
+   "[tender] Ale prosím vás, to sa stane každému. / [joy] Nerieš, všetko dobré!"
   ],
   "nice": [
-   "Ale choďte, ešte sa začervenám. / Jéj, vďaka! Poteší to."
+   "[shy] Ale choďte, ešte sa začervenám. / [shy] Jéj, vďaka! Poteší to.",
+   "[joy] Takto pekne mi už dávno nikto nepovedal. Ďakujem vám! / [shy] Prestaň, budem červen{ý|á} až po uši!"
   ],
   "rude": [
-   "Tak takto sa so mnou rozprávať nebudete. / Hej, čo som ti urobil{|a}? Pekne prosím slušne.",
-   "Hanbite sa. Dovidenia. / Tak vieš čo? Čau."
+   "[surprise] Prosím? Takto sa so mnou rozprávať nebudete. / [surprise] Hej! Čo som ti urobil{|a}?",
+   "[angry] Tak dosť! Ešte raz a odchádzam. / [angry] Fakt? Ešte jedno také slovo a končíme.",
+   "[angry] Hanbite sa! Dovidenia! / [angry] Tak vieš čo? Trhni si. Čau!"
   ],
   "love": [
-   "Ste milý, ale doma ma už niekto čaká s večerou. / Haha, dobrý pokus! Ale ja už niekoho mám."
+   "[laugh] Ste milý, ale doma ma už niekto čaká s večerou. / [laugh] Haha, dobrý pokus! Ale ja už niekoho mám.",
+   "[shy] Ale no tak. Čo by na to povedali susedia? / [shy] Ehm. Teraz neviem, kam s očami."
   ],
   "joke": [
-   "Viete, prečo je na radnici balkón? Aby mal primátor nadhľad! / Vieš, prečo trolejbus nikdy nezablúdi? Lebo sa drží drôtov!",
-   "Príde Košičan do Prešova a pýta sa, kde je more ľudí. A my na to: tu je aspoň pokoj! / Košičan sa pýta: máte tu metro? Prešovčan: máme, aj zvinovacie!"
+   "[laugh] Viete, prečo je na radnici balkón? Aby mal primátor nadhľad! / [laugh] Vieš, prečo trolejbus nikdy nezablúdi? Lebo sa drží drôtov!",
+   "[laugh] Príde Košičan do Prešova a pýta sa, kde je more ľudí. A my na to: tu je aspoň pokoj! / [laugh] Košičan sa pýta: máte tu metro? Prešovčan: máme, aj zvinovacie!",
+   "[laugh] Viete, čo robí Neptún v zime? Čaká, kým mu pustia vodu! / [laugh] Čo povie holub pri fontáne? Vrkú, tu je mokro!"
   ],
   "laugh": [
-   "Dobre, však? / No nie je to dobré?"
+   "[laugh] Dobre, však? / [laugh] No nie je to dobré?",
+   "[laugh] Vidíte, hneď je na svete veselšie! / [laugh] Prestaň, už ma bolí brucho!"
   ],
   "dialect": [
-   "Ta co, jak še mace? Vidzite, po šarišsky to ide samo! / Ta co, jak še maš? U nas še tak hutori!"
+   "[joy] Ta co, jak še mace? Vidzite, po šarišsky to ide samo! / [joy] Ta co, jak še maš? U nas še tak hutori!"
   ],
   "football": [
-   "Tatran, to je srdcová záležitosť. Aj keď to srdce občas bolí. / Jedine Tatran! Futbal aj hádzaná."
+   "[sigh] Tatran, to je srdcová záležitosť. Aj keď to srdce občas bolí. / [sigh] Jedine Tatran! Futbal aj hádzaná."
   ],
   "kosice": [
-   "Košice? Pekné mesto, ale majú ďaleko k Prešovu. / Košice? O tom sa tu radšej nahlas nerozprávaj!"
+   "[laugh] Košice? Pekné mesto, ale majú ďaleko k Prešovu. / [laugh] Košice? O tom sa tu radšej nahlas nerozprávaj!"
   ],
   "money": [
-   "Peniaze? Keby som mal{|a}, sedím pri mori. / Peniaze? Som na tom rovnako."
+   "[sigh] Peniaze? Keby som mal{|a}, sedím pri mori. / [sigh] Peniaze? Som na tom rovnako."
   ],
   "politics": [
-   "O politike radšej nie. Pokazili by sme si taký pekný večer. / Politiku nechajme politikom, dobre?"
+   "[sigh] O politike radšej nie. Pokazili by sme si taký pekný večer. / [sigh] Politiku nechajme politikom, dobre?"
   ],
   "family": [
-   "Všetci zdraví, chvalabohu. To je najdôležitejšie. / Rodina dobre. Mama stále volá, či som jedol{|a}."
+   "[tender] Všetci zdraví, chvalabohu. To je najdôležitejšie. / [tender] Rodina dobre. Mama stále volá, či som jedol{|a}."
   ],
   "real": [
-   "Či som skutočn{ý|á}? Pravdaže. Aspoň dovtedy, kým sa so mnou rozprávate. / Či som skutočn{ý|á}? Skutočnejš{í|ia} než profily na internete."
+   "[laugh] Či som skutočn{ý|á}? Pravdaže. Aspoň dovtedy, kým sa so mnou rozprávate. / [laugh] Či som skutočn{ý|á}? Skutočnejš{í|ia} než profily na internete."
   ],
   "music": [
-   "V parku občas hrajú naživo. Sadnete si na lavičku a nič vám nechýba. / Koncerty bývajú v pé ká óčku. Kvalita!"
+   "[joy] V parku občas hrajú naživo. Sadnete si na lavičku a nič vám nechýba. / [joy] Koncerty bývajú v pé ká óčku. Kvalita!"
   ],
   "bike": [
-   "Dlažba trasie, ale na bicykli máte celú Hlavnú za dve minúty. / Bicykel je tu najlepší. Len pozor na dlažbu a na babky."
+   "[joy] Dlažba trasie, ale na bicykli máte celú Hlavnú za dve minúty. / [joy] Bicykel je tu najlepší. Len pozor na dlažbu a na babky."
   ],
   "love_city": [
-   "Mám to tu rád{|a}. Všade je blízko a stále stretnete niekoho známeho. / Je to tu super. Všade dôjdeš pešo a stále niekoho stretneš."
+   "[tender] Mám to tu rád{|a}. Všade je blízko a stále stretnete niekoho známeho. / [tender] Je to tu super. Všade dôjdeš pešo a stále niekoho stretneš."
   ],
   "plans": [
    "Prejdem sa, posedím a potom domov. Netreba nič siliť. / Ešte neviem. Uvidím, kto sa ozve."
@@ -1239,92 +1284,117 @@
    "Pokojne sa pýtajte. Cestu, jedlo, históriu, čo len chcete. / Jasné, pýtaj sa. Cestu, jedlo, čokoľvek."
   ],
   "good": [
-   "To rád{|a} počujem. / Tak to je super!"
+   "[joy] To rád{|a} počujem. / [joy] Tak to je super!",
+   "[joy] Výborne! Takých ľudí tu treba. / [joy] Super, hneď mám lepšiu náladu!"
   ],
   "bad": [
-   "To ma mrzí. Sadnite si na chvíľu, svet počká. / To ma mrzí. Sadni si na lavičku, uvidíš, že to prejde."
+   "[tender] To ma mrzí. Sadnite si na chvíľu, svet počká. / [tender] To ma mrzí. Sadni si na lavičku, uvidíš, že to prejde."
   ],
   "unknown": [
-   "Prepáčte, to som celkom nepochopil{|a}. Skúsite inak? / Čože? Skús mi to povedať inak.",
-   "Hm, to vám neviem povedať. Ale cestu vám ukážem kamkoľvek. / Tak to fakt neviem. Ale cestu ti ukážem kamkoľvek.",
-   "No, o tom by som musel{|a} chvíľu premýšľať. / Uf, ťažká otázka. Dáš mi ľahšiu?"
+   "[calm] Prepáčte, to som celkom nepochopil{|a}. Skúsite inak? / [calm] Čože? Skús mi to povedať inak.",
+   "[shy] Na toto vám odpovedať neviem, a vymýšľať si nechcem. / [shy] Toto fakt neviem. A nebudem si vymýšľať.",
+   "[laugh] Tak to ste ma dostali! Skúste niečo o Prešove, tam som doma. / [laugh] Tak to si ma dostal! Skús niečo o Prešove, tam som doma.",
+   "[surprise] No teda! Na to sa ma ešte nikto nepýtal. / [surprise] Ty brďo, na to sa ma ešte nikto nepýtal!",
+   "[calm] To by vedel môj sused, ten vie všetko. / [calm] To by vedela moja babka, tá vie všetko."
   ],
   "quiet": [
-   "Tak čo by ste potrebovali? / No, tak čo?",
-   "Zjedli ste jazyk? Ja nehryziem. / Haló, si tu?"
+   "[calm] Tak čo by ste potrebovali? / [calm] No, tak čo?",
+   "[laugh] Zjedli ste jazyk? Ja nehryziem. / [laugh] Haló, si tu?",
+   "[tender] Len pokojne, mám čas. / [shy] Ticho je tiež odpoveď."
   ],
   "leaving": [
-   "No dobre, tak dovidenia! / Hej, veď sme sa rozprávali!"
+   "[surprise] No dobre, tak dovidenia! / [surprise] Hej, veď sme sa rozprávali!",
+   "[sad] A ja som si myslel{|a}, že si ešte pokecáme. / [sad] Aha. No, tak nič."
   ],
   "stare": [
-   "Potrebujete niečo? / Potrebuješ niečo?",
-   "Mám niečo na tvári? / Čo sa pozeráš? Mám niečo na tvári?"
+   "[calm] Potrebujete niečo? / [calm] Potrebuješ niečo?",
+   "[surprise] Mám niečo na tvári? / [surprise] Čo sa pozeráš? Mám niečo na tvári?",
+   "[angry] Stalo sa niečo? Prečo na mňa tak pozeráte? / [angry] Haló? Máš nejaký problém?"
   ],
   "rush": [
-   "Kam sa tak ponáhľate? / Horí niekde?"
+   "[surprise] Kam sa tak ponáhľate? / [surprise] Horí niekde?",
+   "[laugh] Pozor, aby ste nepredbehli trolejbus! / [laugh] Ty kokso, ty trénuješ na maratón?"
   ],
   "ring": [
-   "Veď už uhýbam! / Jasné, jasné, uhýbam!"
+   "[surprise] Veď už uhýbam! / [surprise] Jasné, jasné, uhýbam!"
   ],
   "besides": [
-   "Nech sa páči, miesta je dosť. / Pohoda, sadni si."
+   "[joy] Nech sa páči, miesta je dosť. / [joy] Pohoda, sadni si.",
+   "[tender] Len si oddýchnite. Pekne sa tu sedí, však? / [joy] Čau! Najlepšie miesto v meste, že?"
   ],
   "crash": [
-   "Jaj! Dávajte pozor! / Au! Pozeraj sa pred seba!"
+   "[surprise] Jaj! Dávajte pozor! / [surprise] Au! Pozeraj sa pred seba!",
+   "[angry] Au! A oči máte načo? / [angry] Au! To bolelo!"
   ],
   "q_first": [
-   "A vy ste tu prvýkrát? / A ty si tu prvýkrát?"
+   "[joy] A vy ste tu prvýkrát? / [joy] A ty si tu prvýkrát?"
   ],
   "q_first_yes": [
-   "Tak to sa máte na čo tešiť. Začnite fontánou! / Tak vitaj! Začni fontánou a potom choď hore ku stĺpu."
+   "[joy] Tak to sa máte na čo tešiť. Začnite fontánou! / [joy] Tak vitaj! Začni fontánou a potom choď hore ku stĺpu."
   ],
   "q_first_no": [
-   "Tak potom vám nemusím nič vysvetľovať. / Tak to vieš, o čom hovorím!"
+   "[laugh] Tak potom vám nemusím nič vysvetľovať. / [laugh] Tak to vieš, o čom hovorím!"
   ],
   "q_like": [
-   "A vám sa u nás páči? / A tebe sa tu páči?"
+   "[shy] A vám sa u nás páči? / [shy] A tebe sa tu páči?"
   ],
   "q_like_yes": [
-   "To rád{|a} počujem. Povedzte to aj v Košiciach! / Vedel{|a} som to! Povedz to aj v Košiciach!"
+   "[joy] To rád{|a} počujem. Povedzte to aj v Košiciach! / [joy] Vedel{|a} som to! Povedz to aj v Košiciach!"
   ],
   "q_like_no": [
-   "Dajte tomu čas. Prešov sa páči až na druhý pohľad. / Počkaj, ono ťa to ešte chytí."
+   "[laugh] Dajte tomu čas. Prešov sa páči až na druhý pohľad. / [laugh] Počkaj, ono ťa to ešte chytí."
   ],
   "q_food": [
-   "Jedli ste už dnes niečo poriadne? / Jedol si už dnes?"
+   "[tender] Jedli ste už dnes niečo poriadne? / [tender] Jedol si už dnes?"
   ],
   "q_food_yes": [
-   "Tak je dobre. Plné brucho, pokojná duša. / Tak dobre, už som myslel{|a}, že ťa treba nakŕmiť."
+   "[joy] Tak je dobre. Plné brucho, pokojná duša. / [joy] Tak dobre, už som myslel{|a}, že ťa treba nakŕmiť."
   ],
   "q_food_no": [
-   "To nie je možné! Okamžite choďte na pirohy. / Tak utekaj na pirohy, kým nezavrú!"
+   "[surprise] To nie je možné! Okamžite choďte na pirohy. / [surprise] Tak utekaj na pirohy, kým nezavrú!"
   ],
   "ahead": [
-   "Choďte rovno, tam za mňa. / Choď rovno, tam za mňa."
+   "Choďte rovno, tam za mňa. / Choď rovno, tam za mňa.",
+   "Stále rovno, nemôžete to minúť. / Stále rovno, to nemôžeš minúť.",
+   "Tamto pred vami, vidíte? / Tamto pred tebou, vidíš?"
   ],
   "left": [
-   "Dajte sa doľava, tamto. / Daj sa doľava, tamto."
+   "Dajte sa doľava, tamto. / Daj sa doľava, tamto.",
+   "Tadiaľto, na ľavú ruku. / Tadiaľto naľavo.",
+   "Zahnite vľavo a ste na dobrej ceste. / Vľavo a si na dobrej ceste."
   ],
   "right": [
-   "Dajte sa doprava, tamto. / Daj sa doprava, tamto."
+   "Dajte sa doprava, tamto. / Daj sa doprava, tamto.",
+   "Tadiaľto, na pravú ruku. / Tadiaľto napravo.",
+   "Zahnite vpravo a ste na dobrej ceste. / Vpravo a si na dobrej ceste."
   ],
   "back": [
-   "Otočte sa, je to za vami. / Otoč sa, je to za tebou."
+   "Otočte sa, je to za vami. / Otoč sa, je to za tebou.",
+   "Musíte sa vrátiť, je to opačným smerom. / Musíš sa vrátiť, je to opačne.",
+   "[laugh] Idete presne naopak! / [laugh] Ideš presne naopak!"
   ],
   "d0": [
-   "Je to hneď tu, pár krokov. / Je to hneď tu, pár krokov."
+   "Je to hneď tu, pár krokov. / Je to hneď tu, pár krokov.",
+   "[joy] Veď skoro stojíte pri tom! / [laugh] Veď skoro stojíš pri tom!",
+   "[calm] Stačí sa poriadne rozhliadnuť. / [calm] Stačí sa poriadne rozhliadnuť."
   ],
   "d1": [
-   "Pešo asi minútka. / Pešo asi minútka."
+   "Pešo asi minútka. / Pešo asi minútka.",
+   "[joy] Kúsok, ani sa nezadýchate. / [joy] Kúsok, to dáš aj po jednej nohe.",
+   "[calm] Pár desiatok metrov. / [calm] Pár desiatok metrov."
   ],
   "d2": [
-   "Pešo tak tri minúty. / Pešo tak tri minúty."
+   "Pešo tak tri minúty. / Pešo tak tri minúty.",
+   "[joy] Taká príjemná prechádzka. / [joy] Jedna pesnička a si tam.",
+   "[calm] Dvesto metrov, možno o čosi viac. / [calm] Dvesto metrov, možno o kúsok viac."
   ],
   "d3": [
-   "Pešo päť, šesť minút. / Pešo päť, šesť minút."
+   "Pešo päť, šesť minút. / Pešo päť, šesť minút.",
+   "[calm] Taký pol kilometer, ale cesta je pekná. / [joy] Taký pol kilák, pohodička."
   ],
   "d4": [
-   "Je to kus cesty, radšej na bicykli. / Je to kus, radšej na bicykli."
+   "Je to kus cesty, radšej na bicykli. / Je to kus, radšej na bicykli.",
+   "[sigh] To už pocítite v nohách. / [sigh] To už pocítiš v nohách."
   ],
   "p_fountain": [
    "Neptúnova fontána? / Neptún?"
@@ -1366,7 +1436,7 @@
    "Niekde sa najesť? / Jedlo?"
   ],
   "p_ice": [
-   "Zmrzlina? Výborný nápad. / Zmrzlina? Dobrý nápad!"
+   "[joy] Zmrzlina? Výborný nápad. / [joy] Zmrzlina? Dobrý nápad!"
   ],
   "p_stop": [
    "Najbližšia zastávka? / Zastávka?"
@@ -1376,6 +1446,115 @@
   ],
   "p_info": [
    "Turistické informácie? / Infocentrum?"
+  ],
+  "grudge": [
+   "[angry] Á, to ste vy. Dúfam, že dnes budete slušnejší. / [angry] Á, ty. Dúfam, že dnes už normálne."
+  ],
+  "forgive": [
+   "[tender] No dobre. Každý má niekedy zlý deň. Zabudnime na to. / [tender] Okej, beriem. Ale trochu to zabolelo, vieš?"
+  ],
+  "ack": [
+   "[surprise] Naozaj? A čo bolo potom? / [surprise] Fakt? A čo potom?",
+   "[tender] Rozumiem vám. Niektoré veci treba povedať nahlas. / [tender] Chápem ťa. Dobre, že to hovoríš nahlas.",
+   "[joy] No vidíte, a ja som si myslel{|a}, že dnes nič nové nepočujem. / [joy] Nekecaj! Pokračuj, pokračuj.",
+   "[calm] Hm. Niečo na tom bude. / [calm] Hm, niečo na tom je."
+  ],
+  "repeat": [
+   "[shy] Máte pravdu, opakujem sa ako mestský rozhlas. Prepáčte. / [laugh] Jaj, máš pravdu! Zasek{ol|la} som sa ako stará platňa.",
+   "[sigh] Viete, keď sa na to pýta pol mesta, človek si zvykne. / [shy] Ups. Skúsim to nabudúce povedať inak, dobre?"
+  ],
+  "edgy": [
+   "[shy] Nechcel{|a} som byť nepríjemn{ý|á}. Mám za sebou dlhý deň. / [shy] Prepáč, nechcel{|a} som byť na teba zl{ý|á}. Mám dnes ťažký deň.",
+   "[tender] Dobre, začnime odznova. Dobrý deň! / [laugh] Okej, okej, začnime odznova. Ahoj!"
+  ],
+  "sayagain": [
+   "[calm] Hovorím ešte raz, pomaly. / [calm] Ešte raz, počúvaj."
+  ],
+  "why": [
+   "[laugh] Prečo? To je otázka pre filozofov. / [laugh] Prečo? Lebo život!",
+   "[calm] Lebo tak to tu chodí odjakživa. / [calm] Lebo Prešov. Tu sa na prečo nepýtame."
+  ],
+  "likes": [
+   "[joy] Rád{|a} sedím na lavičke, čítam si a počúvam zvony. / [joy] Kávu, dlhé prechádzky, a keď mi neutečie trolejbus!"
+  ],
+  "pets": [
+   "[tender] Doma mám kocúra Cyrila. Myslí si, že byt je jeho. / [joy] Mám psa! Volá sa Bodrík a zje aj papuče."
+  ],
+  "partner": [
+   "[shy] Na to sa ma dávno nikto nepýtal. Áno, doma ma niekto čaká. / [shy] Ehm, no, je to komplikované."
+  ],
+  "birthday": [
+   "[joy] Všetko najlepšie! Zdravie, šťastie a veľa zákuskov! / [joy] Nekecaj! Všetko najlepšie! Dnes máš zmrzlinu povinne!"
+  ],
+  "exam": [
+   "[tender] Držím vám palce. Nadýchnite sa a pôjde to. / [joy] Držím palce! Ty to dáš, uvidíš!"
+  ],
+  "breakup": [
+   "[sad] Och, to bolí. Čas to nevylieči hneď, ale vylieči. / [sad] Do šľaka, to ma mrzí. Zaslúžiš si niekoho lepšieho."
+  ],
+  "death": [
+   "[sad] Úprimnú sústrasť. Je mi to veľmi ľúto. / [sad] To mi je strašne ľúto. Úprimnú sústrasť."
+  ],
+  "hug": [
+   "[tender] Ale poďte sem. Každý občas potrebuje objatie. / [tender] Poď sem. Posielam ti veľké objatie."
+  ],
+  "dolaugh": [
+   "[laugh] No dobre, keď musím! / [laugh] Ty si ale číslo!"
+  ],
+  "sing": [
+   "[laugh] Tancuj, tancuj, vykrúcaj! No, dosť, ľudia sa pozerajú. / [laugh] Tancuj, tancuj, vykrúcaj! No, radšej nie, utečú všetky holuby."
+  ],
+  "doangry": [
+   "[angry] Tak dosť! Kto mi zase zaparkoval pred bránou? / [angry] Ten trolejbus mi zase ušiel rovno pred nosom!"
+  ],
+  "docry": [
+   "[sad] Keď si spomeniem na starú mamu, ešte aj teraz mi je do plaču. / [sad] Zjed{ol|la} som posledný piroh. Už nikdy nebude ako predtým."
+  ],
+  "english": [
+   "[shy] Po anglicky, žiaľ, neviem. Skúsme to rukami. / [laugh] Po anglicky neviem, ale rukami ti ukážem všetko!"
+  ],
+  "meaning": [
+   "[tender] Zmysel života? Dobré jedlo, dobrí ľudia a lavička na slnku. / [laugh] Zmysel života? Pirohy. Ďalšia otázka!"
+  ],
+  "bored": [
+   "[joy] Nuda? V Prešove? Sadnite si k fontáne a pozorujte ľudí. / [joy] Nudíš sa? Zober bicykel a obleť celú Hlavnú!"
+  ],
+  "fear": [
+   "[tender] Nebojte sa, ste medzi dobrými ľuďmi. Dýchajte zhlboka. / [tender] Nemusíš sa báť, som tu. Nadýchni sa zhlboka."
+  ],
+  "math": [
+   "[laugh] Počítať som prestal{|a} hneď po maturite. / [laugh] Počkaj, na to nemám dosť prstov!"
+  ],
+  "happy": [
+   "[joy] To sa krásne počúva! Radosť je nákazlivá. / [joy] Super! Hneď sa usmievam aj ja!"
+  ],
+  "tired": [
+   "[tender] Tak si sadnite. Svet sa bez nás chvíľu zaobíde. / [sigh] Vitaj v klube. Daj si kávu, pomáha to."
+  ],
+  "sick": [
+   "[tender] Ojoj. Lekáreň je kúsok odtiaľto, choďte sa poradiť. / [tender] Ojoj, to znie zle. Zájdi do lekárne, je kúsok."
+  ],
+  "secret": [
+   "[shy] Poviem vám, ale nikomu ani slovo. Tie holuby pri fontáne kŕmim ja. / [shy] Dobre, ale nikomu to nehovor. Tie holuby pri fontáne kŕmim ja."
+  ],
+  "dream": [
+   "[tender] Raz by som chcel{|a} vidieť východ slnka nad morom. / [joy] Chcem precestovať celý svet. A potom sa vrátiť na pirohy."
+  ],
+  "askagain": [
+   "[laugh] Zase? Dobre, ukážem vám to ešte raz. / [laugh] Zase? Dobre, pozeraj, ešte raz."
+  ],
+  "p_gate": [
+   "Floriánova brána? / Floriánova brána?"
+  ],
+  "a_gate": [
+   "[joy] Floriánova brána patrila k mestským hradbám. Hore v ovále je svätý Florián, patrón hasičov. / [joy] To je brána zo starých hradieb! Pozri sa hore, v ovále je svätý Florián."
+  ],
+  "crashmore": [
+   "[angry] Už zasa! Vy to robíte naschvál! / [angry] Už zasa? Ty to robíš naschvál!"
+  ],
+  "witness": [
+   "[laugh] No toto! Videli ste tú zrážku? / [laugh] Hahá, to bola rana!",
+   "[surprise] Ježišmária, nestalo sa vám nič? / [surprise] Ty kokso, si v poriadku?"
   ]
  }
 }

@@ -7,8 +7,8 @@ import { park } from "./park.js"
 import { square, theatre } from "./south.js"
 import { shell as novum } from "./novum.js"
 import { opening, inside, passages } from "./passages.js"
-import { townHall, gate, prison, street } from "./florian.js"
-Object.assign(landmarks, { 82142672: theatre, 82412536: novum, 73: townHall, 82410117: gate, 82410773: prison })
+import { corner, townHall, gate, prison, street } from "./florian.js"
+Object.assign(landmarks, { 82142672: theatre, 82412536: novum, 73: townHall, 82410117: gate, 82410773: prison, 82411460: corner })
 
 const TILE = [[1, 1, 1], [0.92, 0.88, 0.86], [1.05, 0.98, 0.92], [0.82, 0.76, 0.74]].map((c) => c.map((v) => Math.min(1, v)))
 
