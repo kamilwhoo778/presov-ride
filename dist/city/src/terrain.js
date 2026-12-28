@@ -1,48 +1,71 @@
-// Raised pavement in front of Hlavná 61-77 with its planted bank and steps, and the outline of the fountain park.
+// Raised pavements in front of the houses with their planted banks, steps and ramps, and the outline of the fountain park.
 const { hypot, max, min } = Math
-// House fronts from north to south, and how high each house stands above the promenade.
-const FRONT = [[-21.09, 41.88], [-12.6, 57.87], [-1.39, 76.29], [15.86, 101.21], [24.36, 113.81], [34.4, 129.0], [39.18, 135.15], [47.98, 147.77], [54.3, 157.2], [56.44, 160.61], [63.29, 170.05], [69, 177.92], [73.53, 185.2]]
-const HIGH = [0, 0.5, 1.3, 1.2, 1.1, 1.05, 0.95, 0.8, 0.8, 0.45, 0.15, 0]
-export const FLAT = 8.4, BANK = 11.6
-const at = [0]; for (let i = 1; i < FRONT.length; i++) at.push(at[i - 1] + hypot(FRONT[i][0] - FRONT[i - 1][0], FRONT[i][1] - FRONT[i - 1][1]))
-export const LENGTH = at[at.length - 1]
-const side = (i) => { const [a, b] = [FRONT[i], FRONT[i + 1]], l = at[i + 1] - at[i]; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] }
-export function level(s) {
-  let i = 0; while (i < HIGH.length - 1 && s > at[i + 1]) i++
-  // Short ramps where neighbouring houses stand at different heights.
-  const w = 2.6, blend = (k, t) => HIGH[k] + (HIGH[k + 1] - HIGH[k]) * (t * t * (3 - 2 * t))
-  if (i < HIGH.length - 1 && s > at[i + 1] - w) return blend(i, (s - at[i + 1] + w) / (2 * w))
-  if (i > 0 && s < at[i] + w) return blend(i - 1, (s - at[i] + w) / (2 * w))
-  return HIGH[i]
-}
-// Along the street, and out from the fronts.
-export function locate(x, z) {
-  if (x < -45 || x > 95 || z < 30 || z > 200) return null
-  let best = null
-  for (let i = 0; i < FRONT.length - 1; i++) {
-    const [a, b] = [FRONT[i], FRONT[i + 1]], l = at[i + 1] - at[i], ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, t = (x - a[0]) * ux + (z - a[1]) * uz, c = max(0, min(l, t)), d = hypot(x - a[0] - ux * c, z - a[1] - uz * c), n = side(i)
-    if (!best || d < best.r) best = { r: d, s: at[i] + c, d: d * ((x - a[0]) * n[0] + (z - a[1]) * n[1] < 0 ? -1 : 1), over: t < -0.5 && i === 0 || t > l + 0.5 && i === FRONT.length - 2 }
+
+// One raised pavement. front: feet of the houses, the street on the left hand; high: how far each house stands above
+// the street; flat: width of the pavement; bank: where the slope ends, one number or one for every front point.
+class Terrace {
+  constructor({ front, high, flat, bank, box, planted = false }) {
+    Object.assign(this, { front, high, flat, box, planted, steps: [], gates: [] })
+    this.banks = Array.isArray(bank) ? bank : front.map(() => bank)
+    this.at = [0]; for (let i = 1; i < front.length; i++) this.at.push(this.at[i - 1] + hypot(front[i][0] - front[i - 1][0], front[i][1] - front[i - 1][1]))
+    this.length = this.at[this.at.length - 1]
   }
-  return best.over ? null : best
+  side(i) { const [a, b] = [this.front[i], this.front[i + 1]], l = this.at[i + 1] - this.at[i]; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] }
+  segment(s) { let i = 0; while (i < this.front.length - 2 && s > this.at[i + 1]) i++; return i }
+  bank(s) { const i = this.segment(s), t = max(0, min(1, (s - this.at[i]) / (this.at[i + 1] - this.at[i]))); return this.banks[i] + (this.banks[i + 1] - this.banks[i]) * t }
+  level(s) {
+    const { at, high } = this
+    let i = 0; while (i < high.length - 1 && s > at[i + 1]) i++
+    // Short ramps where neighbouring houses stand at different heights.
+    const w = 2.6, blend = (k, t) => high[k] + (high[k + 1] - high[k]) * (t * t * (3 - 2 * t))
+    if (i < high.length - 1 && s > at[i + 1] - w) return blend(i, (s - at[i + 1] + w) / (2 * w))
+    if (i > 0 && s < at[i] + w) return blend(i - 1, (s - at[i] + w) / (2 * w))
+    return high[i]
+  }
+  // Along the street, and out from the fronts.
+  locate(x, z) {
+    const { box, front, at } = this
+    if (x < box[0] || x > box[2] || z < box[1] || z > box[3]) return null
+    let best = null
+    for (let i = 0; i < front.length - 1; i++) {
+      const [a, b] = [front[i], front[i + 1]], l = at[i + 1] - at[i], ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, t = (x - a[0]) * ux + (z - a[1]) * uz, c = max(0, min(l, t)), d = hypot(x - a[0] - ux * c, z - a[1] - uz * c), n = this.side(i)
+      if (!best || d < best.r) best = { r: d, s: at[i] + c, d: d * ((x - a[0]) * n[0] + (z - a[1]) * n[1] < 0 ? -1 : 1), over: t < -0.5 && i === 0 || t > l + 0.5 && i === front.length - 2 }
+    }
+    return best.over ? null : best
+  }
+  point(s, d) {
+    const { front, at } = this, i = this.segment(s), l = at[i + 1] - at[i], t = (s - at[i]) / l, [a, b] = [front[i], front[i + 1]], n = this.side(i), p = this.side(max(0, i - 1)), q = this.side(min(front.length - 2, i + 1))
+    // Blend the direction near corners so the bank has no gaps.
+    const w = min(0.5, 3 / l), k = t < w ? 0.5 - (0.5 * t) / w : t > 1 - w ? 0.5 - (0.5 * (1 - t)) / w : 0, o = t < w ? p : q, m = [n[0] * (1 - k) + o[0] * k, n[1] * (1 - k) + o[1] * k], j = hypot(...m)
+    return [a[0] + (b[0] - a[0]) * t + (m[0] / j) * d, a[1] + (b[1] - a[1]) * t + (m[1] / j) * d]
+  }
+  height(s, d) {
+    const h = this.level(s), b = this.bank(s)
+    return d > b || d < -14 ? 0 : d < 0 ? h * (1 + d / 14) : d <= this.flat ? h : (h * (b - d)) / (b - this.flat)
+  }
+  open(s, more = 0) { return [...this.steps, ...this.gates].some((q) => Math.abs(s - q.s) < q.w + more) }
 }
-export function point(s, d) {
-  let i = 0; while (i < FRONT.length - 2 && s > at[i + 1]) i++
-  const l = at[i + 1] - at[i], t = (s - at[i]) / l, [a, b] = [FRONT[i], FRONT[i + 1]], n = side(i), p = side(max(0, i - 1)), q = side(min(FRONT.length - 2, i + 1))
-  // Blend the direction near corners so the bank has no gaps.
-  const w = min(0.5, 3 / l), k = t < w ? 0.5 - (0.5 * t) / w : t > 1 - w ? 0.5 - (0.5 * (1 - t)) / w : 0, o = t < w ? p : q, m = [n[0] * (1 - k) + o[0] * k, n[1] * (1 - k) + o[1] * k], j = hypot(...m)
-  return [a[0] + (b[0] - a[0]) * t + (m[0] / j) * d, a[1] + (b[1] - a[1]) * t + (m[1] / j) * d]
-}
-// Steps: by the town hall, in front of the Senator house and of number 65.
-export const STEPS = [[15.0, 99.6], [44.2, 142.4], [54.6, 157.6]].map(([x, z]) => ({ s: locate(x, z).s, w: 2.1 }))
-export function raised(x, z) {
-  const q = locate(x, z)
-  if (!q || q.d > BANK || q.d < -14) return 0
-  const h = level(q.s)
-  if (q.d < 0) return h * (1 + q.d / 14)
-  return q.d <= FLAT ? h : (h * (BANK - q.d)) / (BANK - FLAT)
-}
-export function onBank(x, z) { const q = locate(x, z); return !!q && q.d > FLAT - 0.5 && q.d < BANK + 0.3 && level(q.s) > 0.08 }
-export function lift(ring, front) { const q = locate(front[0], front[1]); return q && q.d > -3 && q.d < 3 ? level(q.s) : 0 }
+// West: Hlavná 61-77 above the promenade, with stairs by the town hall, by the Senator house and by number 65.
+export const WEST = new Terrace({
+  front: [[-21.09, 41.88], [-12.6, 57.87], [-1.39, 76.29], [15.86, 101.21], [24.36, 113.81], [34.4, 129.0], [39.18, 135.15], [47.98, 147.77], [54.3, 157.2], [56.44, 160.61], [63.29, 170.05], [69, 177.92], [73.53, 185.2]],
+  high: [0, 0.5, 1.3, 1.2, 1.1, 1.05, 0.95, 0.8, 0.8, 0.45, 0.15, 0], flat: 8.4, bank: 11.6, box: [-45, 30, 95, 200],
+})
+WEST.steps = [[15.0, 99.6], [44.2, 142.4], [54.6, 157.6]].map(([x, z]) => ({ s: WEST.locate(x, z).s, w: 2.1 }))
+// East: Hlavná 50-78 above the carriageway, behind a strip of juniper and round maples. Ramps lead to the crossings.
+export const EAST = new Terrace({
+  front: [[156.59, 215.32], [148.9, 200.06], [144.96, 191.99], [141.29, 184.66], [137.39, 176.7], [134.48, 169.34], [131.46, 161.72], [125.53, 146.12], [124.14, 142.67], [122.66, 138.1], [120.11, 130.22], [117.59, 122.82], [114.67, 115.2], [108.81, 99.47], [105.3, 91.74], [102.12, 84.63], [98.66, 77.28], [92.7, 64.18]],
+  high: [0, 0.3, 0.45, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.55, 0.6, 0.65, 0.65, 0.65, 0.6, 0.45, 0],
+  bank: [12.5, 12.5, 12.2, 11.7, 11.3, 11.3, 11.5, 11.8, 12, 12.4, 13, 13.4, 13.9, 14.1, 14.1, 13.9, 13.6, 13], flat: 6.6, box: [75, 55, 185, 235], planted: true,
+})
+EAST.gates = [[120, 146.6], [146, 203]].map(([x, z]) => ({ s: EAST.locate(x, z).s, w: 2.6 }))
+export const TERRACES = [WEST, EAST]
+const find = (x, z) => { for (const t of TERRACES) { const q = t.locate(x, z); if (q && q.d > -14 && q.d < t.bank(q.s) + 0.3) return { t, ...q } } return null }
+export function raised(x, z) { const q = find(x, z); return q ? q.t.height(q.s, q.d) : 0 }
+// On the slope between pavement and street. planting: may trees and lamps stand there?
+export function onBank(x, z, planting = false) { const q = find(x, z); return !!q && q.d > q.t.flat - 0.5 && q.t.level(q.s) > 0.08 && !(planting && q.t.planted) && !(q.t.planted && q.t.open(q.s, -0.3)) }
+export function lift(ring, front) { for (const t of TERRACES) { const q = t.locate(front[0], front[1]); if (q && q.d > -3 && q.d < 3) return t.level(q.s) } return 0 }
+// Clipped hedge between carriageway and pavement in front of Rákóczi's palace.
+export const HEDGES = [[[73.6, 31.5], [76.4, 40], [79.4, 49.5], [81.2, 54.5]]]
 
 // The fountain park, traced from the aerial photograph (counter-clockwise from above).
 export const PARK = [[72.4, 79], [64.5, 80.7], [44.9, 91.4], [41.2, 94.2], [39.9, 97], [76, 150], [102.6, 150]]

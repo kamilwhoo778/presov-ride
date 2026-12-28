@@ -4,8 +4,9 @@ import { buildCity } from "./buildings.js"
 import { World } from "./collision.js"
 import { Collector } from "./geometry.js"
 import { Materials } from "./materials.js"
-import { createApp, View, addCollector, addInstances, guessLevel, LEVELS } from "./render.js"
+import { createApp, View, addCollector, addInstances, Forest, guessLevel, LEVELS } from "./render.js"
 import * as props from "./props.js"
+import { trees } from "./trees.js"
 import { Clips, wrap } from "./rig.js"
 import { Walker } from "./player.js"
 import { Bike, dismount } from "./bike.js"
@@ -174,6 +175,7 @@ async function main() {
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
     const face = talk && view.camera.getPosition().distance(talk.p.avatar.bones["Bip01 Head"].getPosition())
+    spots.forest.update(view.camera.getPosition(), view.level === "low" ? 0.5 : 1)
     view.shoot(dt, eye.first && !talk ? null : subject, face || 0)
     if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
@@ -197,11 +199,11 @@ async function main() {
   app.start()
   if (playing) document.body.classList.add("playing")
   window.game = { hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
-  window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
+  window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
 function furnish(app, city, world, mats, bust) {
-  const c = new Collector(4096), spots = props.place(city, world), trees = props.trees(), kit = props.furniture(), one = () => new Float32Array(props.matrix(0, 0, 0))
+  const c = new Collector(4096), spots = props.place(city, world), kit = props.furniture(), one = () => new Float32Array(props.matrix(0, 0, 0))
   props.monuments(c, world, bust)
   addCollector(app, c, mats)
   const shed = city.trees.filter((t) => !t[2]).map((t) => [t[0], t[1], 3.2, 22]).concat([[60, 100, 30, 420], [10, 60, 25, 260]])
@@ -212,9 +214,11 @@ function furnish(app, city, world, mats, bust) {
     fountain: [[BASIN.x, 1.2, BASIN.z, 1.5, 4.5]], birds: pick(1).map(([x, z]) => [x, 6, z, 1, 9]), coo: [[31, 17, 44, 0.9, 10], [18, 14, 122, 0.8, 8]],
     traffic: [[-60, 2, -330, 1.4, 45], [330, 2, 560, 1.4, 45], [150, 2, 60, 0.8, 35]],
   }
-  const kinds = { ...trees, bench: kit.bench, stool: kit.stool, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
-  for (const [kind, list] of Object.entries(spots.items)) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(kind === "fence" && part === "metal" ? "thin" : part === "leaf" ? "tree" : part === "wood" && trees[kind] ? "bark" : part), new Float32Array(list), part !== "lamp")
-  return { benches, sounds }
+  const models = [1, 0.36, 0.13].map((q) => trees(q)), tall = { linden: 11.5, yew: 9.5, column: 13, spruce: 13.5, globe: 4.4, dome: 3.6 }, forest = new Forest(app)
+  for (const kind of Object.keys(models[0])) if (spots.items[kind]) forest.add(models.map((m) => m[kind]), (part) => mats.get(part === "leaf" ? "tree" : part === "wood" ? "bark" : part), spots.items[kind], tall[kind] || 2)
+  const kinds = { bench: kit.bench, stool: kit.stool, lamp: kit.lamp, "globe-lamp": kit.globe, bin: kit.bin, bollard: kit.bollard, fence: kit.fence, cafe: kit.cafe }
+  for (const [kind, list] of Object.entries(spots.items)) if (kinds[kind]) for (const [part, m] of Object.entries(kinds[kind])) addInstances(app, m, mats.get(kind === "fence" && part === "metal" ? "thin" : part), new Float32Array(list), part !== "lamp")
+  return { benches, sounds, forest }
 }
 function fail(e) { console.error(e); $("start").disabled = true; $("start").textContent = "Hru sa nepodarilo spustiť"; $("error").textContent = e.message || String(e); document.body.classList.remove("playing") }
 main().catch(fail)

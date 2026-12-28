@@ -368,11 +368,11 @@ void getEmission() {
     m.diffuseMap = this.tex.leaf
     m.opacityMap = this.tex.leaf
     m.opacityMapChannel = "a"
-    m.diffuseMapTiling = m.opacityMapTiling = new pc.Vec2(0.25, 1)
+    m.diffuseMapTiling = m.opacityMapTiling = new pc.Vec2(0.125, 1)
     m.alphaTest = 0.42
     m.alphaToCoverage = true
     m.cull = pc.CULLFACE_NONE
-    m.gloss = 0.32
+    m.gloss = 0.14
     m.twoSidedLighting = false
     // Light shines through leaves when they hang between the viewer and the sun.
     this.chunk(m, "lightDiffuseLambertPS", `

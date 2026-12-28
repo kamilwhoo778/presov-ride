@@ -36,7 +36,7 @@ export class View {
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5.7, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5.2, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -201,4 +201,36 @@ export function addInstances(app, mesh, material, matrices, shadows = true) {
   e.addComponent("render", { meshInstances: [mi], castShadows: shadows, receiveShadows: true })
   app.root.addChild(e)
   return e
+}
+
+// Plants stand in square plots. Each plot draws the model that suits its distance and drops out when it is off screen.
+export class Forest {
+  constructor(app, plot = 40, reach = [26, 85]) { Object.assign(this, { app, plot, reach, plots: [], wait: 0 }) }
+  // models: finest first, each { part: mesh }; list: matrices.
+  add(models, material, list, tall) {
+    const d = this.app.graphicsDevice, cells = new Map()
+    for (let i = 0; i < list.length; i += 16) { const k = Math.floor(list[i + 12] / this.plot) + "," + Math.floor(list[i + 14] / this.plot); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(...list.slice(i, i + 16)) }
+    const meshes = models.map((m) => Object.entries(m).filter(([, g]) => g.index.length).map(([part, g]) => [toMesh(d, g), material(part)]))
+    for (const m of cells.values()) {
+      const data = new Float32Array(m), n = m.length / 16, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]
+      for (let i = 0; i < m.length; i += 16) for (let j = 0; j < 3; j++) { const o = j === 1 ? [0, tall * 1.6] : [-tall * 0.6, tall * 0.6]; lo[j] = Math.min(lo[j], m[i + 12 + j] + o[0]); hi[j] = Math.max(hi[j], m[i + 12 + j] + o[1]) }
+      const box = new pc.BoundingBox(new pc.Vec3(...lo.map((v, j) => (v + hi[j]) / 2)), new pc.Vec3(...lo.map((v, j) => (hi[j] - v) / 2)))
+      const vb = new pc.VertexBuffer(d, pc.VertexFormat.getDefaultInstancingFormat(d), n, { data: data.buffer })
+      const levels = meshes.map((list, k) => {
+        const e = new pc.Entity("plants")
+        e.addComponent("render", { meshInstances: list.map(([mesh, mat]) => { const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb, true); return mi }), castShadows: true, receiveShadows: true })
+        e.render.customAabb = box
+        for (const mi of e.render.meshInstances) mi.setCustomAabb(box)
+        e.enabled = k === meshes.length - 1
+        this.app.root.addChild(e)
+        return e
+      })
+      this.plots.push({ x: box.center.x, z: box.center.z, r: Math.hypot(box.halfExtents.x, box.halfExtents.z), size: Math.max(0.8, Math.min(1.6, tall / 5)), levels })
+    }
+  }
+  update(eye, scale = 1) {
+    if (this.wait-- > 0) return
+    this.wait = 6
+    for (const p of this.plots) { const d = Math.max(0, Math.hypot(eye.x - p.x, eye.z - p.z) - p.r) / scale / p.size, k = d < this.reach[0] ? 0 : d < this.reach[1] ? 1 : 2; if (p.now !== k) { p.now = k; p.levels.forEach((e, i) => (e.enabled = i === k)) } }
+  }
 }

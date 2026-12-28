@@ -1,98 +1,14 @@
 // Street furniture, trees, wires, markings and monuments. Pure geometry: returns meshes and instance lists.
 import { Mesh, random } from "./geometry.js"
-import { onBank, inPark, raised, point, level, STEPS, FENCE, LENGTH, FLAT, BANK, BASIN } from "./terrain.js"
+import { onBank, inPark, raised, TERRACES, HEDGES, FENCE, BASIN } from "./terrain.js"
 import { fenceBay, figures } from "./park.js"
 
 const GREEN = [0.05, 0.13, 0.1], IRON = [0.07, 0.07, 0.08], STONE = [0.72, 0.66, 0.55]
 
-// ---- Trees: crossed twig cards whose normals point away from the crown, so the crown is lit as one soft volume.
-function card(m, p, size, n, cell, col, r, up, slim = 1) {
-  const a = r() * 6.283, tilt = (r() - 0.5) * 1.1
-  let u = [Math.cos(a), tilt * 0.4, Math.sin(a)], v = [-Math.sin(a) * tilt, 1, Math.cos(a) * tilt]
-  if (up) { const l = Math.hypot(up[0], up[1], up[2]); v = up.map((x) => x / l); u = [-Math.sin(a), 0, Math.cos(a)] }
-  const P = (s, t) => [p[0] + (u[0] * s * slim + v[0] * t) * size, p[1] + (u[1] * s * slim + v[1] * t) * size, p[2] + (u[2] * s * slim + v[2] * t) * size]
-  const i = m.vertex(P(-0.5, -0.5), n, cell + 0.01, 0.01, col)
-  m.vertex(P(0.5, -0.5), n, cell + 0.99, 0.01, col); m.vertex(P(0.5, 0.5), n, cell + 0.99, 0.99, col); m.vertex(P(-0.5, 0.5), n, cell + 0.01, 0.99, col)
-  m.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
-}
-function crown(m, r, c, rad, count, size, tint, cell = -1, slim = 1) {
-  for (let i = 0; i < count; i++) {
-    const y = 1 - (2 * (i + 0.5)) / count, a = i * 2.39996 + r() * 0.5, s = Math.sqrt(1 - y * y), k = 0.62 + 0.38 * Math.sqrt(r())
-    const d = [Math.cos(a) * s, y, Math.sin(a) * s], p = d.map((v, j) => c[j] + v * rad[j] * k)
-    const shade = (0.42 + 0.58 * ((k - 0.62) / 0.38)) * (0.72 + 0.28 * (y * 0.5 + 0.5)) * (0.86 + r() * 0.28)
-    const n = [d[0], d[1] * 0.9 + 0.25, d[2]], l = Math.hypot(...n)
-    card(m, p, size * (0.8 + r() * 0.5), n.map((v) => v / l), cell < 0 ? i % 2 : cell, tint.map((v) => v * shade), r, slim < 1 ? [d[0] + (r() - 0.5) * 0.9, 0.35 + d[1] * 0.6 + (r() - 0.5) * 0.7, d[2] + (r() - 0.5) * 0.9] : undefined, slim)
-  }
-}
-export function trees() {
-  const bark = [0.62, 0.52, 0.44], out = {}
-  { // Globe maple: small round head on a straight stem, the tree of the promenade.
-    const r = random(3), leaf = new Mesh(), wood = new Mesh()
-    wood.bar([0, -0.1, 0], [0.02, 2.3, 0], 0.1, 0.075, 8, bark)
-    for (let i = 0; i < 6; i++) { const a = i * 1.05; wood.bar([0.02, 2.2, 0], [Math.cos(a) * 0.85, 3.0 + r() * 0.5, Math.sin(a) * 0.85], 0.045, 0.015, 5, bark) }
-    crown(leaf, r, [0, 3.15, 0], [1.55, 1.15, 1.55], 190, 0.85, [0.72, 0.8, 0.5])
-    out.globe = { leaf, wood }
-  }
-  { // Linden: tall street and park tree with several overlapping masses.
-    const r = random(11), leaf = new Mesh(), wood = new Mesh()
-    wood.bar([0, -0.2, 0], [0.1, 3.4, 0.05], 0.24, 0.17, 10, bark)
-    for (const [x, y, z, a, n] of [[0, 7.6, 0, 2.7, 210], [1.7, 6, 0.8, 2.0, 120], [-1.6, 5.9, 1, 2.0, 120], [0.2, 5.7, -1.8, 2.1, 120], [0.3, 9.6, 0.1, 1.7, 90]]) {
-      wood.bar([0.1, 3.2, 0.05], [x * 0.8, y - 0.4, z * 0.8], 0.13, 0.03, 6, bark)
-      crown(leaf, r, [x, y, z], [a, a * 0.85, a], n, 1.45, [0.8, 0.84, 0.5])
-    }
-    out.linden = { leaf, wood }
-  }
-  { // Old yew: broad dark cone. Column: slim fastigiate tree. Dome: clipped bush.
-    const r = random(31), inner = [0.1, 0.15, 0.07]
-    const make = (name, blobs, cell, size, tint, core, trunk, slim = 1) => {
-      const leaf = new Mesh(), wood = new Mesh()
-      if (trunk) wood.bar([0, -0.2, 0], [0, trunk[1], 0], trunk[0], trunk[0] * 0.5, 9, bark)
-      if (core) wood.lathe(0, 0, 0, core, 12, inner)
-      for (const [x, y, z, a, b, n] of blobs) {
-        if (slim < 1) crown(leaf, r, [x * 0.86, y - 0.1, z * 0.86], [a * 0.8, b * 0.85, a * 0.8], Math.round(n * 0.55), size * 1.25, tint.map((v) => v * 0.5), cell)
-        crown(leaf, r, [x, y, z], [a, b, a], n, size, tint, cell, slim)
-      }
-      out[name] = { leaf, wood }
-    }
-    const yew = []; for (let k = 0; k < 11; k++) { const t = k / 11, R = 4.6 * Math.pow(1 - t, 0.75), n = k ? Math.max(1, Math.round(6 * (1 - t))) : 6; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + k * 0.7; yew.push([Math.cos(a) * R * 0.62, 1.1 + t * 7.4, Math.sin(a) * R * 0.62, 0.9 + R * 0.42, 1.0, 84]) } }
-    make("yew", yew, 3, 0.85, [0.6, 0.74, 0.46], [[1.5, 1.2], [1.4, 2.5], [0.8, 5], [0.1, 7]], [0.35, 2], 0.6)
-    make("column", Array.from({ length: 13 }, (_, k) => [0, 1.6 + k * 0.92, 0, 1.25 * Math.pow(Math.sin(((k + 1.4) / 15) * Math.PI), 0.6), 0.95, 60]), 0, 0.72, [0.66, 0.74, 0.42], [[0.5, 1], [0.75, 5], [0.4, 11], [0, 12.8]], [0.16, 3])
-    make("dome", [[0, 1.05, 0, 1.75, 1.25, 900], [0, 0.55, 0, 1.8, 0.6, 320]], 3, 0.46, [0.72, 0.9, 0.52], [[1.2, 0], [1.3, 0.7], [1.0, 1.4], [0.4, 1.8], [0, 1.85]], null, 0.75)
-  }
-  { // Spruce: whorls of drooping boughs.
-    const r = random(23), leaf = new Mesh(), wood = new Mesh(), H = 13
-    wood.bar([0, -0.2, 0], [0, H * 0.95, 0], 0.2, 0.02, 8, bark)
-    for (let k = 0; k < 34; k++) {
-      const t = k / 34, y = 0.7 + (H - 0.9) * t, R = 2.9 * Math.pow(1 - t, 0.8) + 0.2, n = Math.max(4, Math.round(4 + R * 3.6))
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 6.283 + k * 1.3 + r() * 0.4, c = Math.cos(a), s = Math.sin(a), q = R * (0.8 + r() * 0.35)
-        for (let f = q; f > 0.15; f -= 0.62) {
-          const edge = f / R, dark = (0.45 + 0.55 * edge) * (0.75 + r() * 0.35), l = 1.0 + r() * 0.35
-          const at = [c * f, y - f * 0.3 + Math.max(0, edge - 0.7) * 0.4, s * f], z = Math.min(l, 0.5 + R * 0.6), n = [c * 0.8, 0.6, s * 0.8], tint = [0.62 * dark, 0.86 * dark, 0.86 * dark]
-          card(leaf, at, z * 1.2, n, 3, tint, r, [c + (r() - 0.5) * 0.7, -0.15 + r() * 0.3, s + (r() - 0.5) * 0.7], 0.55)
-          // Hanging twigs, facing outwards, close the gaps between the whorls.
-          card(leaf, [at[0], at[1] - 0.22, at[2]], z * 0.95, n, 3, tint.map((v) => v * 0.85), () => a / 6.283 + 0.02 * r(), [c * 0.55 + (r() - 0.5) * 0.5, -0.85, s * 0.55 + (r() - 0.5) * 0.5], 0.7)
-        }
-      }
-    }
-    out.spruce = { leaf, wood }
-  }
-  { // Low juniper and flowers.
-    const r = random(31), leaf = new Mesh()
-    for (let i = 0; i < 80; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 1.1, d = [Math.cos(a) * q, 0.12 + (1.25 - q) * 0.42, Math.sin(a) * q]; card(leaf, d, 0.5, [d[0] * 0.5, 0.85, d[2] * 0.5], 3, [0.5, 0.62, 0.46].map((v) => v * (0.7 + r() * 0.3)), r, [Math.cos(a), 0.35, Math.sin(a)]) }
-    out.juniper = { leaf }
-    const cone = new Mesh(), pot = new Mesh()
-    pot.lathe(0, 0, 0, [[0.34, 0], [0.42, 0.42], [0.46, 0.44], [0.46, 0.5], [0, 0.5]], 14, [0.33, 0.3, 0.27])
-    for (let i = 0; i < 130; i++) { const t = i / 130, y = 0.45 + t * 1.35, R = 0.52 * Math.pow(1 - t, 0.55) + 0.06, a = i * 2.4, pink = r() < 0.16 ? [0.3, 0.55, 0.25] : [1, 0.16 + r() * 0.25, 0.5 + r() * 0.2]; card(cone, [Math.cos(a) * R, y, Math.sin(a) * R], 0.4, [Math.cos(a) * 0.9, 0.42, Math.sin(a) * 0.9], pink[0] < 0.5 ? i % 2 : 2, pink, r) }
-    out.flowers = { leaf: cone, stone: pot }
-  }
-  return out
-}
-
 // ---- Furniture
 export function furniture() {
   // Slatted bench on cast-iron sides, and the same without a back.
-  const bench = { wood: new Mesh(), metal: new Mesh() }, stool = { wood: new Mesh(), metal: new Mesh() }, slat = [0.4, 0.21, 0.11]
+  const bench = { wood: new Mesh(), metal: new Mesh() }, stool = { wood: new Mesh(), metal: new Mesh() }, slat = [0.35, 0.22, 0.13]
   const seat = [[-0.2, 0.425], [-0.115, 0.432], [-0.03, 0.44], [0.055, 0.448], [0.14, 0.455], [0.22, 0.45]], back = [[-0.262, 0.56], [-0.29, 0.67], [-0.32, 0.78], [-0.352, 0.89]]
   for (const [i, [z, y]] of seat.entries()) for (const b of [bench, stool]) b.wood.slat([-0.92, y, z], [0.92, y, z], [0, 0.034 + (i === 5 ? 0.004 : 0), 0], [0, 0, 0.068], slat.map((v) => v * (0.92 + 0.05 * ((i * 7) % 4))))
   for (const [i, [z, y]] of back.entries()) bench.wood.slat([-0.92, y, z], [0.92, y, z], [0, 0.088, -0.026], [0, 0.007, 0.028], slat.map((v) => v * (0.94 + 0.05 * ((i * 5) % 3))))
@@ -151,19 +67,23 @@ const ROUND = [[96, 87], [100, 95], [102.6, 106], [105, 113], [108, 121.5], [110
   [151.7, 217], [160.3, 234], [165.2, 249], [171.3, 255], [174.2, 263.8], [180.4, 274.8], [182.3, 278.5], [214.2, 339.7], [219, 347], [222.7, 358], [226.4, 365.4], [233.8, 374], [242.3, 387.5], [246, 396], [251, 403], [159, 276], [164, 282], [230.8, 400.4], [235, 407], [246, 429]]
 export function place(city, world) {
   const items = {}, add = (kind, x, z, yaw = 0, s = 1, radius = 0, sy = s) => { (items[kind] ||= []).push(...matrix(x, raised(x, z), z, yaw, s, sy)); if (radius) world.addCircle(x, z, radius) }
-  const clear = (x, z, r) => world.height(x, z) >= 0 && !onBank(x, z) && world.free(x, z, r), r = random(77), taken = []
-  const put = (kind, x, z, yaw, s, radius, need = 0.6, gap = 1.5) => { if (!clear(x, z, need) || near([x, z], taken, gap)) return false; taken.push([x, z]); add(kind, x, z, yaw, s, radius); return true }
+  const clear = (x, z, r, planting) => world.height(x, z) >= 0 && !onBank(x, z, planting) && world.free(x, z, r), r = random(77), taken = []
+  const put = (kind, x, z, yaw, s, radius, need = 0.6, gap = 1.5) => { if (!clear(x, z, need, kind === "globe" || kind === "lamp" || kind === "linden") || near([x, z], taken, gap)) return false; taken.push([x, z]); add(kind, x, z, yaw, s, radius); return true }
   // The fountain park: every tree and clipped bush seen on the aerial photograph.
   for (const [kind, x, z, s, sy, radius] of [["yew", 70.4, 105, 1.08, 1.05, 0.7], ["column", 42.3, 93.6, 1, 1, 0.5], ["linden", 67.6, 79.6, 0.85, 0.9, 0.3], ["dome", 54.4, 91.0, 0.95, 1.15, 1.7], ["dome", 59.2, 87.4, 0.9, 1.05, 1.6], ["dome", 45.4, 99.8, 0.65, 0.6, 1.1], ["yew", 74.6, 135.3, 0.62, 0.72, 0.5], ["dome", 88, 135.2, 1.25, 1.3, 2.2], ["dome", 81.4, 142.2, 1.3, 1.45, 2.3], ["linden", 91.4, 143.2, 0.8, 0.72, 0.3], ["linden", 84.6, 147.4, 0.62, 0.55, 0.3], ["spruce", 60.7, 106.4, 0.24, 0.24, 0.3], ["spruce", 80.9, 101.6, 0.2, 0.22, 0.3], ["dome", 80.6, 123.4, 0.42, 0.5, 0.7], ["dome", 69, 126.6, 0.4, 0.42, 0.7], ["dome", 85.4, 128.3, 0.45, 0.5, 0.8]]) { taken.push([x, z]); add(kind, x, z, r() * 6, s, radius, sy) }
   // Low shrubs between the fence and the outer paths.
   for (const [a, b, o] of [[[42.6, 102.4], [73.8, 148.4], 0], [[77, 90.5], [100.6, 146], 0]]) along([a, b], 1.7, (x, z) => { const q = Math.sin(x * 0.9 + z * 0.4) + Math.sin(z * 0.31); if (q > -0.25) add("juniper", x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7, r() * 6, 0.75 + r() * 0.35, 0, 0.75 + r() * 0.45) })
   for (const line of FENCE) along(line, 1.9, (x, z, dx, dz) => { add("fence", x, z, Math.atan2(-dz, dx)); for (const k of [-0.7, -0.35, 0, 0.35, 0.7]) world.addCircle(x + dx * k, z + dz * k, 0.17) })
   // Juniper on the bank below the raised houses.
-  for (let s = 1; s < LENGTH; s += 0.95) if (level(s) > 0.25) for (const d of [FLAT + 0.75, FLAT + 1.75, BANK - 0.55]) if (!STEPS.some((q) => Math.abs(s - q.s) < q.w + 0.9)) { const [x, z] = point(s + (r() - 0.5) * 0.4, d); if (r() > 0.1) add("juniper", x, z, r() * 6, 0.85 + r() * 0.35, 0, 0.62 + r() * 0.3) }
-  for (const q of STEPS) for (const o of [-1, 1]) for (const d of [FLAT, FLAT + 1.6, BANK]) { const [x, z] = point(q.s + o * q.w, d); world.addCircle(x, z, 0.2) }
+  for (const t of TERRACES) for (let s = 1; s < t.length; s += t.planted ? 1.15 : 0.95) {
+    const b = t.bank(s); if (t.level(s) < 0.25 || t.open(s, 0.9)) continue
+    for (const d of t.planted ? [t.flat + 0.8, (t.flat + b) / 2 - 0.6, (t.flat + b) / 2 + 0.8, b - 0.7] : [t.flat + 0.75, t.flat + 1.75, b - 0.55]) { const [x, z] = t.point(s + (r() - 0.5) * 0.4, d + (r() - 0.5) * 0.3); if (r() > 0.1) add("juniper", x, z, r() * 6, 0.85 + r() * 0.35, 0, 0.62 + r() * 0.3) }
+  }
+  for (const line of HEDGES) along(line, 0.72, (x, z, dx, dz) => { for (const o of [-0.45, 0.45]) add("hedge", x - dz * o, z + dx * o, Math.atan2(dx, dz) + (r() - 0.5) * 0.3, 0.95 + r() * 0.12, 0.35) })
+  for (const t of TERRACES) for (const q of t.steps) for (const o of [-1, 1]) for (const d of [t.flat, t.flat + 1.6, t.bank(q.s)]) { const [x, z] = t.point(q.s + o * q.w, d); world.addCircle(x, z, 0.2) }
   // Surveyed trees: conifers where the map says needle-leaved, small round maples along the western pavement, lindens elsewhere.
   for (const [x, z, needle] of city.trees) {
-    if (inPark(x, z) || onBank(x, z)) continue
+    if (inPark(x, z) || onBank(x, z, true)) continue
     const s = 0.88 + r() * 0.28
     taken.push([x, z])
     if (needle) add("spruce", x, z, r() * 6, x < 60 && x > 50 && z < 60 ? 1.12 : 0.5 + r() * 0.35, 0.3)
@@ -195,7 +115,9 @@ export function place(city, world) {
   for (const [x, z] of ROUND) put("globe", x, z, r() * 6, 0.92 + r() * 0.3, 0.16, 0.25, 2.2)
   const walk = city.axis.filter((l) => l.length > 9)
   for (const l of walk) along(l, 24, (x, z, dx, dz) => { for (const o of [5.2, -5.2]) if (put("globe-lamp", x - dz * o, z + dx * o, 0, 1, 0.12, 0.8, 3)) break })
-  for (const [x, z, yaw, bare] of city.benches) if (world.height(x, z) >= 0 && !onBank(x, z) && !world.contact(x, z, 0.35)) { add(bare ? "stool" : "bench", x, z, yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, 0.28); taken.push([x, z]) }
+  // A bench mapped on the edge of the bank stands on the pavement with its back to the plants.
+  const seats = city.benches.map(([x, z, yaw, bare]) => { const t = TERRACES[1], q = t.locate(x, z); if (!q || q.d < t.flat - 1.2 || q.d > t.bank(q.s) || t.level(q.s) < 0.1) return [x, z, yaw, bare]; const a = t.point(q.s, t.flat - 0.6), b = t.point(q.s, 0); return [...a, Math.atan2(b[0] - a[0], b[1] - a[1]), bare] })
+  for (const [x, z, yaw, bare] of seats) if (world.height(x, z) >= 0 && !onBank(x, z) && !world.contact(x, z, 0.35)) { add(bare ? "stool" : "bench", x, z, yaw); for (const k of [-0.6, 0, 0.6]) world.addCircle(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, 0.28); taken.push([x, z]) }
   for (const [x, z] of city.bins) add("bin", x, z, 0, 1, 0.22)
   for (const [x, z] of city.bollards) add("bollard", x, z, 0, 1, 0.1)
   // Flower towers around the church and the town hall.

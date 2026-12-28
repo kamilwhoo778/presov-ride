@@ -1,6 +1,6 @@
 // Neptune's fountain, the paths and lawns around it, and the bank in front of the raised houses.
 import { triangulate } from "./geometry.js"
-import { BASIN, PARK, PATHS, FENCE, STEPS, LENGTH, FLAT, BANK, level, point } from "./terrain.js"
+import { BASIN, PARK, PATHS, FENCE, TERRACES } from "./terrain.js"
 const { cos, sin, hypot, PI, max, min } = Math
 
 const local = (x, y, z) => { const c = cos(BASIN.yaw), s = sin(BASIN.yaw); return [BASIN.x + x * c + z * s, y, BASIN.z - x * s + z * c] }
@@ -69,20 +69,22 @@ function lawns(out) {
   // Concrete base of the fence.
   for (const line of FENCE) for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]), o = [(-(b[1] - a[1]) / l) * 0.16, ((b[0] - a[0]) / l) * 0.16], c = [0.62, 0.6, 0.56], q = (p, s, y) => [p[0] + o[0] * s, y, p[1] + o[1] * s], k = out.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).get("stone"); k.quad(q(a, 1, 0.24), q(b, 1, 0.24), q(b, -1, 0.24), q(a, -1, 0.24), c); for (const s of [1, -1]) s > 0 ? k.quad(q(a, s, 0), q(b, s, 0), q(b, s, 0.24), q(a, s, 0.24), c) : k.quad(q(b, s, 0), q(a, s, 0), q(a, s, 0.24), q(b, s, 0.24), c) }
 }
-function terrace(out) {
-  const across = [-14, -7, -1, 0, 2.8, 5.6, FLAT, FLAT + 1.6, BANK], y = (s, d) => { const h = level(s); return 0.03 + (d < 0 ? h * (1 + d / 14) : d <= FLAT ? h : (h * (BANK - d)) / (BANK - FLAT)) }
+function terrace(out, T_) {
+  const FLAT = T_.flat, STEPS = T_.steps, LENGTH = T_.length, level = (s) => T_.level(s), point = (s, d) => T_.point(s, d)
+  const y = (s, d) => 0.03 + (d < T_.bank(s) - 1e-6 ? T_.height(s, d) : 0)
   for (let s = 0; s < LENGTH - 0.01; s += 1) {
-    const e = min(LENGTH, s + 1), steps = STEPS.some((q) => s + 1 > q.s - q.w && s < q.s + q.w)
+    const e = min(LENGTH, s + 1), BANK = T_.bank(s + 0.5), across = [-14, -7, -1, 0, FLAT / 3, (FLAT * 2) / 3, FLAT, (FLAT + BANK) / 2, BANK], gate = T_.gates.some((q) => s + 1 > q.s - q.w && s < q.s + q.w), steps = STEPS.some((q) => s + 1 > q.s - q.w && s < q.s + q.w)
     if (level(s) < 0.02 && level(e) < 0.02) continue
     for (let i = 0; i < across.length - 1; i++) {
-      const [d0, d1] = [across[i], across[i + 1]], P = (a, b) => { const q = point(a, b); return [q[0], y(a, b), q[1]] }, c = [P(s, d0), P(e, d0), P(e, d1), P(s, d1)], bank = d0 >= FLAT
-      if (bank && steps) continue
+      const [d0, d1] = [across[i], across[i + 1]], P = (a, b) => { const q = point(a, b); return [q[0], y(a, b), q[1]] }, c = [P(s, d0), P(e, d0), P(e, d1), P(s, d1)], slope = d0 >= FLAT, bank = slope && !gate
+      if (slope && steps) continue
       const m = out.at(c[0][0], c[0][2]).get(bank ? "grass" : "slabs"), col = bank ? [0.8, 0.8, 0.8] : [1, 1, 1]
-      m.quad(c[0], c[1], c[2], c[3], col, c.map((q) => [q[0], -q[2]]), bank ? undefined : [0, 1, 0])
+      m.quad(c[0], c[1], c[2], c[3], col, c.map((q) => [q[0], -q[2]]), slope ? undefined : [0, 1, 0])
     }
-    for (const [d, w, h] of [[FLAT - 0.1, 0.24, 0.12], [BANK - 0.05, 0.2, 0.16]]) if (!steps) { const A = point(s, d), B = point(e, d), C = point(e, d + w), D = point(s, d + w), y0 = y(s, d) - 0.05, y1 = y(e, d) - 0.05, m = out.get("stone"), col = [0.62, 0.6, 0.56], v = (p, q) => [p[0], q, p[1]]; m.quad(v(A, y0 + h), v(B, y1 + h), v(C, y1 + h), v(D, y0 + h), col); m.quad(v(C, y1 - 0.15), v(D, y0 - 0.15), v(D, y0 + h), v(C, y1 + h), col); m.quad(v(A, y0), v(B, y1), v(B, y1 + h), v(A, y0 + h), col) }
+    for (const [d, w, h] of [[FLAT - 0.1, 0.24, 0.12], [BANK - 0.05, 0.2, 0.16]]) if (!steps && !(gate && d < BANK - 0.1)) { const A = point(s, d), B = point(e, d), C = point(e, d + w), D = point(s, d + w), y0 = y(s, d) - 0.05, y1 = y(e, d) - 0.05, m = out.get("stone"), col = [0.62, 0.6, 0.56], v = (p, q) => [p[0], q, p[1]]; m.quad(v(A, y0 + h), v(B, y1 + h), v(C, y1 + h), v(D, y0 + h), col); m.quad(v(C, y1 - 0.15), v(D, y0 - 0.15), v(D, y0 + h), v(C, y1 + h), col); m.quad(v(A, y0), v(B, y1), v(B, y1 + h), v(A, y0 + h), col) }
   }
   for (const { s, w } of STEPS) {
+    const BANK = T_.bank(s)
     const H = level(s), n = Math.max(2, Math.round(H / 0.15)), run = (BANK - FLAT) / n, m = out.at(...point(s, 10)).get("stone"), col = [0.72, 0.7, 0.66], v = (a, d, h) => { const p = point(a, d); return [p[0], h, p[1]] }
     const a = s - w + 0.15, b = s + w - 0.15
     for (let k = 0; k < n; k++) { const h = H * (1 - (k + 0.5) / n) + 0.03, d0 = FLAT + k * run, d1 = d0 + run + 0.03; m.quad(v(a, d0, h), v(b, d0, h), v(b, d1, h), v(a, d1, h), col); m.quad(v(b, d1, h - H / n), v(a, d1, h - H / n), v(a, d1, h), v(b, d1, h), col.map((q) => q * 0.8)) }
@@ -95,7 +97,7 @@ function terrace(out) {
     }
   }
 }
-export function park(out, world, sculpture) { fountain(out, world, sculpture); lawns(out); terrace(out) }
+export function park(out, world, sculpture) { fountain(out, world, sculpture); lawns(out); for (const t of TERRACES) terrace(out, t) }
 // One fence bay, 1.9 m: hoops with rings between two rails.
 export function fenceBay(m) {
   const c = [0.045, 0.05, 0.055], b = (x0, y0, x1, y1, r = 0.011) => m.bar([x0, y0, 0], [x1, y1, 0], r, r, 4, c)
