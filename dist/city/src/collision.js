@@ -9,11 +9,14 @@ export class World {
   constructor(city) {
     this.grid = new Map()
     this.movers = []
+    this.rooms = []
+    this.level = 0      // floor of whoever is being moved right now
+    this.closed = false // doors stay shut for bicycles
     this.polygons = new Map()
     this.bounds = city.bounds || []
     for (const b of city.buildings || []) {
       if (b.pass) continue
-      this.addRing(b.r)
+      this.addRing(b.r, b)
       const xs = b.r.map((p) => p[0]), zs = b.r.map((p) => p[1])
       this.cells(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (k) => {
         if (!this.polygons.has(k)) this.polygons.set(k, [])
@@ -35,9 +38,9 @@ export class World {
     if (!this.grid.has(k)) this.grid.set(k, [])
     this.grid.get(k).push(item)
   }
-  addRing(ring) {
+  addRing(ring, own) {
     for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length], s = { ax: a[0], az: a[1], bx: b[0], bz: b[1], r: 0 }
+      const a = ring[i], b = ring[(i + 1) % ring.length], s = { ax: a[0], az: a[1], bx: b[0], bz: b[1], r: 0, own }
       this.cells(Math.min(a[0], b[0]) - 1, Math.min(a[1], b[1]) - 1, Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1, (k) => this.put(k, s))
     }
   }
@@ -45,15 +48,30 @@ export class World {
     const s = { ax: x, az: z, bx: x, bz: z, r }
     this.cells(x - r - 1, z - r - 1, x + r + 1, z + r + 1, (k) => this.put(k, s))
   }
+  // Opens a building: its outline gives way to the edges of the floor inside.
+  addRoom(room, b) {
+    b.room = room; room.house = b; this.rooms.push(room)
+    const shut = new Map(), file = (map, s) => this.cells(Math.min(s.ax, s.bx) - s.r - 1, Math.min(s.az, s.bz) - s.r - 1, Math.max(s.ax, s.bx) + s.r + 1, Math.max(s.az, s.bz) + s.r + 1, (k) => { if (!map.has(k)) map.set(k, []); map.get(k).push(s) })
+    for (const [k, list] of this.grid) { const own = list.filter((s) => s.own === b); if (own.length) { shut.set(k, own); this.grid.set(k, list.filter((s) => s.own !== b)) } }
+    room.shut = shut
+    room.walls = room.floors.map((f, level) => { const map = new Map(); for (const [a, q] of room.edges(level)) file(map, { ax: a[0], az: a[1], bx: q[0], bz: q[1], r: 0 }); for (const [x, z, r] of f.posts || []) file(map, { ax: x, az: z, bx: x, bz: z, r }); return map })
+    return room
+  }
+  roomAt(x, z, level = this.level) { for (const r of this.rooms) if (r.has(x, z, level)) return r; return null }
+  // Which floor somebody is on after a step: stairs and escalators change it halfway.
+  track(x, z, level) { for (const r of this.rooms) { const q = r.near(x, z) && r.ramp(x, z, level); if (q && q.r.from !== q.r.to) return q.s > q.r.l / 2 ? q.r.to : q.r.from } return level }
   // Deepest contact with a disc of radius r: distance and outward direction.
   contact(x, z, r) {
     let best = null
-    for (const s of this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) {
+    const cell = key(Math.floor(x / CELL), Math.floor(z / CELL)), look = (list) => { for (const s of list || []) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, l = dx * dx + dz * dz
       const t = l ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l)) : 0
       const ex = x - s.ax - dx * t, ez = z - s.az - dz * t, d = Math.hypot(ex, ez), depth = r + s.r - d
       if (depth > 1e-6 && (!best || depth > best.depth)) best = { depth, x: d ? ex / d : 1, z: d ? ez / d : 0 }
-    }
+    } }
+    if (!this.level) look(this.grid.get(cell))
+    for (const m of this.rooms) if (m.near(x, z, 1)) look((this.closed ? m.shut : m.walls[this.level])?.get(cell))
+    if (this.level) return best
     // Vehicles: boxes that move, given by centre, heading and half sizes.
     for (const m of this.movers) {
       const dx = x - m.x, dz = z - m.z, a = dx * m.s + dz * m.c, b = dx * m.c - dz * m.s, da = m.l + r - Math.abs(a), db = m.w + r - Math.abs(b)
@@ -64,7 +82,8 @@ export class World {
     return best
   }
   insideBuilding(x, z) {
-    for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z)) return b
+    if (this.level) return this.roomAt(x, z) ? null : this.rooms[0]?.house || null
+    for (const b of this.polygons.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []) if (inside(b.r, x, z) && (this.closed || !b.room?.has(x, z, 0))) return b
     return null
   }
   inBounds(x, z) { return !this.bounds.length || this.bounds.some((b) => inside(b.r, x, z) && !b.h?.some((h) => inside(h, x, z))) }
@@ -102,10 +121,12 @@ export class World {
   }
   // Distance to the first wall along a direction, for the camera.
   ray(x, z, dx, dz, max) {
-    for (let t = 0; t <= max; t += 0.2) if (this.insideBuilding(x + dx * t, z + dz * t) ) return Math.max(0, t - 0.2)
+    const room = this.rooms.find((r) => r.near(x, z) && r.view(x, z, this.level))
+    for (let t = 0; t <= max; t += 0.2) { const px = x + dx * t, pz = z + dz * t; if (room ? !room.view(px, pz, this.level) && (this.level || this.insideBuilding(px, pz)) : this.insideBuilding(px, pz)) return Math.max(0, t - 0.2) }
     return max
   }
   height(x, z) {
+    if (!this.closed) for (const r of this.rooms) if (r.view(x, z, this.level)) return r.height(x, z, this.level)
     for (const p of this.road)
       if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inside(p.r, x, z) && !p.h.some((h) => inside(h, x, z))) return -0.12
     return raised(x, z)

@@ -19,6 +19,10 @@ import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
 import { LITE, mode, watchdog } from "./device.js"
+import { Sight } from "./sight.js"
+import { bounce } from "./bounce.js"
+import { SUN } from "./sun.js"
+import { stops, stopBoards } from "./stops.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
@@ -36,6 +40,8 @@ async function main() {
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
   const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, world, sculpture })
   mats.signs(atlas.canvas)
+  const sight = (app.sight = new Sight(city)); sight.camera = view.camera.camera.camera
+  const town = bounce(city); mats.town(town); let shine = 1
   addCollector(app, mesh, mats)
   const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
@@ -129,6 +135,7 @@ async function main() {
       if (input.pressed("KeyB")) { if (hero.riding) { sound.bell(); crowd.bell(hero) } else { avatar.rig.gesture("wave", { mask: "right" }); crowd.wave(hero) } }
       if (talk) { for (let i = 0; i < 4; i++) if (input.pressed(`Digit${i + 1}`) || input.pressed(`Numpad${i + 1}`)) talk?.choose(i); if (input.pressed("KeyT")) setTimeout(() => $("words").focus()) }
       if (input.pressed("KeyM")) setSound(sound.muted)
+      if (input.pressed("KeyN")) setMusic(!sound.music)
     }
     let subject, body
     const go = Math.hypot(ax, ay) > 0.3
@@ -202,11 +209,13 @@ async function main() {
     crowd.eye = ear; transit.update(dt, hero, crowd.list)
     crowd.update(dt, hero, talk?.p)
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
-    sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near)
+    sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near, hero.room?.id)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
     const face = talk && view.camera.getPosition().distance(talk.p.avatar.bones["Bip01 Head"].getPosition())
     spots.forest.update(view.camera.getPosition(), view.level === "safe" ? 0.3 : view.level === "low" ? 0.5 : 1)
-    view.shoot(dt, (eye.first && !talk) || hero.aboard ? null : subject, face || 0)
+    sight.update(view.camera.getPosition())
+    shine += ((hero.room ? 0.6 : town.sunlit(hero.x, hero.z)) - shine) * (1 - Math.exp(-dt * 1.5))
+    view.adapt(dt, { room: hero.room?.eye ?? 1, sunlit: shine, towards: hero.room ? 0 : Math.max(0, ear.f[0] * SUN[0] + ear.f[1] * SUN[1] + ear.f[2] * SUN[2]) ** 2 });  view.shoot(dt, face || 0)
     if (playing && !params.has("lab")) view.pace(dt)
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) ui.prompt("E", act?.label && !hero.boarding && !hero.alight ? act.label : "", hero.riding)
@@ -215,12 +224,14 @@ async function main() {
     input.flush()
   }
   const setSound = (on) => { sound.muted = !on; store.set("sound", on ? "1" : "0"); $("sound").checked = on }
-  const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
+  const setMusic = (on) => { sound.music = on; store.set("music", on ? "1" : "0"); $("music").checked = on }
+  const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); if (store.get("music") === "0") setMusic(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   $("start").addEventListener("click", begin)
   addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin(); if (e.code === "Escape") $("menu").classList.toggle("on") })
   $("gear").addEventListener("click", () => $("menu").classList.toggle("on")); $("close").addEventListener("click", () => $("menu").classList.remove("on"))
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
+  $("music").addEventListener("change", (e) => setMusic(e.target.checked))
   $("quality").value = view.level; $("quality").addEventListener("change", (e) => { store.set("quality", e.target.value); view.setLevel(e.target.value) })
   addEventListener("resize", () => view.resize())
   // Phones take the graphics card away from pages in the background: start again when the player is back.
@@ -234,17 +245,19 @@ async function main() {
   app.on("update", (dt) => { if (!frozen) frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
-  window.game = { transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
-  window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
+  window.game = { sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
+  window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); sight.update(view.camera.getPosition(), true); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
 function furnish(app, city, world, mats, bust) {
   const c = new Collector(4096), spots = props.place(city, world), kit = props.furniture(), one = () => new Float32Array(props.matrix(0, 0, 0))
   props.monuments(c, world, bust)
+  const boards = stopBoards(city.platforms, LITE ? 0.5 : 1), waits = stops(c, city.platforms, boards.faces, world); mats.printed("board", boards.canvas)
   addCollector(app, c, mats)
   const shed = city.trees.filter((t) => !t[2]).map((t) => [t[0], t[1], 3.2, 22]).concat([[60, 100, 30, 420], [10, 60, 25, 260]])
   for (const [mat, m] of [["paint", props.markings(city)], ["thin", spots.wires], ["cloth", props.fallen(shed)]]) addInstances(app, m, mats.get(mat), one(), false)
   const benches = []; for (let i = 0; i < (spots.items.bench || []).length; i += 16) { const m = spots.items.bench; benches.push({ x: m[i + 12], y: m[i + 13], z: m[i + 14], yaw: Math.atan2(m[i + 8], m[i + 10]) }) }
+  benches.push(...waits)
   const pick = (k) => city.trees.filter((t, i) => i % 7 === k && t[0] > -60 && t[0] < 160 && t[1] > -200 && t[1] < 300).slice(0, 4)
   const sounds = {
     fountain: [[BASIN.x, 1.2, BASIN.z, 1.5, 4.5]], birds: pick(1).map(([x, z]) => [x, 6, z, 1, 9]), coo: [[31, 17, 44, 0.9, 10], [18, 14, 122, 0.8, 8]],

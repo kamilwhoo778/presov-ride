@@ -23,6 +23,7 @@ export class Avatar {
     this.entity.name = name
     this.meshes = this.entity.findComponents("render").flatMap((r) => r.meshInstances)
     for (const mi of this.meshes) { const part = mi.material.name; mi.part = part; mi.material = mats[part] || mats.body }
+    this.sights = cast.app.sight && this.meshes.map((mi) => cast.app.sight.watch(mi, { still: false, shade: 1 }))
     this.bones = {}
     const offsets = {}, parents = {}
     const visit = (e, parent) => {
@@ -48,6 +49,8 @@ export class Avatar {
     cast.app.root.addChild(this.entity)
   }
   show(on) { if (this.entity.enabled !== on) this.entity.enabled = on }
+  // Behind houses nothing of a person is drawn; their shadow stays.
+  cover(on) { if (this.sights) for (const s of this.sights) s.hidden = on }
   shadows(on) { for (const m of this.meshes) m.castShadow = on }
   hideHead(on) { for (const m of this.meshes) if (m.part !== "body") m.visible = !on }
   morph(name, v) { for (const m of this.morphs) { try { m.setWeight(name, v) } catch { /* this face has no such shape */ } } }

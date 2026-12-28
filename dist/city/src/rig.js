@@ -240,10 +240,12 @@ export class Rig {
     const L = this.last, accel = dt ? clamp((body.speed - (L.v ?? body.speed)) / dt, -8, 8) : 0
     L.v = body.speed
     const turn = body.turn || 0
-    this.leanAngle = this.lean.step(clamp((-turn * body.speed) / 14, -0.2, 0.2), dt)
-    this.pitchAngle = this.pitch.step(clamp(accel * 0.022, -0.13, 0.1), dt)
+    // Weight stays over the feet: people on foot turn with their feet and keep the trunk upright, only a sprint leans in.
+    const fast = clamp((body.speed - 3.6) / 1.6, 0, 1)
+    this.leanAngle = this.lean.step(clamp((-turn * body.speed) / 14, -0.05, 0.05) * fast, dt)
+    this.pitchAngle = this.pitch.step(clamp(accel * 0.012, -0.02, 0.05) * fast, dt)
     // The upper body lags behind turns, then swings through.
-    const follow = this.follow.step(clamp(-turn * 0.055, -0.22, 0.22), dt)
+    const follow = this.follow.step(clamp(-turn * 0.03, -0.09, 0.09), dt)
     const lead = this.head[0].step(clamp(wrap(body.lookYaw || 0), -1.05, 1.05), dt), nod = this.head[1].step(clamp(body.lookPitch || 0, -0.4, 0.35), dt)
     if (body.ride) return
     const breathe = sin(this.time * 1.55) * 0.012 * (1 + body.speed * 0.5)

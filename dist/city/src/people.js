@@ -204,7 +204,8 @@ export class Crowd {
       // Far away or unseen people move at a lower rate, nobody can tell.
       p.tick++; p.late += dt
       if (d > 40 !== p.plain) { p.plain = d > 40; p.avatar.shadows(!p.plain) }
-      if (p.tick % this.rate(d, w)) continue
+      const sight = this.cast.app.sight; if (sight && p.tick % 3 === 0) { p.covered = d > 8 && sight.covered(w.x, w.z, 0.5, body.y + 1.9); p.avatar.cover(p.covered) }
+      if (p.tick % (p.covered ? 12 : this.rate(d, w))) continue
       p.avatar.mouth = this.mouth(p); p.avatar.happy = p.happy > this.time ? 1 : 0
       p.avatar.update(p.late, body, d < 16); p.late = 0
       if (d < 14 && body.speed > 0.4) p.avatar.rig.feet.forEach((f, k) => { if (f.locked && !p[`f${k}`]) this.sound.step(body.speed * 0.8, [w.x, 0, w.z]); p[`f${k}`] = f.locked })

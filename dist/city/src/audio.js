@@ -14,6 +14,30 @@ class Line {
   }
 }
 
+// The soundtrack. Songs are streamed, never decoded as a whole, so phones have room for the rest. Each place has its
+// own; between two songs the street has a moment to itself.
+const SONGS = { foot: ["ulica"], ride: ["bicykel"], church: ["kostol"], novum: ["novum"] }
+class Music {
+  constructor(ctx, out) { this.ctx = ctx; this.gain = ctx.createGain(); this.gain.gain.value = 1; this.gain.connect(out); this.tracks = new Map(); this.on = true; this.mood = null; this.wait = 3; this.held = 0 }
+  track(name) {
+    if (!this.tracks.has(name)) {
+      const el = new Audio(`./assets/music/${name}.mp3`), g = this.ctx.createGain(); el.preload = "auto"; g.gain.value = 0
+      this.ctx.createMediaElementSource(el).connect(g).connect(this.gain); this.tracks.set(name, { el, g })
+      el.addEventListener("ended", () => { if (this.now === name) { this.now = null; this.wait = this.mood === "church" || this.mood === "novum" ? 1.5 : 35 } })
+    }
+    return this.tracks.get(name)
+  }
+  leave() { const q = this.tracks.get(this.now); this.now = null; if (q) { q.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.7); setTimeout(() => { if (q !== this.tracks.get(this.now)) q.el.pause() }, 3000) } }
+  update(dt, mood, talking) {
+    const t = this.ctx.currentTime, level = { foot: 0.2, ride: 0.26, church: 0.42, novum: 0.17 }
+    // Getting on or off for a moment does not change the song.
+    this.held = mood === this.mood ? 0 : this.held + dt
+    if (mood !== this.mood && (this.held > (mood === "church" || mood === "novum" || !this.mood ? 0 : 4))) { this.mood = mood; this.leave(); this.wait = 1.2 }
+    if (!this.on) { if (this.now) this.leave(); return }
+    if (!this.now && this.mood && (this.wait -= dt) < 0) { const list = SONGS[this.mood], q = this.track((this.now = list[Math.floor(Math.random() * list.length)])); q.el.currentTime = 0; q.el.play().catch(() => { this.now = null; this.wait = 5 }) }
+    if (this.now) this.tracks.get(this.now).g.gain.setTargetAtTime(level[this.mood] * (talking ? 0.35 : 1), t, 0.8)
+  }
+}
 export class Sound {
   constructor() { this.buffers = new Map(); this.lines = []; this.level = 0.8; this.quiet = 1; this.off = false; this.at = [0, 0, 0]; this.nextBell = 45 }
   start() {
@@ -32,12 +56,17 @@ export class Sound {
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate)
     for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.2)) * (i < 900 ? i / 900 : 1) }
     this.room = c.createConvolver(); this.room.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.16; this.room.connect(wet).connect(this.out)
-    // Air rushing past on the bicycle.
-    const s = c.createBufferSource(); s.buffer = n; s.loop = true
-    this.filter = c.createBiquadFilter(); this.filter.type = "bandpass"; this.filter.frequency.value = 320; this.filter.Q.value = 0.4
-    this.wind = c.createGain(); this.wind.gain.value = 0.03
-    s.connect(this.filter).connect(this.wind).connect(this.street); s.start()
+    // A breath of air on the bicycle: low and round, no hiss, and quieter than the tyres and the chain.
+    const s = c.createBufferSource(), soften = c.createBiquadFilter(); s.buffer = n; s.loop = true; s.playbackRate.value = 0.6
+    this.filter = c.createBiquadFilter(); this.filter.type = "lowpass"; this.filter.frequency.value = 160; this.filter.Q.value = 0.1
+    soften.type = "highpass"; soften.frequency.value = 55; this.wind = c.createGain(); this.wind.gain.value = 0
+    s.connect(this.filter).connect(soften).connect(this.wind).connect(this.street); s.start()
+    // Tyres on stone: a soft patter that follows the speed.
+    const y = c.createBufferSource(); y.buffer = n; y.loop = true; this.rolling = y; this.tread = c.createBiquadFilter(); this.tread.type = "bandpass"; this.tread.frequency.value = 240; this.tread.Q.value = 0.9
+    this.tyre = c.createGain(); this.tyre.gain.value = 0; y.connect(this.tread).connect(this.tyre).connect(this.street); y.start()
     this.beds = {}
+    this.songs = new Music(c, this.out); this.songs.on = this.music
+    document.addEventListener("visibilitychange", () => { const q = this.songs.tracks.get(this.songs.now); if (q) document.hidden ? q.el.pause() : q.el.play().catch(() => {}) })
     for (const name of LOOPS) this.load(name).then((b) => b && this.place(name, b))
     for (const name of SHOTS) this.load(name)
   }
@@ -68,6 +97,8 @@ export class Sound {
   }
   set muted(v) { this.off = v; if (this.out) this.out.gain.setTargetAtTime(v ? 0 : this.level, this.ctx.currentTime, 0.05) }
   get muted() { return this.off }
+  set music(v) { this.wanted = v; if (this.songs) this.songs.on = v }
+  get music() { return this.wanted ?? true }
   shot(name, { gain = 1, rate = 1, at = null, ref = 3, from = 0, length, room = 0.5 } = {}) {
     const b = this.ready(name); if (!b) return
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g)
@@ -149,18 +180,21 @@ export class Sound {
     this.shapes.set(key, out); return out
   }
   // ear: { p, f, u }, ride: { speed, effort, on }, crowd: number of people nearby
-  update(dt, ear, ride, crowd = 0) {
+  update(dt, ear, ride, crowd = 0, room = null) {
     for (const l of this.lines) { l.t += dt; if (l.panner && l.near) { const p = l.near(); l.panner.positionX.value = p[0]; l.panner.positionY.value = p[1]; l.panner.positionZ.value = p[2] } }
     this.lines = this.lines.filter((l) => !l.done)
     if (!this.ctx || !this.beds) return
     const t = this.ctx.currentTime, L = this.ctx.listener, set = (g, v, k = 0.25) => g?.gain.setTargetAtTime(v, t, k)
     if (L.positionX) { [L.positionX.value, L.positionY.value, L.positionZ.value] = ear.p;[L.forwardX.value, L.forwardY.value, L.forwardZ.value] = ear.f;[L.upX.value, L.upY.value, L.upZ.value] = ear.u } else { L.setPosition(...ear.p); L.setOrientation(...ear.f, ...ear.u) }
     const talking = this.lines.some((l) => !l.near || Math.hypot(l.near()[0] - ear.p[0], l.near()[2] - ear.p[2]) < 6)
-    set(this.street, talking ? 0.5 : 1, 0.3)
+    set(this.street, talking ? 0.5 : 1, 0.3); this.songs.update(dt, room || (ride.on ? "ride" : "foot"), talking)
     set(this.others, this.focus ? 0.14 : 1, 0.2); this.dull.frequency.setTargetAtTime(this.focus ? 1500 : 18000, t, 0.2)
     const v = ride.on ? ride.speed : 0
-    set(this.wind, 0.03 + Math.min(0.42, v * v * 0.0045)); this.filter.frequency.setTargetAtTime(300 + v * 60, t, 0.3)
-    const b = this.beds; set(b.murmur, 0.1 + Math.min(0.22, crowd * 0.018), 1); set(b.leaves, 0.12 + 0.07 * Math.sin(t * 0.21), 1); set(b.birds, 0.2, 1); set(b.traffic, 0.09, 1)
+    const rush = Math.max(0, Math.min(1, (v - 5) / 7)), gust = 0.8 + 0.2 * Math.sin(t * 0.7) * Math.sin(t * 0.31)
+    set(this.wind, 0.05 * rush * rush * gust, 0.9); this.filter.frequency.setTargetAtTime(130 + rush * 90, t, 0.9)
+    set(this.tyre, v > 0.4 ? Math.min(0.055, 0.012 + v * 0.005) : 0, 0.2); this.tread.frequency.setTargetAtTime(170 + v * 16, t, 0.3)
+    const b = this.beds, out = room ? 0.12 : 1 // walls keep the street outside
+    set(b.murmur, room === "novum" ? 0.42 : room ? 0.04 : 0.1 + Math.min(0.22, crowd * 0.018), 1); set(b.leaves, (0.12 + 0.07 * Math.sin(t * 0.21)) * out, 1); set(b.birds, 0.2 * out, 1); set(b.traffic, 0.09 * out, 1); set(b.fountain, out, 0.6)
     set(b.freewheel, ride.on && ride.effort < 0.06 && v > 0.8 ? Math.min(0.32, v * 0.06) : 0, 0.05); set(b.chain, ride.on && ride.effort > 0.06 ? Math.min(0.16, 0.04 + v * 0.014) : 0, 0.08)
     if (this.rates?.freewheel) this.rates.freewheel.playbackRate.setTargetAtTime(0.45 + Math.min(1.1, v * 0.13), t, 0.1)
     if (this.rates?.chain) this.rates.chain.playbackRate.setTargetAtTime(0.7 + Math.min(0.8, v * 0.08), t, 0.1)

@@ -2,7 +2,9 @@
 import * as pc from "../lib/playcanvas.min.mjs"
 import { fit, take, mode } from "./device.js"
 
-export const SUN = (() => { const a = (235 * Math.PI) / 180, e = (23 * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] })()
+import { SUN } from "./sun.js"
+import { AREA } from "./bounce.js"
+export { SUN }
 
 // Air: haze that is warm towards the sun and cool away from it, thicker near the ground.
 export const AIR = `
@@ -12,8 +14,8 @@ uniform vec3 uSun;
 uniform float uHaze;
 vec3 airColor(vec3 dir) {
   float s = max(dot(normalize(vec3(dir.x, dir.y * 0.6, dir.z)), uSun), 0.0);
-  vec3 c = mix(vec3(0.52, 0.64, 0.86), vec3(0.98, 0.86, 0.74), smoothstep(0.0, 1.0, s * 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz)) + 0.1));
-  return c + vec3(1.5, 0.98, 0.5) * (0.35 * pow(s, 6.0) + 0.7 * pow(s, 40.0));
+  vec3 c = mix(vec3(0.50, 0.57, 0.66), vec3(0.80, 0.77, 0.72), smoothstep(0.0, 1.0, s * 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz)) + 0.1));
+  return c + vec3(1.25, 1.02, 0.76) * (0.35 * pow(s, 6.0) + 0.7 * pow(s, 40.0));
 }
 float airAmount(vec3 from, vec3 to) {
   vec3 d = to - from;
@@ -33,6 +35,27 @@ vec3 addFog(vec3 color) {
   vec3 dir = vPositionW - view_position;
   return mix(color, airColor(normalize(dir)) * dBlendModeFogFactor, airAmount(view_position, vPositionW));
 }
+`
+// Light that has already met the town: the sky, as far as the houses leave it free, and the glow of sunlit ground.
+const INDIRECT = `
+uniform sampler2D uTown;
+uniform vec4 uRoomGlow; // light inside the building the player is in, and how much of it there is
+float dOpen = 1.0;
+vec3 modifyAmbient(vec3 ambient, vec3 n) {
+  vec2 at = (vPositionW.xz + n.xz * 4.0 - vec2(${AREA.x.toFixed(1)}, ${AREA.z.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.h.toFixed(1)});
+  vec4 town = texture2DLod(uTown, at, 0.0);
+  float y = max(vPositionW.y, 0.0), close = max(town.r * 31.9 - y, 0.0), wide = max(town.g * 31.9 - y, 0.0);
+  float open = 1.0 / (1.0 + pow(wide * 0.11, 1.35) + pow(close * 0.06, 1.5));
+  // Walls look half at the sky and half at the ground; corners near the pavement get the least of both.
+  float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
+  dOpen = mix(1.0, open, 0.85);
+  vec3 sky = ambient * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
+  vec3 glow = vec3(0.92, 0.80, 0.66) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 0.95);
+  float in_ = town.a * uRoomGlow.a;
+  dOpen = mix(dOpen, 0.25, in_);
+  return mix(sky + glow, uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
+}
+float getReflectionOcclusion() { return dOpen; }
 `
 // Sunlight: a shadow is sharp where it touches its object and softens with distance, because the sun is a disc and
 // not a point. Thin cloud drifts across the light. Lengths are in metres; the light passes (samples, search samples,
@@ -209,6 +232,8 @@ export class Materials {
     const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL), set = chunks.set.bind(chunks)
     chunks.set = (name, code) => set(name, name === "volumetricFogPS" ? cloudyHaze(code) : code) // the engine registers it late
     set("shadowSoftPS", SHADOW)
+    set("ambientModifierPS", INDIRECT)
+    scope.resolve("uRoomGlow").setValue([0, 0, 0, 0])
     scope.resolve("uEye").setValue([0, 0, 0])
     scope.resolve("uCloud").setValue(0.38)
     scope.resolve("uShot").setValue(0)
@@ -231,6 +256,7 @@ export class Materials {
     this.map.set("lamp", this.plain({ gloss: 0.7, emissive: [0.9, 0.72, 0.42] }))
     this.map.set("glass", this.glass())
     this.map.set("window", this.windows())
+    this.map.set("pane", this.pane())
     this.map.set("leaf", this.leaves(false))
     this.map.set("tree", this.leaves(true))
     this.map.set("water", this.water())
@@ -380,6 +406,45 @@ void getEmission() {
     m.update()
     return m
   }
+  // Surfaces inside buildings. Their light is stored in the corners of the mesh (see rooms.js), so they cost next to
+  // nothing; pattern: what makes a floor or a wall, written for q, the place on the surface in metres. sun: sunbeams
+  // that fall in through the windows are added by the real sun.
+  room(name, { set, metres = 2, pattern = "", turn = 0, sun = false, back = false } = {}) {
+    if (this.map.has(name)) return this.map.get(name)
+    const m = new pc.StandardMaterial(), t = set && this.tex[`${set}_diff`]
+    m.name = name; m.diffuse.set(sun ? 1.6 : 0, sun ? 1.6 : 0, sun ? 1.6 : 0); m.specular.set(0, 0, 0); m.useMetalness = false
+    m.emissive.set(1, 1, 1); m.emissiveVertexColor = true; m.vertexColorGamma = true; if (sun) m.diffuseVertexColor = true
+    m.useSkybox = false; m.useLighting = sun; m.useFog = false; m.gloss = 0.2; if (back) m.cull = pc.CULLFACE_NONE
+    this.chunk(m, "emissivePS", uniformsFirst(`
+uniform sampler2D uRoomMap;
+uniform vec4 uRoom;
+uniform vec3 uEye;
+float roomHash1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float seam(float x, float w) { float d = abs(fract(x + 0.5) - 0.5), a = max(fwidth(x), 1e-4); return smoothstep(w + a, w, d) * clamp(w / a, 0.25, 1.0); }
+void getEmission() {
+  vec3 at = vPositionW, n = normalize(cross(dFdx(at), dFdy(at))), view = normalize(at - uEye), c = saturate(vVertexColor.rgb) * 3.0;
+  if (dot(n, view) > 0.0) n = -n;
+  vec2 g = vec2(at.x * uRoom.z + at.z * uRoom.w, at.z * uRoom.z - at.x * uRoom.w);
+  vec2 q = abs(n.y) > 0.6 ? g : vec2(dot(at, normalize(vec3(-n.z, 1e-4, n.x))), at.y);
+  ${t ? "vec3 tex = texture2D(uRoomMap, q * uRoom.x).rgb; c *= tex * uRoom.y;" : ""}
+  ${pattern}
+  dEmission = c;
+}`))
+    if (t) m.setParameter("uRoomMap", t)
+    m.setParameter("uRoom", [1 / metres, 1 / (LEVEL[set] || 1) ** 2.2, Math.cos(turn), Math.sin(turn)])
+    m.update(); this.map.set(name, m); return m
+  }
+  // Clear glass one can look through: balustrades, shelters.
+  pane() {
+    const m = this.base(); m.gloss = 0.96; m.reflectivity = 0.6; m.opacity = 0.16; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.opacityFadesSpecular = false; m.update()
+    return m
+  }
+  printed(name, canvas, lit = false) {
+    const m = this.base(), t = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })
+    if (lit) { m.diffuse.set(0, 0, 0); m.diffuseVertexColor = false; m.emissiveMap = t; m.emissive.set(lit, lit, lit); m.useLighting = m.useSkybox = m.useFog = false } else { m.diffuseMap = t; m.gloss = 0.7 }
+    m.update(); this.map.set(name, m); return m
+  }
+  town(map) { this.device.scope.resolve("uTown").setValue(texture(this.device, map.w, map.h, map.data, { mipmaps: false, minFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, once: true })) }
   signs(canvas) {
     const m = this.base()
     m.diffuseMap = texture(this.device, canvas.width, canvas.height, canvas, { srgb: true, once: true })

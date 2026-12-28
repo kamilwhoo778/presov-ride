@@ -1,14 +1,15 @@
 // Engine set-up: device, camera, sun, sky, post-processing and quality levels.
 import * as pc from "../lib/playcanvas.min.mjs"
-import { MotionBlur, Film } from "./film.js"
+import { Film } from "./film.js"
+import { Turns } from "./sight.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
 import { LITE } from "./device.js"
 
 export const LEVELS = {
   safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [4, 4], ssao: 0, taa: false, shafts: 0, scale: 0.8, people: 24 },
-  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 300, soft: [8, 8], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 50 },
-  medium: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 520, soft: [16, 12], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 54 },
-  high: { ratio: 2, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 20], ssao: 1, taa: true, shafts: 20, scale: 1.4, people: 60 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [8, 6], ssao: 0, taa: false, shafts: 0, scale: 0.85, people: 50 },
+  medium: { ratio: 1.25, samples: 1, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [12, 8], ssao: 0.5, taa: true, shafts: 0, scale: 1, people: 54 },
+  high: { ratio: 1.5, samples: 1, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [20, 12], ssao: 0.5, taa: true, shafts: 14, scale: 1, people: 60 },
 }
 export function guessLevel() {
   if (LITE) return "low"
@@ -31,13 +32,13 @@ export class View {
     this.device = app.graphicsDevice
     const scene = app.scene
     scene.ambientLight = new pc.Color(0, 0, 0)
-    scene.exposure = 0.62
+    scene.exposure = 0.8
     scene.skyboxIntensity = 0.86
     this.camera = new pc.Entity("camera")
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.79, 0.55), intensity: 5.2, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.9, 0.77), intensity: 5.4, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -45,33 +46,28 @@ export class View {
     this.frame = new pc.CameraFrame(app, this.camera.camera)
     const f = this.frame
     f.rendering.toneMapping = pc.TONEMAP_ACES2
-    f.bloom.intensity = 0.014
+    f.bloom.intensity = 0.02
     f.bloom.blurLevel = 14
-    f.vignette.intensity = 0.42
-    f.vignette.inner = 0.55
-    f.vignette.outer = 1.25
+    f.vignette.intensity = 0.14
+    f.vignette.inner = 0.7
+    f.vignette.outer = 1.5
     f.vignette.curvature = 0.6
-    f.grading.enabled = true
-    f.grading.brightness = 1.04
-    f.grading.contrast = 1.04
-    f.grading.saturation = 1.06
     f.ssao.radius = 1.6
     f.ssao.samples = 12
     f.ssao.intensity = 0.62
     f.ssao.power = 2.2
     f.ssao.minAngle = 8
     f.ssao.scale = 1
-    // The lens: far things fall slightly out of focus, colours part at the edge of the picture.
-    f.fringing.intensity = 0.8
+    // Everything is in focus, as the eye sees it. Only while talking does the street behind the face soften a little.
     f.dof.highQuality = true
     f.dof.nearBlur = false
-    this.focus = { d: 8, range: 150, blur: 1.5 }
+    this.focus = { d: 2, range: 30, blur: 0 }
     // Light shafts: sunlight caught by the evening haze between the shadows of houses and trees.
     const v = f.volumetricFog
     Object.assign(v, { light: this.sun, density: 0.008, heightBase: 0, heightFalloff: 0.045, extinction: 0.25, anisotropy: 0.72, intensity: 0.7, ambientIntensity: 0, maxDistance: 160, scale: 0.5 })
     v.tint = new pc.Color(1, 0.86, 0.68)
-    this.motion = new MotionBlur(this.device); this.film = new Film(this.device)
-    f.addEffect(this.motion); f.addEffect(this.film)
+    this.film = new Film(this.device); f.addEffect(this.film)
+    this.turns = new Turns(this.sun.light)
     f.enabled = true
     this.setLevel(level)
   }
@@ -92,7 +88,8 @@ export class View {
     this.scale = q.scale > 1 ? Math.max(1, Math.min(q.scale, 2 / this.device.maxPixelRatio)) : q.scale
     this.setScale(this.scale)
     f.taa.enabled = q.taa
-    f.dof.enabled = this.motion.enabled = q.taa
+    f.dof.enabled = false
+    this.turns.reset()
     f.volumetricFog.enabled = q.shafts > 0
     f.volumetricFog.steps = q.shafts || 8
     f.ssao.type = q.ssao ? pc.SSAOTYPE_LIGHTING : pc.SSAOTYPE_NONE
@@ -102,23 +99,38 @@ export class View {
     this.resize()
   }
   setScale(k) { this.scale = k; const r = this.frame.rendering; r.renderTargetScale = k; r.sharpness = k < 1 ? 0.5 : 0.12 }
-  // Once a frame, when the camera stands where it should. subject: what the camera follows, close: distance of a face
-  // that is being talked to.
-  shoot(dt, subject, close = 0) {
-    const f = this.frame, want = close ? [close, 2.6, 3.6] : [8, 170, 1.4], k = 1 - Math.exp(-dt * 3.5), g = this.focus, log = (a, b) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k)
-    g.d = log(g.d, want[0]); g.range = log(g.range, want[1]); g.blur = log(g.blur, want[2])
-    f.dof.focusDistance = g.d; f.dof.focusRange = g.range; f.dof.blurRadius = g.blur
+  // Once a frame, when the camera stands where it should. close: distance of a face that is being talked to.
+  shoot(dt, close = 0) {
+    const f = this.frame, g = this.focus, k = 1 - Math.exp(-dt * 3)
+    g.blur += ((close ? 2.2 : 0) - g.blur) * k; if (close) g.d += (close - g.d) * (g.blur < 0.2 ? 1 : k)
+    const soft = this.q.taa && g.blur > 0.06
+    f.dof.enabled = soft; f.dof.focusDistance = g.d; f.dof.focusRange = 7; f.dof.blurRadius = g.blur
     this.shot = ((this.shot || 0) + 1) % 64
     this.device.scope.resolve("uShot").setValue(this.q.taa ? this.shot : 0)
     const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
-    if (this.motion.enabled) this.motion.shoot(this.camera, dt, subject)
+    this.turns.step(e, this.camera.forward)
     f.update()
   }
-  // Drops the resolution a little whenever the machine cannot keep up.
+  // The eye gets used to the light: slowly in the dark, quickly in the sun. seen: { room, sunlit, towards }.
+  adapt(dt, { room = 1, sunlit = 1, towards = 0 }) {
+    const want = room * (1.18 - 0.18 * sunlit) * (1 - 0.14 * towards), k = 1 - Math.exp(-dt / (want > (this.eye ?? want) ? 1.6 : 0.6))
+    this.eye = (this.eye ?? want) + (want - (this.eye ?? want)) * k
+    this.app.scene.exposure = 0.8 * this.eye
+  }
+  // Holds sixty frames a second: the resolution gives way first, in small steps, and comes back when there is room.
   pace(dt) {
-    this.slow = (this.slow ?? 0) + (dt > 1 / 40 && dt < 0.2 ? 1 : -0.7)
-    if (this.slow < 0) this.slow = 0
-    if (this.slow > 90 && this.scale > 0.7) { this.setScale(Math.max(0.7, this.scale - 0.12)); this.frame.update(); this.slow = 0 }
+    if (dt > 0.2) return
+    const p = (this.beat ??= { t: 0, n: 0, late: 0, good: 0, wait: 6 })
+    p.t += dt; p.n++; if (dt > 0.0195) p.late++
+    if (p.n < 40) return
+    const mean = p.t / p.n, late = p.late / p.n; p.t = p.n = p.late = 0
+    const floor = this.q.scale * 0.62
+    if (mean > 0.0181 && late > 0.2) {
+      if (p.rose) { p.wait = Math.min(120, p.wait * 2.5); p.rose = false }
+      p.good = 0
+      if (this.scale > floor + 0.01) { this.setScale(Math.max(floor, this.scale * Math.max(0.84, Math.min(0.95, 0.0166 / mean)))); this.frame.update() }
+    } else if (late < 0.08 && this.scale < this.q.scale - 0.01 && (p.good += 40 * mean) > p.wait) { p.good = 0; p.rose = true; this.setScale(Math.min(this.q.scale, this.scale + 0.06)); this.frame.update() }
+    else if (late < 0.08) p.rose = p.good < p.wait * 0.5 && p.rose
   }
   resize() { this.app.resizeCanvas(window.innerWidth, window.innerHeight) }
   async loadSky(base) {
@@ -158,7 +170,7 @@ export class View {
         }`,
     })
     m.setParameter("uSky", sky)
-    m.setParameter("uTone", [5, 1.3, 0.4, 0])
+    m.setParameter("uTone", [4.7, 0.92, 0.36, 0])
     this.skyMaterial = m
     m.cull = pc.CULLFACE_NONE
     m.depthWrite = false
@@ -188,20 +200,36 @@ export function toMesh(device, m) {
   for (const b of [mesh.vertexBuffer, ...mesh.indexBuffer]) if (b) b.storage = new ArrayBuffer(0)
   return mesh
 }
+// How far away a material still matters, and whether its shadows do (see Sight).
+const DETAIL = { board: [120, 0], pane: [90, 0], paint: [170, 1], metal: [130, 1], thin: [170, 0], wood: [150, 1], sign: [170, 0], decal: [90, 0], marks: [150, 0], cloth: [200, 1], frame: [130, 1], lamp: [170, 0] }
+const rule = (name) => ({ reach: DETAIL[name]?.[0], shade: DETAIL[name]?.[1] })
 export function addCollector(app, collector, materials, parent = app.root) {
   for (const { material, cell, mesh } of collector.entries()) {
     const e = new pc.Entity(`${material} ${cell}`), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), materials.get(material))
+    app.sight?.watch(mi, rule(material))
     e.addComponent("render", { meshInstances: [mi], castShadows: !NO_SHADOW.has(material), receiveShadows: true })
     parent.addChild(e)
     mesh.clear()
   }
 }
-export function addInstances(app, mesh, material, matrices, shadows = true) {
-  const mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), material), n = matrices.length / 16, d = app.graphicsDevice
-  const vb = new pc.VertexBuffer(d, pc.VertexFormat.getDefaultInstancingFormat(d), n, { data: matrices.buffer })
-  mi.setInstancing(vb)
-  const e = new pc.Entity("instances")
-  e.addComponent("render", { meshInstances: [mi], castShadows: shadows, receiveShadows: true })
+// Copies of one thing, bundled by plots of the town so that those behind the viewer or behind houses are left out.
+export function addInstances(app, mesh, material, matrices, shadows = true, { reach = 170, plot = 48, shade = 1 } = {}) {
+  const d = app.graphicsDevice, shape = toMesh(d, mesh), cells = new Map(), one = shape.aabb, r = Math.hypot(Math.abs(one.center.x) + one.halfExtents.x, Math.abs(one.center.z) + one.halfExtents.z)
+  for (let i = 0; i < matrices.length; i += 16) { const k = matrices.length > 16 ? `${Math.floor(matrices[i + 12] / plot)},${Math.floor(matrices[i + 14] / plot)}` : "0"; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i) }
+  const e = new pc.Entity("instances"), list = [], boxes = []
+  for (const ids of cells.values()) {
+    const data = new Float32Array(ids.length * 16), box = new pc.BoundingBox(), lo = new pc.Vec3(1e9, 1e9, 1e9), hi = new pc.Vec3(-1e9, -1e9, -1e9)
+    ids.forEach((i, k) => {
+      data.set(matrices.subarray(i, i + 16), k * 16)
+      const [x, y, z] = [matrices[i + 12], matrices[i + 13], matrices[i + 14]], s = Math.hypot(matrices[i], matrices[i + 2]), t = matrices[i + 5]
+      lo.min(new pc.Vec3(x - r * s, y + one.getMin().y * t, z - r * s)); hi.max(new pc.Vec3(x + r * s, y + one.getMax().y * t, z + r * s))
+    })
+    box.setMinMax(lo, hi)
+    const mi = new pc.MeshInstance(shape, material); mi.setInstancing(new pc.VertexBuffer(d, pc.VertexFormat.getDefaultInstancingFormat(d), ids.length, { data: data.buffer }), true)
+    app.sight?.watch(mi, { reach, shade }); list.push(mi); boxes.push(box)
+  }
+  e.addComponent("render", { meshInstances: list, castShadows: shadows, receiveShadows: true })
+  list.forEach((mi, i) => mi.setCustomAabb(boxes[i])) // the component forgets boxes that were set before
   app.root.addChild(e)
   return e
 }
@@ -221,7 +249,7 @@ export class Forest {
       const vb = new pc.VertexBuffer(d, pc.VertexFormat.getDefaultInstancingFormat(d), n, { data: data.buffer })
       const levels = meshes.map((list, k) => {
         const e = new pc.Entity("plants")
-        e.addComponent("render", { meshInstances: list.map(([mesh, mat]) => { const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb, true); return mi }), castShadows: true, receiveShadows: true })
+        e.addComponent("render", { meshInstances: list.map(([mesh, mat]) => { const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb, true); this.app.sight?.watch(mi, { box }); return mi }), castShadows: true, receiveShadows: true })
         e.render.customAabb = box
         for (const mi of e.render.meshInstances) mi.setCustomAabb(box)
         e.enabled = k === meshes.length - 1
