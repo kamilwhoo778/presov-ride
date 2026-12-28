@@ -1,6 +1,6 @@
 // Engine set-up: device, camera, sun, sky, post-processing and quality levels.
 import * as pc from "../lib/playcanvas.min.mjs"
-import { Film } from "./film.js"
+import { EdgeResolve, Film } from "./film.js"
 import { Turns } from "./sight.js"
 import { AIR, SUN, loadTexture } from "./materials.js"
 import { LITE } from "./device.js"
@@ -38,7 +38,7 @@ export class View {
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.965, 0.905), intensity: 2.8, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.948, 0.866), intensity: 3.14, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -54,9 +54,9 @@ export class View {
     f.vignette.inner = 0.7
     f.vignette.outer = 1.5
     f.vignette.curvature = 0.6
-    f.ssao.radius = 1.6
+    f.ssao.radius = 1.08
     f.ssao.samples = 12
-    f.ssao.intensity = 0.62
+    f.ssao.intensity = 0.78
     f.ssao.power = 2.2
     f.ssao.minAngle = 8
     f.ssao.scale = 1
@@ -68,6 +68,7 @@ export class View {
     const v = f.volumetricFog
     Object.assign(v, { light: this.sun, density: 0.008, heightBase: 0, heightFalloff: 0.045, extinction: 0.25, anisotropy: 0.72, intensity: 0.7, ambientIntensity: 0, maxDistance: 160, scale: 0.5 })
     v.tint = new pc.Color(1, 0.92, 0.8)
+    f.addEffect(new EdgeResolve(this.device))
     this.film = new Film(this.device); f.addEffect(this.film)
     this.turns = new Turns(this.sun.light)
     f.enabled = true
@@ -83,7 +84,7 @@ export class View {
     l.shadowDistance = q.distance
     l.shadowSamples = q.soft[0]
     l.shadowBlockerSamples = q.soft[1]
-    l.penumbraSize = 0.014
+    l.penumbraSize = 0.016
     l.penumbraFalloff = 0.6
     f.rendering.samples = q.samples
     // Screens with few pixels get more samples per pixel, dense ones do not need them.
@@ -109,6 +110,9 @@ export class View {
     g.blur += ((close ? 2.2 : 0) - g.blur) * k; if (close) g.d += (close - g.d) * (g.blur < 0.2 ? 1 : k)
     const soft = this.q.fine && g.blur > 0.06
     f.dof.enabled = soft; f.dof.focusDistance = g.d; f.dof.focusRange = 7; f.dof.blurRadius = g.blur
+    // Radius of a 1.2-pixel cylinder at unit depth, including dynamic resolution.
+    const height = Math.max(1, this.device.height * this.scale)
+    this.device.scope.resolve("uLineRadius").setValue(1.2 * Math.tan(this.camera.camera.fov * Math.PI / 360) / height)
     const e = this.camera.getPosition(); this.device.scope.resolve("uEye").setValue([e.x, e.y, e.z])
     this.turns.step(e, this.camera.forward)
     f.update()

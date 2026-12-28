@@ -109,12 +109,22 @@ export const PARKED = -0.13
 const AXIS = (() => { const l = Math.hypot(0.34, 0.94); return [-0.34 / l, 0.94 / l, 0] })()
 const SEAT = [-0.335, 1.005, 0], GRIP = [0.2575, 1.021, 0.2145] /* wrists: the bar lies across the palm */, SOLE = [-0.05, 0.105, 0]
 export class BikeModel {
-  static async load(app) {
+  static async load(app, mats) {
     const model = await load(app, "./assets/bike.glb"), b = new BikeModel()
     b.entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true })
     b.node = {}
     for (const n of ["frame", "fork", "front", "rear", "crank", "left", "right", "sprocket"]) { b.node[n] = b.entity.name === n ? b.entity : b.entity.findByName(n); const p = b.node[n].getLocalPosition(); b.node[n].home = [p.x, p.y, p.z] }
     for (const r of b.entity.findComponents("render")) for (const mi of r.meshInstances) { mi.material.useFog = true; mi.material.update() }
+    // The alloy mesh contains both the spokes and the rim. Limit rim growth to 2 mm.
+    const alloy = new Set()
+    for (const wheel of [b.node.front, b.node.rear]) for (const mi of wheel.render?.meshInstances || []) {
+      if (mi.material.name === "Alloy") alloy.add(mi.material)
+    }
+    for (const material of alloy) {
+      material.bumpiness = 0.32
+      material.gloss = material.glossInvert ? 0.52 : 0.48
+      mats.thin(material, 0.0009, 0.002)
+    }
     b.root = new pc.Entity("bike")
     b.root.addChild(b.entity)
     app.root.addChild(b.root)

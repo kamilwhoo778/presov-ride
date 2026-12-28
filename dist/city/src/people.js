@@ -116,7 +116,7 @@ export class Crowd {
     }
     if (p.role === "cycle") {
       p.goal = null; p.bike ??= new Bike(this.world); Object.assign(p.bike, { x: n[0], z: n[1], yaw: this.r() * 6.28, speed: 3 }); p.bike.old = p.bike.snap(); p.walker.x = n[0]; p.walker.z = n[1]
-      if (!p.model) { p.model = "loading"; BikeModel.load(this.cast.app).then((m) => { p.model = m }) }
+      if (!p.model) { p.model = "loading"; BikeModel.load(this.cast.app, this.cast.materials).then((m) => { p.model = m }) }
     } else Object.assign(p, { walker: new Walker(this.world, n[0], n[1], this.r() * 6.28) })
     p.goal = null; p.stuck = 0; this.fresh(p)
   }

@@ -52,12 +52,13 @@ vec3 modifyAmbient(vec3 ambient, vec3 n) {
   // Walls look half at the sky and half at the ground; corners near the pavement get the least of both.
   float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
   dOpen = mix(1.0, open, 0.85);
-  ambient = mix(vec3(dot(ambient, vec3(0.3, 0.59, 0.11))), ambient, 0.5); // clouds and pale walls whiten the light of a blue sky
-  vec3 sky = ambient * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
-  vec3 glow = vec3(0.92, 0.80, 0.66) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 1.25);
+  ambient = mix(vec3(dot(ambient, vec3(0.3, 0.59, 0.11))), ambient, 0.62); // clouds and pale walls whiten the light of a blue sky
+  vec3 sky = ambient * vec3(0.94, 0.985, 1.055) * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
+  vec3 glow = vec3(1.0, 0.83, 0.65) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 1.25);
   float in_ = town.a * uRoomGlow.a;
   dOpen = mix(dOpen, 0.25, in_);
-  return mix(sky + glow, 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
+  float foot = (1.0 - abs(n.y)) * exp(-y * 4.5);
+  return mix((sky + glow) * (1.0 - 0.32 * foot), 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
 }
 float getReflectionOcclusion() { return dOpen; }
 `
@@ -132,8 +133,24 @@ void getAlbedo() {
 }
 `
 // Large-scale variation hides tiling; walls pick up grime near the pavement and rain streaks below ledges.
+// Shared between diffuse and gloss stages. World-space patches cross UV boundaries.
+const PAVING = `
+  vec2 ground = vPositionW.xz;
+  vec2 drift = vec2(ground.x + 0.52 * ground.y, ground.y - 0.52 * ground.x);
+  float moisture = smoothstep(0.35, 0.69, 0.58 * a + 0.27 * texture2D(uNoise, drift * 0.087).b + 0.15 * b);
+  pavementWet = moisture;
+  float patina = smoothstep(0.33, 0.66, texture2D(uNoise, drift * vec2(0.052, 0.015)).g);
+  float recess = 1.0 - smoothstep(0.13, 0.38, dot(albedoTexture, vec3(0.25, 0.65, 0.10)));
+  dAlbedo *= mix(vec3(1.045, 1.025, 1.0), vec3(0.74, 0.78, 0.81), moisture);
+  dAlbedo *= 1.0 - 0.12 * patina;
+  dAlbedo *= mix(vec3(1.0), vec3(0.76, 0.79, 0.67), recess * moisture);
+`
 const WEATHER = `
 uniform sampler2D uNoise;
+#ifndef PAVEMENT_WET
+#define PAVEMENT_WET
+float pavementWet = 0.0;
+#endif
 uniform vec4 uWeather; // variation, grime, streaks, wetness
 void getAlbedo() {
   dAlbedo = material_diffuse.rgb;
@@ -162,9 +179,21 @@ void getAlbedo() {
 }
 `
 // Roughness: the scanned map, broken up by the same noise as the colour. Hands and rain polish some places, dust dulls others.
-const ROUGH = (code) => code.replace("void getGlossiness() {", "uniform sampler2D uNoise;\nvoid getGlossiness() {").replace("dGlossiness += 0.0000001;", `
+// The packed green channel is roughness. Scale gloss only after converting it.
+// Use metres per pixel so grazing views soften before head-on views at the same range.
+const footprint = "smoothstep(0.012, 0.13, length(fwidth(vPositionW)))"
+const ROUGH = (code, paving) => code.replace("void getGlossiness() {", "uniform sampler2D uNoise;\n#ifndef PAVEMENT_WET\n#define PAVEMENT_WET\nfloat pavementWet = 0.0;\n#endif\nvoid getGlossiness() {")
+  .replace("dGlossiness *= texture2DBias", "dGlossiness *= 1.0 - texture2DBias")
+  .replace("dGlossiness += 0.0000001;", `
   vec2 gp = abs(dVertexNormalW.y) > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
-  dGlossiness = clamp(dGlossiness * (0.72 + 0.62 * texture2D(uNoise, gp * 0.093 + 0.3).r) + 0.16 * (texture2D(uNoise, gp * 0.61).g - 0.5), 0.02, 0.98);`)
+  float broad = texture2D(uNoise, gp * 0.093 + 0.3).r;
+  float fine = texture2D(uNoise, gp * 0.61).g;
+  float farMix = ${footprint};
+  dGlossiness = dGlossiness * (0.78 + 0.44 * broad) + 0.09 * (fine - 0.5) * (1.0 - farMix);
+  ${paving ? "dGlossiness += 0.21 * pavementWet;" : ""}
+  dGlossiness = clamp(dGlossiness * (1.0 - 0.36 * farMix), 0.025, 0.77);`)
+const filteredNormal = code => code.replace("normalMap, material_bumpiness);",
+  `normalMap, material_bumpiness * (1.0 - 0.78 * ${footprint}));`)
 // The haze between the houses lies in the shadow of the same clouds as the ground.
 const cloudyHaze = (code) => code.replace("void main() {", `
   uniform sampler2D uNoise;
@@ -197,7 +226,7 @@ function noiseTexture(device) {
   return texture(device, n, n, data)
 }
 export function texture(device, width, height, data, options = {}) {
-  const t = new pc.Texture(device, { width, height, format: options.srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 8, flipY: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, ...options })
+  const t = new pc.Texture(device, { width, height, format: options.srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: Math.min(device.maxAnisotropy || 8, mode.half ? 8 : 16), flipY: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, ...options })
   if (data instanceof Uint8Array) { const p = t.lock(); p.set(data); t.unlock() } else {
     // Straight to the graphics card; the decoded picture is not needed after that.
     t.setSource(data); t.releaseSourceAfterUpload = true; t.upload()
@@ -254,7 +283,7 @@ export class Materials {
     this.map = new Map()
     const scope = this.device.scope
     scope.resolve("uSun").setValue(SUN)
-    scope.resolve("uHaze").setValue(0.0014)
+    scope.resolve("uHaze").setValue(0.00205)
     scope.resolve("uTime").setValue(0)
     scope.resolve("uNoise").setValue(this.noise = noiseTexture(this.device))
     pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).set("fogPS", FOG)
@@ -263,6 +292,7 @@ export class Materials {
     set("shadowSoftPS", SHADOW)
     set("ambientModifierPS", INDIRECT)
     scope.resolve("uRoomGlow").setValue([0, 0, 0, 0])
+    scope.resolve("uLineRadius").setValue(0.00065)
     scope.resolve("uEye").setValue([0, 0, 0])
     scope.resolve("uCloud").setValue(0.38)
     scope.resolve("uShot").setValue(0); scope.resolve("uWithin").setValue(0); scope.resolve("uWithinSun").setValue(0)
@@ -313,8 +343,11 @@ export class Materials {
     m.aoMapChannel = "r"
     m.bumpiness = bump
     m.gloss = gloss
-    this.weather(m, weather, JOINTS[name])
-    this.chunk(m, "glossPS", ROUGH(pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("glossPS")))
+    const pavement = ["slabs", "setts", "cobble", "asphalt"].includes(name)
+    const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL)
+    this.weather(m, weather, pavement ? PAVING : JOINTS[name])
+    this.chunk(m, "normalMapPS", filteredNormal(chunks.get("normalMapPS")))
+    this.chunk(m, "glossPS", ROUGH(chunks.get("glossPS"), pavement))
     m.update()
     return m
   }
@@ -454,6 +487,13 @@ void getNormal() {
     g.fillStyle = sky
     for (const [x, y, w, h] of [[16, 16, 44, 44], [68, 16, 44, 44], [16, 68, 44, 104], [68, 68, 44, 104]]) g.fillRect(x, y, w, h)
     g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(8, 8, 112, 7); g.fillRect(0, 180, 128, 3)
+    // Bake inward shadows along jambs and rails into the same mip chain as the panes.
+    for (const [x, y, w, h] of [[16, 16, 44, 44], [68, 16, 44, 44], [16, 68, 44, 104], [68, 68, 44, 104]]) {
+      const shade = g.createLinearGradient(x, y, x, y + 10)
+      shade.addColorStop(0, "#120e0a88"); shade.addColorStop(1, "#120e0a00")
+      g.fillStyle = shade; g.fillRect(x, y, w, 10)
+      g.fillStyle = "#14100e44"; g.fillRect(x, y, 4, h)
+    }
     const m = this.base()
     m.diffuseMap = texture(this.device, 128, 192, c, { srgb: true })
     m.gloss = 0.8
@@ -550,7 +590,8 @@ void getEmission() {
     m.opacityMap = this.tex.leaf
     m.opacityMapChannel = "a"
     m.diffuseMapTiling = m.opacityMapTiling = new pc.Vec2(0.125, 1)
-    m.alphaTest = 0.42
+    // Let partial mip coverage reach MSAA. A single-sample target still needs a cutout.
+    m.alphaTest = mode.half ? 0.36 : 0.14
     m.alphaToCoverage = true
     m.cull = pc.CULLFACE_NONE
     m.gloss = 0.14
@@ -567,12 +608,13 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
     return m
   }
   // Wires and railings never get thinner than about a pixel, so they stay whole lines in the distance.
-  thin(m, least = 0.00055) {
+  thin(m, radius = 0.006, cap = 0.062) {
     this.chunk(m, "normalVS", `
       uniform vec3 uEye;
+      uniform float uLineRadius;
       ${pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).get("normalVS").replace("return normalize(dNormalMatrix * localNormal);", `
         vec3 n = normalize(dNormalMatrix * localNormal);
-        gl_Position = matrix_viewProjection * vec4(dPositionW + n * clamp(distance(dPositionW, uEye) * ${least} - 0.006, 0.0, 0.05), 1.0);
+        gl_Position = matrix_viewProjection * vec4(dPositionW + n * clamp(distance(dPositionW, uEye) * uLineRadius - ${radius}, 0.0, ${cap}), 1.0);
         return n;`)}`)
     m.update()
     return m
@@ -618,7 +660,7 @@ float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
         m.bumpiness = part === "head" ? 0.85 : 1.1
       }
       // Films hold a white board under a face in the shade: people get a little more of the light from the sky.
-      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix(sky + glow,", "return 1.12 * mix(sky + glow,"))
+      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix((sky + glow)", "return 1.12 * mix((sky + glow)"))
       if (part === "head") {
         // The scans are bright; in the evening sun skin has to keep its colour instead of burning out.
         m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)

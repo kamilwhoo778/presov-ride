@@ -48,7 +48,7 @@ async function main() {
   addCollector(app, mesh, mats)
   const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
-  const [bikeModel] = await Promise.all([BikeModel.load(app).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
+  const [bikeModel] = await Promise.all([BikeModel.load(app, mats).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
   const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE })
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), level: 0, room: null, riding: false, leaving: false, x: start.x, z: start.z }

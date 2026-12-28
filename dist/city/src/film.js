@@ -26,7 +26,41 @@ export class Film extends pc.CameraFrameEffect {
         float g = filmNoise(p) + filmNoise(p + 17.3) - 1.0, m = dot(c, vec3(0.3, 0.6, 0.1));
         return max(c + g * uFilm.x * (0.18 + 2.7 * m * (1.0 - m)), 0.0);
       }` })
-    this.v = new Float32Array([0.026, 1, 0, 0]); this.n = 0
+    this.v = new Float32Array([0.009, 1, 0, 0]); this.n = 0
   }
   update() { this.v[2] = (this.n = (this.n + 1) % 61) * 3.7; this.setUniform("uFilm", this.v) }
+}
+
+// Resolve diagonal steps and isolated highlights after MSAA, before tone mapping.
+// Work in the existing compose pass so there is no history buffer or extra scene draw.
+export class EdgeResolve extends pc.CameraFrameEffect {
+  constructor(device) {
+    super(device, "edgeResolve", { slot: pc.COMPOSESLOT_SCENE, glsl: `
+      float edgeValue(vec3 c) {
+        float y = max(dot(c, vec3(0.25, 0.65, 0.10)), 0.0);
+        return sqrt(y / (1.0 + y));
+      }
+      vec4 applyEdgeResolve(vec4 scene, vec2 uv) {
+        vec2 px = 1.0 / vec2(textureSize(sceneTexture, 0));
+        vec3 n = texture2DLod(sceneTexture, uv + vec2(0.0, px.y), 0.0).rgb;
+        vec3 s = texture2DLod(sceneTexture, uv - vec2(0.0, px.y), 0.0).rgb;
+        vec3 e = texture2DLod(sceneTexture, uv + vec2(px.x, 0.0), 0.0).rgb;
+        vec3 w = texture2DLod(sceneTexture, uv - vec2(px.x, 0.0), 0.0).rgb;
+        vec4 l = vec4(edgeValue(n), edgeValue(s), edgeValue(e), edgeValue(w));
+        float mid = edgeValue(scene.rgb);
+        float lo = min(mid, min(min(l.x, l.y), min(l.z, l.w)));
+        float hi = max(mid, max(max(l.x, l.y), max(l.z, l.w)));
+        float span = hi - lo;
+        float contrast = smoothstep(0.04, 0.14, span);
+        if (contrast > 0.0) {
+          vec2 slope = abs(l.xz - l.yw);
+          float diagonal = min(slope.x, slope.y) / span;
+          float peak = abs(mid - dot(l, vec4(0.25))) / span;
+          float coverage = max(0.44 * diagonal, 0.5 * smoothstep(0.29, 0.82, peak));
+          vec3 adjacent = min(0.25 * (n + s + e + w), scene.rgb * 2.0 + 0.28);
+          scene.rgb = mix(scene.rgb, adjacent, coverage * contrast);
+        }
+        return scene;
+      }` })
+  }
 }

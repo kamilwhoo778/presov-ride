@@ -99,7 +99,7 @@ export function place(city, world) {
   for (const q of main) {
     for (const o of [-2.05, -1.45, 1.45, 2.05]) for (let i = 0; i < q.p.length - 1; i++) {
       const [a, b] = [q.p[i], q.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / l) * o, nz = ((b[0] - a[0]) / l) * o
-      wires.bar([a[0] + nx, 5.75, a[1] + nz], [b[0] + nx, 5.75, b[1] + nz], 0.009, 0.009, 3, dark)
+      wires.bar([a[0] + nx, 5.75, a[1] + nz], [b[0] + nx, 5.75, b[1] + nz], 0.009, 0.009, 6, dark)
     }
     along(q.p, 29, (x, z, dx, dz) => {
       const ends = []
@@ -110,7 +110,7 @@ export function place(city, world) {
       }
       if (ends.length === 2) {
         const [a, b] = ends, mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-        wires.bar([a[0], 6.05, a[1]], [mid[0], 5.82, mid[1]], 0.006, 0.006, 3, dark); wires.bar([mid[0], 5.82, mid[1]], [b[0], 6.05, b[1]], 0.006, 0.006, 3, dark)
+        wires.bar([a[0], 6.05, a[1]], [mid[0], 5.82, mid[1]], 0.006, 0.006, 6, dark); wires.bar([mid[0], 5.82, mid[1]], [b[0], 6.05, b[1]], 0.006, 0.006, 6, dark)
       }
     })
   }

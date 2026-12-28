@@ -21,6 +21,12 @@ You start on Hlavná ulica in front of the co-cathedral and can walk, run or rid
 - Tests: `node tests/city-data.cjs`, `node tests/city-talk.mjs`, `node tests/city-drive.mjs`, `node tests/city-geometry.mjs`, `node tests/city-movement.mjs`, `node tests/city-rooms.mjs`, `node tests/city-phone.cjs` and `node tests/city-browser.cjs` (need Playwright).
 - Sources and licences: `dist/city/CREDITS.txt`.
 
+## Checking rendering changes
+
+Run `node tests/city-resolution.mjs` for render scale and projected wire width. Run `node tests/city-materials.cjs` with Playwright for mip filtering, roughness conversion, normal filtering, surface wear and foliage coverage. Set `CHROMIUM_PATH` to use a local Chromium executable.
+
+For a repeatable camera check, open `/city/?lab&q=medium&lite=1` at 960 × 540. Run `lab.freeze(); lab.run(0.2)` at the square. For the trolley wires and sidewalk, run `lab.look(71, 1.77, 34, 52, 2.1, -16)`. At each location, take a reference frame and then rotate by `lab.view.camera.rotateLocal(0, 0.085, 0); lab.view.shoot(1/60)` twice, capturing each step. Look for changes in the paving joints, foliage gaps, spoke highlights and cable continuity. Keep the viewport, quality and asset tier fixed between runs.
+
 ## Deploy on Cloudflare Pages
 
 Connect the GitHub repository, select branch `main`, choose no framework, set the build command to `exit 0` and the output directory to `dist`. The app uses relative paths and self-hosted scripts, workers, textures and WASM. Serve over HTTPS. No environment variables or API keys are needed.
