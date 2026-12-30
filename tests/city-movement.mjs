@@ -64,4 +64,23 @@ assert(stats.walk.n > 200 && (1000 * stats.walk.slide) / stats.walk.n < 6, "feet
 assert((1000 * stats.idle.slide) / stats.idle.n < 0.8, "feet slide while standing")
 assert(low > -0.03 && high < 1.95 && high > 1.5)
 for (const s of Object.values(stats)) assert(s.jump < 14, "pose pops")
+
+// A passer-by turning on the spot steps round instead of twisting the legs; walking slowly does not skate.
+for (const set of ["m", "f"]) {
+  const r = new Rig(clips, offsets, parents, { set, seed: 5.4, vary: 1 }), b = { x: 0, z: 0, yaw: 0, speed: 0, turn: 0 }
+  let prev = null, twist = 0, steps = 0, pop = 0, slid = 0, n = 0
+  for (let i = 0; i < 60 * 8; i++) {
+    const t = i * dt
+    if (t < 4) { const off = wrap((Math.floor(t / 2) % 2 ? 0 : 2) - b.yaw), k = Math.abs(off) > 0.25 ? Math.max(-2.6, Math.min(2.6, off * 4)) : 0; b.turn += (k - b.turn) * (1 - Math.exp(-dt * 8)); b.yaw = wrap(b.yaw + b.turn * dt) }
+    else { b.turn = 0; b.speed = 0.35; b.x += Math.sin(b.yaw) * b.speed * dt; b.z += Math.cos(b.yaw) * b.speed * dt }
+    const W = r.update(dt, { ...b }), now = W.map((w) => w.p.slice())
+    r.feet.forEach((f, k) => { if (f.locked) twist = Math.max(twist, Math.abs(wrap(b.yaw - f.yaw))); if (f.step === 0) steps++; if (prev && f.locked && t > 4.5) { slid += Math.hypot(now[feet[k]][0] - prev[feet[k]][0], now[feet[k]][2] - prev[feet[k]][2]); n++ } })
+    if (prev) for (let j = 0; j < now.length; j++) pop = Math.max(pop, Math.hypot(...now[j].map((v, q) => v - prev[j][q])) / dt)
+    prev = now
+  }
+  console.log(set, "spot turn steps", steps, "most twist", twist.toFixed(2), "slow walk slide mm/frame", ((1000 * slid) / n).toFixed(2), "fastest joint", pop.toFixed(1))
+  assert(steps >= 4 && twist < 1.15, "legs twist while turning on the spot")
+  assert(n > 200 && (1000 * slid) / n < 3, "feet slide while walking slowly")
+  assert(pop < 14, "pose pops")
+}
 console.log("Movement and animation tests passed")

@@ -11,7 +11,8 @@ export function approach(p, x, z, dt, pace = 1.15, stop = true) {
   const off = wrap(atan2(dx, dz) - p.yaw), turn = clamp(off * 7, -4.2, 4.2)
   p.turn += (turn - p.turn) * (1 - exp(-dt * 12))
   p.yaw = wrap(p.yaw + clamp(p.turn * dt, -abs(off), abs(off)))
-  const want = (stop ? min(pace, d * 3 + 0.14) : pace) * (abs(off) > 1 ? 0.15 : 1)
+  // Slow down gradually the further there is to turn, rather than all at once.
+  const want = (stop ? min(pace, d * 3 + 0.14) : pace) * (1 - 0.85 * smooth((abs(off) - 0.7) / 0.6))
   p.speed += clamp(want - p.speed, -3.6 * dt, 2.7 * dt)
   // Close in on the point exactly even while the last bit of turning happens.
   const m = min(d, p.speed * dt), k = d < 0.35 ? 1 : 0
