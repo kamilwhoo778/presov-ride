@@ -1,0 +1,60 @@
+# Cloudflare Pages headers. Output directory is dist, so paths start at /city/.
+# The game starts downloading only after every module has loaded and WebGL is up.
+# These hints let the browser fetch the modules and the start-up data at once, with the page.
+# Keep the lists in step with the imports and the Promise.all in src/main.js (tests/city-headers.cjs checks the files exist).
+/city/
+  Link: </city/lib/playcanvas.min.mjs>; rel=modulepreload
+  Link: </city/src/main.js>; rel=modulepreload
+  Link: </city/src/buildings.js>; rel=modulepreload
+  Link: </city/src/geometry.js>; rel=modulepreload
+  Link: </city/lib/earcut.js>; rel=modulepreload
+  Link: </city/src/facade.js>; rel=modulepreload
+  Link: </city/src/passages.js>; rel=modulepreload
+  Link: </city/src/rooms.js>; rel=modulepreload
+  Link: </city/src/terrain.js>; rel=modulepreload
+  Link: </city/src/florian.js>; rel=modulepreload
+  Link: </city/src/landmarks.js>; rel=modulepreload
+  Link: </city/src/park.js>; rel=modulepreload
+  Link: </city/src/south.js>; rel=modulepreload
+  Link: </city/src/novum.js>; rel=modulepreload
+  Link: </city/src/collision.js>; rel=modulepreload
+  Link: </city/src/materials.js>; rel=modulepreload
+  Link: </city/src/device.js>; rel=modulepreload
+  Link: </city/src/sun.js>; rel=modulepreload
+  Link: </city/src/bounce.js>; rel=modulepreload
+  Link: </city/src/render.js>; rel=modulepreload
+  Link: </city/src/film.js>; rel=modulepreload
+  Link: </city/src/sight.js>; rel=modulepreload
+  Link: </city/src/props.js>; rel=modulepreload
+  Link: </city/src/trees.js>; rel=modulepreload
+  Link: </city/src/rig.js>; rel=modulepreload
+  Link: </city/src/player.js>; rel=modulepreload
+  Link: </city/src/bike.js>; rel=modulepreload
+  Link: </city/src/moves.js>; rel=modulepreload
+  Link: </city/src/avatar.js>; rel=modulepreload
+  Link: </city/src/people.js>; rel=modulepreload
+  Link: </city/src/mind.js>; rel=modulepreload
+  Link: </city/src/transit.js>; rel=modulepreload
+  Link: </city/src/coach.js>; rel=modulepreload
+  Link: </city/src/drive.js>; rel=modulepreload
+  Link: </city/src/camera.js>; rel=modulepreload
+  Link: </city/src/ui.js>; rel=modulepreload
+  Link: </city/src/audio.js>; rel=modulepreload
+  Link: </city/src/inside.js>; rel=modulepreload
+  Link: </city/src/church.js>; rel=modulepreload
+  Link: </city/src/stops.js>; rel=modulepreload
+  Link: </city/data/city.json>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/clips.bin>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/neptune.bin>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/voices.json>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/bust.bin>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/novum.json>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/brands.json>; rel=preload; as=fetch; crossorigin=anonymous
+  Link: </city/data/clips.json>; rel=preload; as=fetch; crossorigin=anonymous
+
+# Engine, textures, people, sounds and voices change rarely. Cache them for a day, then refresh in the background.
+# Code and data under src/ and data/ keep the Pages default (revalidate every load), so a deploy never mixes old and new.
+/city/lib/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/city/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
