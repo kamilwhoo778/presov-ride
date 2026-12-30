@@ -40,11 +40,15 @@ export class Eye {
     const yaw = this.yaw + this.back * Math.PI, want = (s.riding ? 4.3 + wide * 1.1 : 3.7 + Math.min(1, s.speed / 3.5) * 0.6) * this.zoom, high = s.riding ? 1.3 : s.seated ? 0.95 : 1.22
     if (!this.target) this.target = [s.x, s.y + high, s.z]
     const k = damp(dt, 14); this.target[0] = mix(this.target[0], s.x, k); this.target[1] = mix(this.target[1], s.y + high, damp(dt, 8)); this.target[2] = mix(this.target[2], s.z, k)
-    const cp = Math.cos(this.pitch), sx = Math.sin(yaw), sz = Math.cos(yaw), shoulder = s.riding ? 0.2 : 0.42
-    // Right of the subject is (-cos, sin) when looking along (sin, cos).
-    const px = this.target[0] - sz * shoulder, pz = this.target[2] + sx * shoulder
-    const room = Math.max(0.45, this.world.ray(px, pz, -sx, -sz, want + 0.4) - 0.4)
-    this.clear = room < this.clear ? room : mix(this.clear, room, damp(dt, 3))
+    const cp = Math.cos(this.pitch), sx = Math.sin(yaw), sz = Math.cos(yaw), wide2 = s.riding ? 0.2 : 0.42
+    // Right of the subject is (-cos, sin) when looking along (sin, cos). With a wall at that shoulder the camera
+    // moves in behind the head instead of starting its view inside the wall.
+    const side = Math.max(0, Math.min(wide2, this.world.ray(this.target[0], this.target[2], -sz, sx, wide2 + 0.3) - 0.3))
+    this.arm = this.arm === undefined || side < this.arm ? side : mix(this.arm, side, damp(dt, 3))
+    const px = this.target[0] - sz * this.arm, pz = this.target[2] + sx * this.arm
+    const free = this.world.ray(px, pz, -sx, -sz, want + 0.4), room = Math.max(0.45, free - 0.4)
+    // Pull in fast but not in one jump: the 0.4 m kept free behind the camera allows up to 0.3 m of easing.
+    this.clear = room < this.clear ? Math.max(room, Math.min(room + 0.3, free - 0.1, mix(this.clear, room, damp(dt, 18)))) : mix(this.clear, room, damp(dt, 3))
     const d = Math.min(want, this.clear)
     const sway = 0.006, x = px - sx * cp * d, z = pz - sz * cp * d, y = Math.min(this.world.lid(px - sx * cp * d, pz - sz * cp * d) - 0.25, Math.max(0.22 + (s.level ? s.y : 0), this.target[1] + 0.1 + Math.sin(this.pitch) * d))
     const talk = this.converse(dt, s), t = this.near * this.near * (3 - 2 * this.near), at = talk ? [mix(x, talk[0], t), mix(y, talk[1], t), mix(z, talk[2], t)] : [x, y, z]

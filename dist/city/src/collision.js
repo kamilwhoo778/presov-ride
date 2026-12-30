@@ -107,7 +107,8 @@ export class World {
       const dx = s.bx - s.ax, dz = s.bz - s.az, l = dx * dx + dz * dz
       const t = l ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l)) : 0
       const ex = x - s.ax - dx * t, ez = z - s.az - dz * t, d = Math.hypot(ex, ez), depth = r + s.r - d
-      if (depth > 1e-6 && (!best || depth > best.depth)) best = { depth, x: d ? ex / d : 1, z: d ? ez / d : 0 }
+      // A post or tree (round, small) gives a normal that turns as you pass it; walls and big basins do not.
+      if (depth > 1e-6 && (!best || depth > best.depth)) best = { depth, x: d ? ex / d : 1, z: d ? ez / d : 0, round: !l && s.r < 1 }
     } }
     if (!this.level) look(this.grid.get(cell))
     for (const m of this.rooms) if (m.near(x, z, 1)) look((this.closed && !m.open ? m.shut : m.walls[this.level])?.get(cell))
@@ -162,7 +163,13 @@ export class World {
   // Distance to the first wall along a direction, for the camera.
   ray(x, z, dx, dz, max) {
     const room = this.rooms.find((r) => r.near(x, z) && r.view(x, z, this.level))
-    for (let t = 0; t <= max; t += 0.2) { const px = x + dx * t, pz = z + dz * t; if (room ? !room.view(px, pz, this.level) && (this.level || this.insideBuilding(px, pz)) : this.insideBuilding(px, pz)) return Math.max(0, t - 0.2) }
+    const wall = (t) => { const px = x + dx * t, pz = z + dz * t; return room ? !room.view(px, pz, this.level) && (this.level || this.insideBuilding(px, pz)) : this.insideBuilding(px, pz) }
+    for (let t = 0; t <= max; t += 0.2) if (wall(t)) {
+      // Narrow the 20 cm step down to 2.5 cm, so the camera eases towards a wall instead of jumping in steps.
+      let lo = Math.max(0, t - 0.2), hi = t
+      if (t > 0) for (let i = 0; i < 3; i++) { const m = (lo + hi) / 2; if (wall(m)) hi = m; else lo = m }
+      return lo
+    }
     return max
   }
   height(x, z) {

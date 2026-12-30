@@ -18,6 +18,16 @@ assert(rides[0][0] < -1, "steering is mirrored")
 // Returning to a tab after five minutes does not teleport.
 const gap = new Walker(open); for (let i = 0; i < 120; i++) gap.step(1 / 60, { x: 0, z: 1, run: true }); const z = gap.z; gap.step(300, { x: 0, z: 1, run: true }); assert(gap.z - z < 1)
 
+// Walking at a slant into a wall or a row of posts slides along it instead of sticking; head-on still stops.
+const along = (world, deg) => { const a = (deg * Math.PI) / 180, w = new Walker(world); for (let i = 0; i < 240; i++) w.step(1 / 60, { x: Math.cos(a), z: Math.sin(a), run: false }); return w.x }
+const wall = new World({ buildings: [{ r: [[-50, 1], [50, 1], [50, 5], [-50, 5]] }] }), posts = new World({ buildings: [] })
+for (let x = -30; x <= 30; x += 0.35) posts.addCircle(x, 1, 0.17)
+assert(along(wall, 60) > 2, "sticks to a wall at 30 degrees off head-on")
+assert(along(posts, 45) > 2.5, "sticks to a row of posts")
+assert(along(wall, 85) < 0.3, "slides along a wall it walks straight into")
+// Letting go of the stick at a sprint plants the feet within two metres.
+{ const w = new Walker(open); for (let i = 0; i < 240; i++) w.step(1 / 60, { x: 0, z: 1, run: true }); const z0 = w.z; for (let i = 0; i < 120; i++) w.step(1 / 60, { x: 0, z: 0 }); assert(!w.speed && w.z - z0 < 2, String(w.z - z0)) }
+
 // Bike never enters a building, and getting off always lands in free space.
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 for (let n = 0; n < 60; n++) {
