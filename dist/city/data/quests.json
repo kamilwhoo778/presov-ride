@@ -1,0 +1,71 @@
+{
+  "note": "Small errands in places of Prešov that do not move. Coordinates are city metres (x, z) as in city.json. A step is done on arrival (room, place, ride) or by a talk.",
+  "quests": [
+    {
+      "id": "kostol",
+      "title": "Otvorená konkatedrála",
+      "giver": "maria",
+      "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
+      "pitch": ["[sigh] Ach, nohy mi už neslúžia.", ["Môžete sa pozrieť, či je Konkatedrála sv. Mikuláša otvorená?", "Môžeš sa pozrieť, či je Konkatedrála sv. Mikuláša otvorená?"]],
+      "yes": ["Jasné, pozriem sa.", "Jasné, pozriem sa."],
+      "thanks": [["[joy] Ďakujem! Je hneď tu, na Hlavnej.", "[joy] Ďakujem! Je hneď tu, na Hlavnej."]],
+      "steps": [
+        { "go": "room", "room": "church", "goal": "Vojdite do Konkatedrály sv. Mikuláša" }
+      ],
+      "done": "Konkatedrála je otvorená"
+    },
+    {
+      "id": "balik",
+      "title": "Balík do Novum",
+      "giver": "katka",
+      "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
+      "pitch": ["Kolegyňa v Novume čaká na tento balík.", ["Zaneste jej ho, prosím. Ja tu musím počkať.", "Zanes jej ho, prosím. Ja tu musím počkať."]],
+      "yes": ["Dobre, zanesiem ho.", "Dobre, zanesiem ho."],
+      "thanks": [["[joy] Super! Novum je na juhu, na konci Hlavnej.", "[joy] Super! Novum je na juhu, na konci Hlavnej."]],
+      "steps": [
+        { "go": "room", "room": "novum", "goal": "Odneste balík do Novum" }
+      ],
+      "done": "Balík je v Novume"
+    },
+    {
+      "id": "trojica",
+      "title": "Trolejbusom na Trojicu",
+      "giver": "milan",
+      "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
+      "pitch": ["[joy] Celý život som jazdil trolejbusom.", ["Odvezte sa až na zastávku Trojica. Uvidíte Hlavnú z okna.", "Odvez sa až na zastávku Trojica. Uvidíš Hlavnú z okna."]],
+      "yes": ["Dobre, skúsim to.", "Dobre, skúsim to."],
+      "thanks": [["[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!", "[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!"]],
+      "steps": [
+        { "go": "ride", "stop": "Trojica", "at": [[-19.54, -213.34], [9.47, -98.56]], "r": 25, "goal": "Odvezte sa trolejbusom na zastávku Trojica" }
+      ],
+      "done": "Ste na Trojici"
+    },
+    {
+      "id": "divadlo",
+      "title": "Plagát pred divadlom",
+      "giver": "anna",
+      "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
+      "pitch": ["Chcem vziať žiakov do divadla.", ["Pozriete sa, čo hrá Divadlo Jonáša Záborského? Plagát je na námestí pred ním.", "Pozrieš sa, čo hrá Divadlo Jonáša Záborského? Plagát je na námestí pred ním."]],
+      "yes": ["Jasné, pozriem sa.", "Jasné, pozriem sa."],
+      "thanks": [["[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum.", "[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum."]],
+      "steps": [
+        { "go": "place", "at": [[394.5, 527.9]], "r": 18, "goal": "Nájdite námestie pred Divadlom Jonáša Záborského" }
+      ],
+      "done": "Ste pred divadlom"
+    },
+    {
+      "id": "fontana",
+      "title": "Fotka zo svadby",
+      "giver": "zuzana",
+      "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
+      "pitch": ["Fotila som svadbu a mám jednu fotku navyše.", ["Pri Neptúnovej fontáne sa stretávajú moji známi. Dajte ju niekomu z nich.", "Pri Neptúnovej fontáne sa stretávajú moji známi. Daj ju niekomu z nich."]],
+      "yes": ["Dobre, zanesiem ju.", "Dobre, zanesiem ju."],
+      "thanks": [["[joy] Ďakujem! Fontána je na Hlavnej, pri radnici.", "[joy] Ďakujem! Fontána je na Hlavnej, pri radnici."]],
+      "steps": [
+        { "go": "place", "at": [[73, 118]], "r": 12, "goal": "Prineste fotku k Neptúnovej fontáne" },
+        { "go": "talk", "at": [[73, 118]], "r": 30, "goal": "Dajte fotku niekomu pri fontáne", "text": ["Toto vám posiela {giver}.", "Toto ti posiela {giver}."], "reply": ["[surprise] Fotka zo svadby? To je krásne!", ["[joy] Poďakujte jej odo mňa.", "[joy] Poďakuj jej odo mňa."]] }
+      ],
+      "done": "Fotka je doručená"
+    }
+  ]
+}

@@ -25,6 +25,7 @@ import { SUN } from "./sun.js"
 import { Interiors } from "./inside.js"
 import { letters } from "./south.js"
 import { stops, stopBoards } from "./stops.js"
+import { quests } from "./quest.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
@@ -231,6 +232,7 @@ async function main() {
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
     crowd.eye = ear; transit.update(dt, hero, crowd.list)
     crowd.update(dt, hero, talk?.p); world.level = hero.level
+    quests.update(dt, hero, crowd)
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
     sound.update(dt, ear, { on: hero.riding, speed: subject.speed, effort: hero.bike.effort }, crowd.near, hero.room?.id)
     if (!hold) eye.update(dt, subject, input.on("KeyQ"))
