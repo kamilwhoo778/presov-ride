@@ -259,24 +259,66 @@ green = unary_union(green).intersection(extent)
 paths = unary_union([LineString(pts(w)).buffer(1.15) for w in ways.values() if tags(w).get("highway") in ("footway", "path", "steps", "pedestrian") and len(w["nodes"]) > 1]).intersection(green)
 water = unary_union([Polygon(pts(w)).buffer(0) for w in ways.values() if tags(w).get("natural") == "water" and len(w["nodes"]) > 3 and Polygon(pts(w)).intersects(near)])
 grass = green.difference(unary_union([paths, road, solid, water.buffer(1.1)]))
-plaza = axis.buffer(48).difference(unary_union([road, green, solid]))
-gravel = unary_union([paths, water.buffer(1.1).intersection(green)]).difference(unary_union([road, solid]))
-rest = extent.difference(unary_union([road, green, plaza, solid]))
+# Walks outside the park: every footway, path, steps, cycleway and pedestrian street or courtyard of the map, drawn as
+# paving (or as gravel when the map says the surface is loose). Tunnels and passages through houses stay hidden.
+LOOSE = ("unpaved", "gravel", "fine_gravel", "compacted", "dirt", "ground", "earth", "grass", "pebblestone")
+HALF = {"footway": 1.15, "path": 0.9, "steps": 1.2, "cycleway": 1.25, "pedestrian": 2.2}
+paved_walks, loose_walks = [], []
+# The playable ground also takes in the theatre and Novum (south.py widens the bounds the same way).
+wide = unary_union([near, *(p.buffer(46) for i, _, p in sources if i in (82142672, 82412536))])
+for w in ways.values():
+    t = tags(w)
+    kind = t.get("highway") if t.get("highway") in HALF else ("pedestrian" if t.get("area:highway") in ("footway", "pedestrian") else None)
+    if not kind or len(w["nodes"]) < 2 or t.get("tunnel") in ("yes", "building_passage") or t.get("indoor") == "yes" or t.get("layer", "0")[0] == "-":
+        continue
+    q = pts(w)
+    if (t.get("area") == "yes" or "area:highway" in t) and len(q) > 3 and w["nodes"][0] == w["nodes"][-1]:
+        shape = Polygon(q).buffer(0)
+    else:
+        shape = LineString(q).buffer(HALF[kind], quad_segs=2)
+    if shape.intersects(wide):
+        (loose_walks if t.get("surface") in LOOSE else paved_walks).append(shape)
+from shapely import set_precision  # a 1 cm grid keeps the many thin walks from crossing without a shared node
+paved_walks = set_precision(unary_union(paved_walks).intersection(wide.buffer(20)).difference(green).buffer(0.3).buffer(-0.3), 0.01)
+loose_walks = set_precision(unary_union(loose_walks).intersection(wide.buffer(20)).difference(green), 0.01)
+plaza = set_precision(unary_union([axis.buffer(48), paved_walks]), 0.01).difference(set_precision(unary_union([road, green, solid, loose_walks]), 0.01))
+gravel = unary_union([paths, water.buffer(1.1).intersection(green), loose_walks]).difference(unary_union([road, solid]))
+rest = extent.difference(unary_union([road, green, plaza, solid, loose_walks]))
 yards = unary_union(yard).intersection(rest)
 rest = rest.difference(yards)
 
 points = {"trees": [], "benches": [], "statues": [], "bins": [], "bollards": []}
 open_ground = unary_union([road.buffer(-0.4), solid])
 benches = []
+
+
+def free(p, blocked, most=2.0):
+    """A bench the map puts just inside a wall or on the kerb line, moved 0.6 m clear of it; None when that is too far."""
+    if not p.within(blocked):
+        return p
+    edge = nearest_points(p, blocked.boundary)[1]
+    d = p.distance(edge) or 1e-6
+    q = Point(edge.x + (edge.x - p.x) / d * 0.6, edge.y + (edge.y - p.y) / d * 0.6)
+    return q if q.distance(p) <= most and not q.within(blocked) else None
+
+
 for e in nodes.values():
     t, p = tags(e), Point(xz(e))
+    if t.get("amenity") == "bench" and p.within(wide):
+        # A bench the map puts inside a house goes to the nearest spot 0.5 m outside the walls.
+        q = nearest_points(p, solid.buffer(0.5).boundary)[1] if p.within(solid) else p
+        q = q if q.distance(p) <= 5 else None
+        q = q and free(q, open_ground)
+        if q:
+            benches.append((q, None, t.get("backrest") == "no"))
+            if q is not p or not p.within(near):
+                print("bench", e["id"], "moved", round(q.distance(p), 2))
+        continue
     if not t or not p.within(near) or p.within(solid):
         continue
     at = [round(p.x, 2), round(p.y, 2)]
     if t.get("natural") == "tree" and not p.within(open_ground):
         points["trees"].append(at + [1 if t.get("leaf_type") == "needleleaved" else 0])
-    elif t.get("amenity") == "bench" and not p.within(open_ground):
-        benches.append((p, None, t.get("backrest") == "no"))
     elif t.get("amenity") == "waste_basket":
         points["bins"].append(at)
     elif t.get("barrier") == "bollard":
@@ -372,7 +414,7 @@ city = {
     "source": "OpenStreetMap contributors, ODbL 1.0",
     "origin": [LAT, LON],
     "buildings": buildings,
-    "ground": {k: pack(v) for k, v in {"road": road, "grass": grass, "gravel": gravel, "plaza": plaza, "yard": yards, "rest": rest}.items()},
+    "ground": {k: pack(v, 0.1 if k in ("plaza", "rest", "gravel") else 0.05) for k, v in {"road": road, "grass": grass, "gravel": gravel, "plaza": plaza, "yard": yards, "rest": rest}.items()},
     "roads": lines, "crossings": crossings,
     "transit": transit,
     "bounds": pack(axis.buffer(118), 1.5),
