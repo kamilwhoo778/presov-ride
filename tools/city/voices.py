@@ -1,6 +1,8 @@
 """Speak the lines of voices.json with Supertonic 3 (Slovak, runs offline) and write one MP3 per line.
 
-Usage: python voices.py tools/city/voices.json <dist/city>
+Usage: python voices.py tools/city/voices.json <dist/city> [laughs] [--text]
+With --text only voices.json is written. Nothing is spoken or deleted, and a line without a recording gets an empty key,
+so the game shows it as a subtitle until a full run speaks it.
 Needs supertonic, numpy and ffmpeg. Files are named after voice and text, so only new or changed lines are spoken
 and files nobody uses any more are deleted.
 A line may begin with a mood: [joy], [laugh], [sad], [sigh], [angry], [fear], [surprise], [tender], [shy] or [calm]. It changes
@@ -11,7 +13,8 @@ In "say" and "hero.lines" the part before " / " is formal, the part after it inf
 import glob, hashlib, json, os, re, subprocess, sys
 import numpy as np
 
-script, out = json.load(open(sys.argv[1])), sys.argv[2]
+TEXT = "--text" in sys.argv; sys.argv = [a for a in sys.argv if a != "--text"]
+script, out = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
 os.makedirs(f"{out}/assets/voices", exist_ok=True)
 people, manner, HERO = script["people"], script["manner"], script["hero"]["voice"]
 jobs = {}
@@ -23,6 +26,8 @@ def line(voice, text):
     mood, text = (m[1], text[m.end():]) if m else ("", text)
     key = voice + hashlib.sha1((f"{voice}|{text}|{mood}" if mood not in ("", "calm") else f"{voice}|{text}").encode()).hexdigest()[:8]
     jobs[key] = (voice, text, mood)
+    if TEXT and not os.path.exists(f"{out}/assets/voices/{key}.mp3"):
+        key = ""
     return [key, text, mood] if mood else [key, text]
 
 
@@ -84,10 +89,12 @@ for name, lines in script["phone"].items():
     book["phone"][name] = [line(people[name]["voice"], t) for t in lines]
 
 def save():
-    json.dump(book, open(f"{out}/data/voices.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(book, open(f"{out}/data/voices.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 
 save()
+if TEXT:
+    sys.exit(print(len(jobs), "lines, written as text only"))
 path = lambda key: f"{out}/assets/voices/{key}.mp3"
 missing = [k for k in jobs if not os.path.exists(path(k))]
 if missing:
