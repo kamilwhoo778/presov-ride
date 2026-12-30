@@ -121,6 +121,10 @@ kbd{font:600 15px/1 var(--sans);text-shadow:none;color:#24201a;background:var(--
  .touch #prompt{max-width:72vw}
 }
 @media(max-height:360px){.touch #speed{display:flex;align-items:baseline;gap:4px}.touch #speed b{font-size:24px}}
+/* Interaction feedback: the action button rests dim with nothing in reach, the E key sinks while held. */
+#pads #do[aria-disabled=true]:not(.down){opacity:.5}
+#prompt kbd{transition:transform .08s,box-shadow .08s}
+#prompt.fired kbd{transform:translateY(2px);box-shadow:0 0 0 #b9ad98}
 #menu{position:fixed;top:0;right:0;bottom:0;width:min(360px,100%);padding:0 30px calc(28px + env(safe-area-inset-bottom));box-sizing:border-box;max-height:100dvh;background:#f7f3ea;color:#2a251d;transform:translateX(100%);visibility:hidden;transition:transform .35s,visibility .35s;overflow:auto;box-shadow:-8px 0 40px rgba(20,14,8,.35)}
 #menu.on{transform:none;visibility:visible}
 #menu header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;padding:calc(18px + env(safe-area-inset-top)) 0 10px;background:#f7f3ea;z-index:1}

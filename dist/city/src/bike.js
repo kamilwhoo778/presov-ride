@@ -26,8 +26,9 @@ export class Bike {
     const v = this.speed, gas = input.brake ? 0 : input.gas
     this.effort += (gas - this.effort) * (1 - Math.exp(-STEP * 8))
     this.speed = Math.max(0, v + STEP * (this.effort * Math.min(2.3, 11 / Math.max(v, 1.4)) * (v > 9 ? 0.25 : 1) - input.brake * 5.6 - (v > 0.02 ? 0.09 : 0) - 0.011 * v * v))
-    const most = Math.min(0.62, Math.atan((WHEELBASE * 4.6) / (v * v + 0.5)))
-    this.steer += (input.steer * most - this.steer) * (1 - Math.exp(-STEP * (v > 4 ? 5.5 : 8)))
+    // Up to 0.6 g of cornering (a lean of about 31 degrees) and a quick bar, so the bicycle carves instead of drifting wide.
+    const most = Math.min(0.62, Math.atan((WHEELBASE * 5.9) / (v * v + 0.5)))
+    this.steer += (input.steer * most - this.steer) * (1 - Math.exp(-STEP * (v > 4 ? 7 : 9.5)))
     this.turn = (-this.speed * Math.tan(this.steer)) / WHEELBASE
     this.yaw = wrap(this.yaw + this.turn * STEP)
     const target = Math.atan((-this.turn * this.speed) / 9.81)
@@ -61,6 +62,10 @@ export class Bike {
       this.back -= STEP; this.speed = 0; this.yaw = wrap(this.yaw - input.steer * STEP * 1.6)
       const m = this.world.move(r.x, r.z, -Math.sin(this.yaw) * 0.7 * STEP, -Math.cos(this.yaw) * 0.7 * STEP, RADIUS); r.x = m.x; r.z = m.z
     } else this.back = 0
+    // Wedged with a wheel in a corner the push-out can cancel the ride without any head-on hit: the speed follows the
+    // ground really covered, so the wheels do not spin up against a wall.
+    const meant = this.speed * STEP, moved = Math.hypot(r.x - this.x, r.z - this.z)
+    if (meant > 0.002 && !(this.back > 0) && moved < meant * 0.5) this.speed += (moved / STEP - this.speed) * 0.1
     this.edge = r.edge ? 1 : Math.max(0, this.edge - STEP)
     this.x = r.x
     this.z = r.z

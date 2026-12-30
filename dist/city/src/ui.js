@@ -83,6 +83,8 @@ export class UI {
       this.text("prompt-key", "E")
       this.text("prompt-text", label)
       prompt.classList.toggle("on", !!label)
+      // A new thing within reach: the prompt and the touch button nod once.
+      if (label && !matchMedia("(prefers-reduced-motion: reduce)").matches) for (const e of [prompt.firstElementChild, this.input.touch && button]) e?.animate?.([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.3,.7,.4,1)" })
     }
     if (!this.input.touch) return
     const anchored = point && point.z > 0
@@ -93,6 +95,8 @@ export class UI {
 }
 
 export const STICK = Object.freeze({ deadzone: 0.1, sprint: 0.89, release: 0.78, travel: 0.58, tapMs: 260 })
+// A short tick under the thumb where the device can (Android); iOS Safari has no vibration and skips it.
+const buzz = (ms) => { try { navigator.vibrate?.(ms) } catch { /* not allowed here */ } }
 
 // Each surface owns exactly one pointer. A second finger can use another surface.
 function capture(element, start, move, finish) {
@@ -121,7 +125,9 @@ export class Input {
     this.keys = new Set(); this.hit = new Set(); this.stick = [0, 0]; this.held = new Set(); this.look = [0, 0]; this.wheel = 0; this.touch = matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0
     document.body.classList.toggle("touch", this.touch)
     addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || document.getElementById("menu").classList.contains("on")) return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.keys.add(e.code) })
-    addEventListener("keyup", (e) => this.keys.delete(e.code))
+    addEventListener("keyup", (e) => { this.keys.delete(e.code); if (e.code === "KeyE") $("prompt").classList.remove("fired") })
+    // The key on screen goes down with the real one.
+    addEventListener("keydown", (e) => { if (e.code === "KeyE" && this.hit.has("KeyE")) $("prompt").classList.add("fired") })
     addEventListener("blur", () => this.release())
     // Drag to look; a click captures the mouse where the browser allows it.
     let id = null, last = null
@@ -141,7 +147,9 @@ export class Input {
       const strength = Math.max(0, radius - STICK.deadzone) / (1 - STICK.deadzone)
       const x = dx / (length || 1), y = dy / (length || 1)
       this.stick = [strength * x, strength * y]
-      this.outer = radius >= (this.outer ? STICK.release : STICK.sprint)
+      const outer = radius >= (this.outer ? STICK.release : STICK.sprint)
+      if (outer && !this.outer) buzz(12)
+      this.outer = outer
       const travel = STICK.travel * r * radius
       knob.style.transform = `translate(${x * travel}px,${y * travel}px)`
       this.runFeedback()
@@ -168,6 +176,7 @@ export class Input {
         began = performance.now()
         this.held.add(code)
         button.classList.add("down")
+        if (button.getAttribute("aria-disabled") !== "true") buzz(8)
         if (code !== "ShiftLeft") tap()
         this.runFeedback()
       }, null, completed => {
