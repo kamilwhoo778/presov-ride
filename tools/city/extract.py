@@ -305,7 +305,9 @@ def free(p, blocked, most=2.0):
 for e in nodes.values():
     t, p = tags(e), Point(xz(e))
     if t.get("amenity") == "bench" and p.within(wide):
-        q = free(p, solid)
+        # A bench the map puts inside a house goes to the nearest spot 0.5 m outside the walls.
+        q = nearest_points(p, solid.buffer(0.5).boundary)[1] if p.within(solid) else p
+        q = q if q.distance(p) <= 5 else None
         q = q and free(q, open_ground)
         if q:
             benches.append((q, None, t.get("backrest") == "no"))
