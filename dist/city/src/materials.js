@@ -178,22 +178,6 @@ void getAlbedo() {
   }
 }
 `
-// Roughness: the scanned map, broken up by the same noise as the colour. Hands and rain polish some places, dust dulls others.
-// The packed green channel is roughness. Scale gloss only after converting it.
-// Use metres per pixel so grazing views soften before head-on views at the same range.
-const footprint = "smoothstep(0.012, 0.13, length(fwidth(vPositionW)))"
-const ROUGH = (code, paving) => code.replace("void getGlossiness() {", "uniform sampler2D uNoise;\n#ifndef PAVEMENT_WET\n#define PAVEMENT_WET\nfloat pavementWet = 0.0;\n#endif\nvoid getGlossiness() {")
-  .replace("dGlossiness *= texture2DBias", "dGlossiness *= 1.0 - texture2DBias")
-  .replace("dGlossiness += 0.0000001;", `
-  vec2 gp = abs(dVertexNormalW.y) > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
-  float broad = texture2D(uNoise, gp * 0.093 + 0.3).r;
-  float fine = texture2D(uNoise, gp * 0.61).g;
-  float farMix = ${footprint};
-  dGlossiness = dGlossiness * (0.78 + 0.44 * broad) + 0.09 * (fine - 0.5) * (1.0 - farMix);
-  ${paving ? "dGlossiness += 0.21 * pavementWet;" : ""}
-  dGlossiness = clamp(dGlossiness * (1.0 - 0.36 * farMix), 0.025, 0.77);`)
-const filteredNormal = code => code.replace("normalMap, material_bumpiness);",
-  `normalMap, material_bumpiness * (1.0 - 0.78 * ${footprint}));`)
 // The haze between the houses lies in the shadow of the same clouds as the ground.
 const cloudyHaze = (code) => code.replace("void main() {", `
   uniform sampler2D uNoise;
@@ -300,7 +284,9 @@ export class Materials {
   async load(base, progress = () => {}) {
     const names = [...new Set(Object.values(SETS).map((s) => s[0])), "parquet"], d = this.device
     this.tex = {}
-    const jobs = names.flatMap((n) => [["diff", true], ["nor", false], ["arm", false]].map(async ([k, srgb]) => { this.tex[`${n}_${k}`] = await loadTexture(d, `${base}/${n}_${k}.webp`, srgb); progress() }))
+    // Matte painted surfaces (STYLE.md): only colour maps, plus relief for the floors inside Novum.
+    const RELIEF = new Set(["concrete", "parquet", "oak"])
+    const jobs = names.flatMap((n) => [["diff", true], ...(RELIEF.has(n) ? [["nor", false]] : [])].map(async ([k, srgb]) => { this.tex[`${n}_${k}`] = await loadTexture(d, `${base}/${n}_${k}.webp`, srgb); progress() }))
     jobs.push(loadTexture(d, `${base}/leaf.webp`, true).then((t) => { this.tex.leaf = t; progress() }))
     await Promise.all(jobs)
     for (const [name, s] of Object.entries(SETS)) this.map.set(name, this.surface(name, ...s))
@@ -338,16 +324,11 @@ export class Materials {
     const m = this.base(), k = 1 / metres, g = 1 / (LEVEL[set] || 1)
     m.name = name
     m.diffuse.set(...tint.map((v) => Math.min(2.4, Math.pow(g, 1) * v)))
-    for (const [slot, key] of [["diffuseMap", "diff"], ["normalMap", "nor"], ["glossMap", "arm"], ["aoMap", "arm"]]) { m[slot] = this.tex[`${set}_${key}`]; m[slot + "Tiling"] = new pc.Vec2(set === "travertine" ? k / 4 : k, k) }
-    m.glossMapChannel = "g"
-    m.aoMapChannel = "r"
-    m.bumpiness = bump
-    m.gloss = gloss
+    m.diffuseMap = this.tex[`${set}_diff`]; m.diffuseMapTiling = new pc.Vec2(set === "travertine" ? k / 4 : k, k)
+    // Matte paint with a low, even sheen; wear halved and no rain streaks (STYLE.md).
+    m.gloss = 0.22 * gloss
     const pavement = ["slabs", "setts", "cobble", "asphalt"].includes(name)
-    const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL)
-    this.weather(m, weather, pavement ? PAVING : JOINTS[name])
-    this.chunk(m, "normalMapPS", filteredNormal(chunks.get("normalMapPS")))
-    this.chunk(m, "glossPS", ROUGH(chunks.get("glossPS"), pavement))
+    this.weather(m, [weather[0] * 0.6, weather[1] * 0.5, 0, weather[3]], pavement ? PAVING : JOINTS[name])
     m.update()
     return m
   }
