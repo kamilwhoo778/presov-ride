@@ -205,7 +205,7 @@ export class Crowd {
   }
   update(dt, hero, partner) {
     this.time += dt; this.bark -= dt
-    let near = 0
+    let near = 0, moved = 0
     for (const r of this.rooms || []) { const by = r.near(hero.x, hero.z, 14) && !hero.riding; if (by && !r.busy) this.fill(r, hero); r.busy = by }
     for (const p of this.list) {
       this.world.level = p.level || 0; this.within = p.room || null
