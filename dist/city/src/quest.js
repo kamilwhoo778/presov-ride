@@ -99,13 +99,16 @@ export class QuestLine {
 
 // Talk hook: everything the quests need from the dialogue goes through here.
 // mind.dialogue comes with the dialogue rework; without it no quest is offered and nothing else changes.
-export function listen(fn) { return mind.dialogue?.addChoices ? mind.dialogue.addChoices("*", fn) : () => {} }
+export const talks = () => typeof mind.dialogue?.addChoices === "function"
+export function listen(fn) { return talks() ? mind.dialogue.addChoices("*", fn) : () => {} }
 
 // One instance for the game. main.js calls quests.update(dt, hero, crowd) every frame.
+// Without the dialogue API it stays quiet: no download, no line on screen, no change to the memory.
 export const quests = {
   book: null, line: null, loading: null,
   update(dt, hero, crowd) {
     if (!this.loading) {
+      if (!talks()) { this.loading = true; return }
       this.loading = fetch(new URL("../data/quests.json", import.meta.url)).then((r) => r.json()).then((d) => {
         this.book = new Quests(d.quests, crowd.memory, () => crowd.save()); this.line = new QuestLine()
         listen((ctx) => this.book.choices(ctx))

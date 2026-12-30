@@ -1,7 +1,7 @@
 // Quests: offered in a talk, finished on arrival or in a talk, kept in the people's memory across reloads.
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { Quests, QuestLine, listen } from "../dist/city/src/quest.js"
+import { Quests, QuestLine, listen, talks, quests as game } from "../dist/city/src/quest.js"
 import * as mind from "../dist/city/src/mind.js"
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)))
@@ -149,6 +149,13 @@ for (const d of defs) {
 {
   const off = listen(() => [])
   assert.equal(typeof off, "function"); off()
+  if (!talks()) {
+    // main without the dialogue API: quiet. No download, no line, the people's memory untouched.
+    let fetched = 0, saved = 0; const was = globalThis.fetch; globalThis.fetch = () => { fetched++; return new Promise(() => {}) }
+    const crowd = { memory: {}, save: () => saved++ }, hero = { x: 13, z: 15, room: { id: "church" }, aboard: null }
+    try { for (let i = 0; i < 3; i++) game.update(0.016, hero, crowd) } finally { globalThis.fetch = was }
+    assert.equal(fetched, 0, "no download"); assert.equal(saved, 0, "nothing saved"); assert.deepEqual(crowd.memory, {}, "memory untouched"); assert.equal(game.line, null, "no line")
+  }
   if (mind.dialogue?.addChoices) {
     const { q } = fresh(); let got = null
     const real = mind.dialogue.addChoices; mind.dialogue.addChoices = (who, fn) => { got = [who, fn]; return () => {} }
