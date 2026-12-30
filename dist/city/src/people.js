@@ -213,7 +213,8 @@ export class Crowd {
       const w = p.walker, d = hypot(w.x - hero.x, w.z - hero.z)
       if (p.inside && this.aboard(p, hero)) continue
       if (d < 22) near++
-      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled)) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15, p.room && hero.room === p.room ? p.room : null); p.settled = true; continue }
+      // One move per frame: finding a new place is the costliest step of the crowd, and the rest wait a frame far away.
+      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled) && !moved++) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15, p.room && hero.room === p.room ? p.room : null); p.settled = true; continue }
       const at = wrap(atan2(hero.x - w.x, hero.z - w.z) - w.yaw), talking = p === partner, still = talking || (p.mate && p.mate === partner)
       let body
       if (p.step) body = this.board(p, dt)
