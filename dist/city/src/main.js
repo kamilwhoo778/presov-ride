@@ -26,6 +26,7 @@ import { Interiors } from "./inside.js"
 import { letters } from "./south.js"
 import { stops, stopBoards } from "./stops.js"
 import { quests } from "./quest.js"
+import { initMenu } from "./menu.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
@@ -298,6 +299,7 @@ async function main() {
   app.start()
   if (playing) document.body.classList.add("playing")
   window.game = { inner, town, sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
+  initMenu({ view, sound, eye, input, app }, store)
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); sight.update(view.camera.getPosition(), true); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }
