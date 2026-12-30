@@ -56,7 +56,7 @@ export class Crowd {
     this.stops = Object.values(city.transit || {}).flatMap((t) => t.stops.map(([, name, x, z]) => ({ name, x, z })))
     const seen = {}, add = (who, role) => {
       const me = book.people[who], i = this.list.length, n = (seen[who] = (seen[who] ?? -1) + 1), names = book.names[me.voice].map((x) => x[0]), at = names.indexOf(me.name)
-      const p = { who, me, role, name: names[(at + n) % names.length], avatar: cast.create(me.model, { seed: 2 + i * 1.7, size: 0.955 + ((i * 7) % 11) * 0.0085, tone: TONES[(n * 3 + (n ? i : 0)) % TONES.length] }), walker: new Walker(world), goal: null, pace: 0.62 + this.r() * 0.3, tick: i * 7, greeted: -99, wait: 0, late: 0, stared: 0 }
+      const p = { who, me, role, name: names[(at + n) % names.length], avatar: cast.create(me.model, { seed: 2 + i * 1.7, vary: 1, size: 0.955 + ((i * 7) % 11) * 0.0085, tone: TONES[(n * 3 + (n ? i : 0)) % TONES.length] }), walker: new Walker(world), goal: null, pace: 0.62 + this.r() * 0.3, tick: i * 7, greeted: -99, wait: 0, late: 0, stared: 0 }
       this.list.push(p); return p
     }
     for (const [k, role] of PAIRS) { const chat = book.chats[k], [a, b] = chat.who.map((w) => add(w, role)); a.mate = b; b.mate = a; a.lead = true; a.chat = chat; b.pace = a.pace = 0.55 + this.r() * 0.15 }
@@ -130,7 +130,7 @@ export class Crowd {
     }
     return null
   }
-  fresh(p) { p.avatar.rig.transition(0.01); p.avatar.rig.last.speed = 0; for (const f of p.avatar.rig.feet) { f.locked = false; f.off = [0, 0, 0]; f.prev = null } p.late = 0 }
+  fresh(p) { p.avatar.rig.transition(0.01); p.avatar.rig.last.speed = 0; for (const f of p.avatar.rig.feet) { f.locked = false; f.off = [0, 0, 0]; f.prev = null; f.step = null } p.late = 0 }
   next(p, near = 6, far = 34) {
     const w = p.role === "cycle" ? p.bike : p.walker, ahead = [sin(w.yaw), cos(w.yaw)]
     let best = null, score = -1e9
@@ -269,7 +269,7 @@ export class Crowd {
     const w = p.walker, m = p.mate.walker, s = p.side || (p.side = this.r() < 0.5 ? 1 : -1), ahead = 0.35 + m.speed * 0.45, x = m.x - cos(m.yaw) * 0.72 * s + sin(m.yaw) * ahead, z = m.z + sin(m.yaw) * 0.72 * s + cos(m.yaw) * ahead, dx = x - w.x, dz = z - w.z, d = hypot(dx, dz)
     if (d > 9) { const q = this.world.nearestFree(m.x - sin(m.yaw) * 0.9, m.z - cos(m.yaw) * 0.9, 0.35); w.x = w.px = q.x; w.z = w.pz = q.z; this.fresh(p) }
     if (d < 0.6 && m.speed < 0.15) return w.step(dt, { x: 0, z: 0 })
-    const k = min(1, max(0.2, p.pace + (d - ahead) * 0.8)); return w.step(dt, { x: (dx / (d || 1)) * k, z: (dz / (d || 1)) * k, run: d > 4 })
+    const k = min(1, max(0.2, p.pace + (d - ahead) * 0.8)); return w.step(dt, { x: (dx / (d || 1)) * k, z: (dz / (d || 1)) * k, run: d > 4, accel: 2, decel: 2.8 })
   }
   // Waiting for the trolleybus: when the doors open some walk over to them.
   hop(p) {
@@ -329,10 +329,14 @@ export class Crowd {
       if (e < far && e > 0.01 && ex * x + ez * z > -0.3 * e) { const k = (far - e) / far, side = ex * z - ez * x > 0 ? -1 : 1; x += z * side * k * 1.4; z -= x * side * k * 1.4 }
     }
     if (p.shooed > 0) { p.shooed -= dt; const [sx, sz, sy] = p.shoo, s = (w.x - sx) * cos(sy) - (w.z - sz) * sin(sy) > 0 ? 1 : -1; x = cos(sy) * s; z = -sin(sy) * s; p.alert = 1 }
+    // The way ahead is eased in, so stepping round somebody is a curve rather than a jerk of the head and feet.
+    if (x || z) { const h = hypot(x, z), e = 1 - exp(-dt * 5); p.dx = (p.dx ?? x / h) + (x / h - (p.dx ?? x / h)) * e; p.dz = (p.dz ?? z / h) + (z / h - (p.dz ?? z / h)) * e; x = p.dx; z = p.dz }
     const l = hypot(x, z) || 1
     // Nobody steps off the kerb in front of a trolleybus.
     if (p.tick % 6 === 0) p.halt = !!this.transit?.list.length && !this.driven(w.x, w.z) && [0.8, 1.7].some((k) => this.driven(w.x + (x / l) * k, w.z + (z / l) * k)) && this.transit.coming(w.x + (x / l) * 2.5, w.z + (z / l) * 2.5)
-    const pace = p.halt ? 0 : p.pace, body = w.step(dt, { x: (x / l) * pace, z: (z / l) * pace, run: p.role === "jog" })
+    // Nobody keeps one speed for long, and setting off or stopping takes a step or two.
+    const jog = p.role === "jog", pace = p.halt ? 0 : p.pace * (1 + 0.07 * sin(this.time * 0.23 + p.pace * 40) + 0.04 * sin(this.time * 0.61 + p.pace * 97))
+    const body = w.step(dt, { x: (x / l) * pace, z: (z / l) * pace, run: jog, accel: jog ? 2.6 : 1.5, decel: jog ? 4 : 2.6 })
     p.stuck = w.speed < 0.25 && !p.halt ? (p.stuck || 0) + dt : 0
     if (p.stuck > 1.2) { p.goal = p.sitGoal = p.toStop = null; w.yaw = wrap(w.yaw + 2) }
     return body

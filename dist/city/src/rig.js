@@ -83,7 +83,7 @@ const ARMS = [["Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand"], ["Bip01 R
 
 export class Rig {
   // offsets: bone name -> translation from its parent. parents: bone name -> parent name.
-  constructor(clips, offsets, parents, { set = "m", seed = 1, height = () => 0 } = {}) {
+  constructor(clips, offsets, parents, { set = "m", seed = 1, height = () => 0, vary = 0 } = {}) {
     this.clips = clips
     this.set = set
     this.groundAt = height
@@ -116,6 +116,29 @@ export class Rig {
     this.world = clips.bones.map(() => ({ q: [0, 0, 0, 1], p: [0, 0, 0] }))
     this.over = null
     this.masks = { upper: clips.bones.map((b) => (UPPER.test(b) ? 1 : 0)), right: clips.bones.map((b) => (RIGHT.test(b) ? 1 : HEADS.test(b) ? 0.6 : 0)) }
+    // Nobody walks quite like anybody else: how upright, where the chin is, how wide and how much the arms swing,
+    // how the weight shifts while standing. vary 0 keeps the captured carriage (the player).
+    const r = (k) => { const v = sin(seed * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v) }
+    this.style = { stoop: vary * (r(1) - 0.4) * 0.08, chin: vary * (r(2) - 0.5) * 0.08, swing: 0.03 + vary * (r(3) - 0.4) * 0.09, splay: vary * r(4) * 0.05, rate: 0.65 + 0.35 * r(5), at: r(6) * 6.28, shift: 0.008 + 0.006 * r(7) }
+    // Short steps start from this standing pose.
+    this.still = clips.sample(this.idle, 0)
+    this.swing = 0; this.swayX = 0; this.swayW = 0
+  }
+  // Where in the cycle of a gait the left hand is furthest ahead of the right, measured once on the capture.
+  armPhase(name) {
+    const s = (this.clips.swing ??= {})
+    if (s[name] === undefined) {
+      const c = this.clips.clips[name], pose = this.clips.pose(), q = [], p = [], L = this.at["Bip01 L Hand"], R = this.at["Bip01 R Hand"]
+      let a = 0, b = 0
+      for (let k = 0; k < 16; k++) {
+        this.clips.sample(name, (k / 16) * c.frames, pose)
+        for (let i = 0; i < this.parent.length; i++) { const j = this.parent[i]; q[i] = j < 0 ? pose.q[i] : qmul(q[j], pose.q[i]); p[i] = j < 0 ? pose.p : add(p[j], qrot(q[j], this.offset[i])) }
+        const ahead = p[L][2] - p[R][2], t = (2 * PI * k) / 16
+        a += ahead * sin(t); b += ahead * cos(t)
+      }
+      s[name] = atan2(b, a)
+    }
+    return s[name]
   }
   // Keep the visible pose continuous: remember how far the old pose is from the new one and let that fade.
   transition(seconds) { this.pending = seconds }
@@ -183,10 +206,14 @@ export class Rig {
       for (let i = 0; i < 3; i++) this.a.p[i] += body.sit.hip[i] / (i === 1 ? 1 : this.hipScale) - h[i]
     }
     else if (walking) {
-      const g = this.gait(body.speed)
-      this.phase = (this.phase + (dt * body.speed) / g.stride) % 1
+      // Slower than the slowest capture: shorter steps at a livelier rhythm instead of the stroll in slow motion.
+      const g = this.gait(body.speed), short = min(1, 0.55 + (0.45 * body.speed) / c[g.a].speed)
+      this.phase = (this.phase + (dt * body.speed) / (g.stride * short)) % 1
       this.clips.sample(g.a, this.phase * c[g.a].frames, this.a)
       if (g.t > 0) blend(this.a, this.clips.sample(g.b, this.phase * c[g.b].frames, this.b), g.t, this.a)
+      else if (short < 1) blend(this.still, this.a, short, this.a)
+      // Arms swing against the legs, a little more or less than captured; less once running.
+      this.swing = sin(2 * PI * this.phase + this.armPhase(g.a)) * this.style.swing * smooth(body.speed / 0.9) * clamp((2.8 - body.speed) / 0.8, 0, 1)
     } else {
       if (this.time > this.idleUntil && this.set === "m" && !body.talking) {
         const next = body.still || this.idle === "idle" ? ["look", "wait", "idle2"][Math.floor(this.time * 7) % 3] : "idle"
@@ -198,7 +225,13 @@ export class Rig {
       const f = this.set === "f" ? "f" : "", name = body.pose || (body.talking ? (body.talking === 2 ? f + "talk2" : f + "talk") : body.listening ? f + "listen" : this.idle)
       if (name !== this.shown) { if (this.shown) this.transition(0.45); this.shown = name }
       this.clips.sample(name, (this.time - (this.idleStart || 0)) * 30, this.a)
+      // Weight drifts slowly from one foot to the other; the feet stay where they are.
+      const s = this.style
+      this.swayW = min(1, this.swayW + dt / 2.5); this.swayX = sin(this.time * s.rate + s.at) * s.shift * smooth(this.swayW)
+      this.a.p[0] += this.swayX / this.hipScale
     }
+    if (!walking || this.action || body.sit || body.ride) this.swing *= exp(-dt * 8)
+    if (walking || this.action || body.sit || body.ride) { this.swayW = 0; this.swayX *= exp(-dt * 5) }
     this.last.speed = body.speed
     const o = this.over
     if (o) {
@@ -257,17 +290,21 @@ export class Rig {
     this.pitchAngle = this.pitch.step(clamp(accel * 0.012, -0.02, 0.05) * fast, dt)
     // The upper body lags behind turns, then swings through.
     const follow = this.follow.step(clamp(-turn * 0.03, -0.09, 0.09), dt)
-    const lead = this.head[0].step(clamp(wrap(body.lookYaw || 0), -1.05, 1.05), dt), nod = this.head[1].step(clamp(body.lookPitch || 0, -0.4, 0.35), dt)
+    // The head looks into a turn while walking, a moment before the body gets there.
+    const ahead = this.moving && !this.action ? clamp(turn * 0.16, -0.3, 0.3) : 0
+    const lead = this.head[0].step(clamp(wrap(body.lookYaw || 0) + ahead, -1.05, 1.05), dt), nod = this.head[1].step(clamp(body.lookPitch || 0, -0.4, 0.35), dt)
     if (body.ride) return
     this.bowed = (this.bowed || 0) + ((body.bow || 0) - (this.bowed || 0)) * (1 - Math.exp(-dt * 5)); const bow = this.bowed
-    const breathe = sin(this.time * 1.55) * 0.012 * (1 + body.speed * 0.5)
+    const breathe = sin(this.time * 1.55) * 0.012 * (1 + body.speed * 0.5), s = this.style
+    // A gesture owns the arm it moves; the swing only adds to a free arm. The chest turns a little with the arms.
+    const o = this.over, busy = o ? smooth(o.w) * o.weight : 0, swingL = this.swing * (o?.mask === "upper" ? 1 - busy : 1), swingR = this.swing * (1 - busy), sway = this.swayX * 2
     this.additive = [
-      ["Bip01 Spine1", follow * 0.35, this.pitchAngle * 0.25 - breathe * 0.4 + bow * 0.6, 0],
-      ["Bip01 Spine2", follow * 0.65 + lead * 0.1, breathe + bow, -this.leanAngle * 0.4],
-      ["Bip01 Neck", lead * 0.32 - follow * 0.4, nod * 0.4, 0],
-      ["Bip01 Head", lead * 0.45 - follow * 0.4, nod * 0.6 - this.pitchAngle * 0.5, -this.leanAngle * 0.5],
-      ["Bip01 L UpperArm", follow * 0.5, -this.pitchAngle * 0.8, 0.0],
-      ["Bip01 R UpperArm", follow * 0.5, -this.pitchAngle * 0.8, 0.0],
+      ["Bip01 Spine1", follow * 0.35, this.pitchAngle * 0.25 - breathe * 0.4 + bow * 0.6 + s.stoop, sway],
+      ["Bip01 Spine2", follow * 0.65 + lead * 0.1 - swingL * 0.4, breathe + bow + s.stoop * 0.5, -this.leanAngle * 0.4],
+      ["Bip01 Neck", lead * 0.32 - follow * 0.4 + swingL * 0.25, nod * 0.4 - s.stoop * 0.6, 0],
+      ["Bip01 Head", lead * 0.45 - follow * 0.4 + swingL * 0.15, nod * 0.6 - this.pitchAngle * 0.5 - s.stoop * 0.6 + s.chin, -this.leanAngle * 0.5 - sway * 0.6],
+      ["Bip01 L UpperArm", follow * 0.5, -this.pitchAngle * 0.8 - swingL, s.splay],
+      ["Bip01 R UpperArm", follow * 0.5, -this.pitchAngle * 0.8 + swingR, -s.splay],
     ]
   }
   // Forward kinematics. Root is at (x, ground, z), turned by yaw. Additive rotations act in body space.
@@ -335,7 +372,8 @@ export class Rig {
       const at = [ref[0], ref[2]], v = f.prev && dt ? hypot(at[0] - f.prev[0], at[1] - f.prev[1]) / dt : 0
       f.prev = at
       f.slow = lerp(f.slow ?? 0, v, 1 - exp(-dt * 30))
-      const down = run ? toe.p[1] - (body.y || 0) < (f.locked ? 0.085 : 0.075) && v < (f.locked ? 1.6 : 1.2) : clearance < 0.05 && (f.slow < 0.45 + body.speed * 0.42 || (still && !this.action))
+      if (f.step != null && ((f.step += dt / 0.32) >= 1 || !still || this.action)) f.step = null
+      const down = f.step != null ? false : run ? toe.p[1] - (body.y || 0) < (f.locked ? 0.085 : 0.075) && v < (f.locked ? 1.6 : 1.2) : clearance < 0.05 && (f.slow < 0.45 + body.speed * 0.42 || (still && !this.action))
       if (down && !f.locked) {
         f.locked = true
         // Start from where the foot is shown now, so locking never pops.
@@ -348,9 +386,14 @@ export class Rig {
       else if (!f.ball && !still && ankle.p[1] - (body.y || 0) > 0.112) { f.ball = true; const t = qrot(f.q, this.offset[this.at[leg[3]]]); f.pos = [ankle.p[0] + f.off[0] + t[0], 0, ankle.p[2] + f.off[2] + t[2]] }
       const hold = f.ball ? toe.p : ankle.p
       const drift = f.locked ? hypot(hold[0] - f.pos[0], hold[2] - f.pos[2]) : 0
-      if (f.locked && (!down || drift > (run ? 0.2 : 0.17) || abs(wrap(body.yaw - f.yaw)) > 0.75)) f.locked = false
+      const twist = f.locked ? abs(wrap(body.yaw - f.yaw)) : 0, other = this.feet[1 - k], calm = still && !this.action
+      if (f.locked && (!down || drift > (run ? 0.2 : 0.17) || twist > (calm ? 1.1 : 0.75))) f.locked = false
+      // Turning on the spot: lift one foot and set it down where it belongs, then the other, instead of twisting the legs.
+      if (calm && f.locked && (twist > 0.4 || drift > 0.09) && drift >= (other.drift ?? 0) && (other.step != null ? other.step > 0.55 : other.locked)) { f.locked = false; f.step = 0; f.from = [f.pos[0] - hold[0], 0, f.pos[2] - hold[2]] }
+      f.drift = drift
       let ox, oz
       if (f.locked) { ox = f.pos[0] - hold[0]; oz = f.pos[2] - hold[2]; f.off = [ox, 0, oz] }
+      else if (f.step != null) { const e = 1 - smooth(f.step); f.off = [f.from[0] * e, 0, f.from[2] * e]; [ox, , oz] = f.off }
       else { const k2 = exp(-dt * 13); f.off = [f.off[0] * k2, 0, f.off[2] * k2]; [ox, , oz] = f.off }
       f.ground = lerp(f.ground ?? g, g, 1 - exp(-dt * 22))
       const rise = f.ground - (body.y || 0)
@@ -358,6 +401,7 @@ export class Rig {
       // The ball of a running foot is pressed onto the ground for as long as it carries the body.
       f.press = lerp(f.press ?? 0, run && f.locked ? clamp(toe.p[1] - (body.y || 0) - (f.sole ?? 0.02) - 0.006, 0, 0.03) : 0, 1 - exp(-dt * 24)); y -= f.press
       y = max(y, f.ground + 0.062) // sole thickness
+      if (f.step != null) y += 0.045 * sin(PI * f.step)
       const goal = [ankle.p[0] + ox, y, ankle.p[2] + oz], hip = W[this.at[leg[0]]].p, reach = hypot(...this.offset[this.at[leg[1]]]) + hypot(...this.offset[this.at[leg[2]]])
       const flat = hypot(goal[0] - hip[0], goal[2] - hip[2]), room = sqrt(max(0.01, (reach * 0.997) ** 2 - flat * flat))
       need = max(need, hip[1] - goal[1] - room)
@@ -375,6 +419,7 @@ export class Rig {
       const f = this.feet[k]
       let q = endings[k]
       if (f.locked && !f.run) f.q = qnlerp(f.q, q, 1 - exp(-dt * (f.ball ? 45 : 14))), q = f.q
+      else if (f.step != null && f.q) q = qnlerp(f.q, q, smooth(f.step))
       // The shown foot turns a little later than the captured one; its ball must still not move.
       if (f.locked && f.ball && !f.run) { const o = this.offset[this.at[leg[3]]], a = qrot(q, o), b = qrot(endings[k], o); goals[k] = [goals[k][0] + b[0] - a[0], goals[k][1], goals[k][2] + b[2] - a[2]] }
       // The ball of the foot never sinks into the paving; how high it sits in this person's shoe is learned while they stand.

@@ -32,7 +32,8 @@ export class Walker {
     // Up against a wall people stop and stand; turning away lets them go on.
     if (this.wall !== undefined) { if (m < 0.08 || Math.abs(wrap(this.yaw - this.wall)) > 0.12 || sharp > 0.2) this.wall = undefined; else target = 0 }
     // Quick off the mark and quick to plant the feet when the stick or key is let go; easing between gaits stays gentle.
-    const rate = target > this.speed ? (input.run ? 4.6 : 3.4) : target ? (this.speed > 2 ? 5.2 : 3.4) : this.speed > 2 ? 8.5 : 5
+    // Passers-by may ask for their own, softer rates (input.accel, input.decel).
+    const rate = target > this.speed ? input.accel || (input.run ? 4.6 : 3.4) : input.decel || (target ? (this.speed > 2 ? 5.2 : 3.4) : this.speed > 2 ? 8.5 : 5)
     this.speed += Math.max(-rate * STEP, Math.min(rate * STEP, target - this.speed))
     if (this.speed < 0.02 && !target) this.speed = 0
     const limit = this.speed < 0.5 ? 4.6 : 6.4 - Math.min(3, this.speed * 0.75), wish = m > 0.08 ? Math.max(-limit, Math.min(limit, off * 9)) : 0

@@ -22,7 +22,7 @@ const FEELINGS = {
   angry: [-0.7, -0.5, 0.5, 0.1, 0], fear: [-0.12, 0.85, -0.22, 0.12, 0], surprise: [0.12, 0.95, -0.25, 0.16, 0], tender: [1.3, 0.36, 0.22, 0, 0.06], shy: [1.2, 0.3, 0.2, 0, 0.14],
 }
 export class Avatar {
-  constructor(cast, name, { seed = 1, size = 1, tone = null } = {}) {
+  constructor(cast, name, { seed = 1, size = 1, tone = null, vary = 0 } = {}) {
     const { model, mats } = cast.models.get(name), female = name[0] === "f"
     this.entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true })
     this.entity.name = name
@@ -47,7 +47,7 @@ export class Avatar {
       for (const c of e.children) if (c instanceof pc.Entity) visit(c, e)
     }
     visit(this.entity, null)
-    this.rig = new Rig(cast.clips, offsets, parents, { set: female ? "f" : "m", seed, height: cast.height })
+    this.rig = new Rig(cast.clips, offsets, parents, { set: female ? "f" : "m", seed, height: cast.height, vary })
     // Everything above the pelvis becomes identity: the rig works in world space.
     for (let e = this.bones["Bip01 Pelvis"].parent; e; e = e === this.entity ? null : e.parent) { e.setLocalPosition(0, 0, 0); e.setLocalRotation(0, 0, 0, 1); e.setLocalScale(1, 1, 1) }
     // Taller and shorter people: the skeleton scales from the pelvis, the rig already works with scaled bones.
