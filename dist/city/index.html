@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#1c1d1f">
 <title>Prešov pešo a na bicykli</title>
 <link rel="stylesheet" href="./city.css">
+<link rel="stylesheet" href="./menu.css">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="3D pohľad na Prešov"></canvas>
@@ -44,15 +45,49 @@
 <div id="shade"></div>
 <section id="menu" aria-label="Menu">
   <header><h3>Prešov</h3><button id="shut" aria-label="Zavrieť menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
-  <label>Grafika<select id="quality"><option value="safe">Úsporná</option><option value="low">Ľahká</option><option value="medium">Vyvážená</option><option value="high">Najlepšia</option></select></label>
-  <label>Zvuk<input id="sound" type="checkbox" checked></label>
-  <label>Hudba<input id="music" type="checkbox" checked></label>
-  <dl><dt>W A S D</dt><dd>chôdza, riadenie</dd><dt>Myš</dt><dd>rozhliadanie</dd><dt>Shift</dt><dd>beh</dd><dt>E</dt><dd>akcia: prihovoriť sa, sadnúť si, bicykel, trolejbus</dd><dt>1 až 4</dt><dd>odpoveď v rozhovore</dd><dt>T</dt><dd>napísať vlastnú vetu</dd><dt>B</dt><dd>zamávať, na bicykli zazvoniť</dd><dt>V</dt><dd>pohľad od riadidiel alebo zvonka</dd><dt>Q</dt><dd>pohľad dozadu</dd><dt>Medzerník</dt><dd>brzda</dd><dt>R</dt><dd>návrat na ulicu</dd><dt>H</dt><dd>skryť údaje</dd><dt>M</dt><dd>zvuk</dd><dt>N</dt><dd>hudba</dd></dl>
-  <p><a href="./CREDITS.txt">Poďakovanie</a> · Mapové dáta © <a href="https://www.openstreetmap.org/copyright">prispievatelia OpenStreetMap</a></p>
-  <button id="close">Späť na ulicu</button>
+  <nav data-page="main" class="list">
+    <button id="close" class="go">Pokračovať</button>
+    <button data-open="settings">Nastavenia</button>
+    <button data-open="controls">Ovládanie</button>
+    <button data-open="credits">Poďakovanie</button>
+  </nav>
+  <div data-page="settings" hidden>
+    <button class="back" data-open="main">‹ Späť</button>
+    <h4>Grafika</h4>
+    <label>Kvalita<select id="quality"><option value="auto">Automaticky</option><option value="safe">Úsporná</option><option value="low">Ľahká</option><option value="medium">Vyvážená</option><option value="high">Najlepšia</option></select></label>
+    <label class="range">Rozlíšenie vykresľovania<span><input type="range" min="50" max="100" step="5" data-set="scale"><output></output></span></label>
+    <label>Počítadlo FPS<input type="checkbox" data-set="fps"></label>
+    <h4>Zvuk</h4>
+    <label>Zvuk<input id="sound" type="checkbox" checked></label>
+    <label class="range">Celková hlasitosť<span><input type="range" min="0" max="100" step="5" data-set="master"><output></output></span></label>
+    <label>Hudba<input id="music" type="checkbox" checked></label>
+    <label class="range">Hlasitosť hudby<span><input type="range" min="0" max="100" step="5" data-set="music"><output></output></span></label>
+    <label class="range">Hlasy<span><input type="range" min="0" max="100" step="5" data-set="voice"><output></output></span></label>
+    <label class="range">Efekty a mesto<span><input type="range" min="0" max="100" step="5" data-set="effects"><output></output></span></label>
+    <label>Titulky<input type="checkbox" data-set="subtitles"></label>
+    <h4>Ovládanie</h4>
+    <label class="range">Citlivosť pohľadu<span><input type="range" min="25" max="300" step="5" data-set="sensitivity"><output></output></span></label>
+    <label>Obrátiť os Y<input type="checkbox" data-set="invert"></label>
+    <label class="range">Veľkosť dotykovej páčky<span><input type="range" min="70" max="140" step="5" data-set="stick"><output></output></span></label>
+    <button id="reset" class="quiet">Obnoviť predvolené</button>
+  </div>
+  <div data-page="controls" hidden>
+    <button class="back" data-open="main">‹ Späť</button>
+    <h4>Ovládanie</h4>
+    <dl><dt>W A S D</dt><dd>chôdza, riadenie</dd><dt>Myš</dt><dd>rozhliadanie</dd><dt>Shift</dt><dd>beh</dd><dt>E</dt><dd>akcia: prihovoriť sa, sadnúť si, bicykel, trolejbus</dd><dt>1 až 4</dt><dd>odpoveď v rozhovore</dd><dt>T</dt><dd>napísať vlastnú vetu</dd><dt>B</dt><dd>zamávať, na bicykli zazvoniť</dd><dt>V</dt><dd>pohľad od riadidiel alebo zvonka</dd><dt>Q</dt><dd>pohľad dozadu</dd><dt>Medzerník</dt><dd>brzda</dd><dt>R</dt><dd>návrat na ulicu</dd><dt>H</dt><dd>skryť údaje</dd><dt>M</dt><dd>zvuk</dd><dt>N</dt><dd>hudba</dd></dl>
+    <p class="touchonly">Na dotykovej obrazovke ťahajte páčku vľavo, tlačidlá vpravo robia akciu, beh, pohľad a zvonec.</p>
+  </div>
+  <div data-page="credits" hidden>
+    <button class="back" data-open="main">‹ Späť</button>
+    <h4>Poďakovanie</h4>
+    <pre id="credits">Načítavam…</pre>
+    <p><a href="./CREDITS.txt">CREDITS.txt</a> · Mapové dáta © <a href="https://www.openstreetmap.org/copyright">prispievatelia OpenStreetMap</a></p>
+  </div>
 </section>
 <main id="cover">
-  <div><h1>Prešov</h1><p>Prejdite sa po Hlavnej, sadnite si na lavičku alebo nasadnite na bicykel.</p><button id="start" disabled>Načítavam mesto</button><div id="track"><i id="bar"></i></div><p id="error" role="alert"></p></div>
+  <div><h1>Prešov</h1><p>Prejdite sa po Hlavnej, sadnite si na lavičku alebo nasadnite na bicykel.</p><button id="start" disabled>Načítavam mesto</button><div id="track"><i id="bar"></i></div>
+    <nav class="links"><button data-open="settings">Nastavenia</button><button data-open="controls">Ovládanie</button><button data-open="credits">Poďakovanie</button></nav>
+    <p id="error" role="alert"></p></div>
   <small>Mapové dáta © prispievatelia OpenStreetMap</small>
 </main>
 <script type="module" src="./src/main.js"></script>
