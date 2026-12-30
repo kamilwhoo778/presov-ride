@@ -95,8 +95,25 @@ export class UI {
 }
 
 export const STICK = Object.freeze({ deadzone: 0.1, sprint: 0.89, release: 0.78, travel: 0.58, tapMs: 260 })
-// A short tick under the thumb where the device can (Android); iOS Safari has no vibration and skips it.
-const buzz = (ms) => { try { navigator.vibrate?.(ms) } catch { /* not allowed here */ } }
+// A short tick under the thumb where the device can. Android has navigator.vibrate. Safari has none, but on iPhone
+// (iOS 18 and later) toggling a switch checkbox through its label inside a tap gives a light system tick.
+// iPads have no vibration motor, so nothing happens there, and nothing happens where neither exists.
+let tick
+const buzz = (ms) => {
+  try {
+    if (navigator.vibrate) return void navigator.vibrate(ms)
+    if (tick === undefined) {
+      const box = document.createElement("input")
+      tick = null
+      if (!("switch" in box) || !matchMedia("(any-pointer: coarse)").matches) return
+      box.type = "checkbox"; box.setAttribute("switch", ""); box.tabIndex = -1; box.id = "tick"
+      tick = document.createElement("label"); tick.htmlFor = "tick"; tick.append(box); tick.setAttribute("aria-hidden", "true")
+      tick.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden"
+      document.body.append(tick)
+    }
+    tick?.click()
+  } catch { /* not allowed here */ }
+}
 
 // Each surface owns exactly one pointer. A second finger can use another surface.
 function capture(element, start, move, finish) {
