@@ -49,26 +49,21 @@ export class UI {
   say(line) { const e = $("say"); e.classList.toggle("on", !!line); if (line) { this.text("say-who", line[0]); this.text("say-what", line[1]) } }
   // The panel with things to say. It belongs to one conversation at a time.
   converse(talk) {
-    const box = $("talk"), words = $("words")
-    if (!this.wired) {
-      this.wired = true
-      $("ask").addEventListener("submit", (e) => { e.preventDefault(); if (this.talk?.listening && words.value.trim()) { this.talk.hear(words.value); words.value = ""; words.blur(); $("view").focus() } })
-      words.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { words.blur(); $("view").focus() } })
-      const Hear = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("mic")
-      if (Hear) {
-        mic.hidden = false; const ear = new Hear(); ear.lang = "sk-SK"; ear.interimResults = true
-        ear.onresult = (e) => { const r = e.results[e.results.length - 1]; words.value = r[0].transcript; if (r.isFinal) { this.talk?.hear(words.value); words.value = "" } }
-        ear.onend = ear.onerror = () => { mic.classList.remove("on") }
-        mic.addEventListener("click", () => { if (mic.classList.toggle("on")) try { ear.start() } catch { /* already listening */ } else ear.stop() })
-        this.ear = ear
-      }
+    const box = $("talk"), list = $("options")
+    if (talk !== this.talk) {
+      this.talk = talk; box.classList.toggle("on", !!talk); document.body.classList.toggle("talking", !!talk)
+      if (talk) { if (document.pointerLockElement) document.exitPointerLock(); this.text("talk-who", talk.p.name); list.replaceChildren() }
     }
-    if (talk !== this.talk) { this.talk = talk; words.value = ""; if (!talk) { this.ear?.abort(); if (document.activeElement === words) { words.blur(); $("view").focus() } } else if (document.pointerLockElement) document.exitPointerLock(); box.classList.toggle("on", !!talk); document.body.classList.toggle("talking", !!talk) }
-    if (!talk) return
-    talk.typing = document.activeElement === words || $("mic").classList.contains("on")
-    if (!talk.changed) return
+    if (!talk?.changed) return
     talk.changed = false
-    $("options").replaceChildren(...(talk.choices || []).map(([, line], i) => { const b = document.createElement("button"), k = document.createElement("kbd"); k.textContent = i + 1; b.append(k, line[1]); b.addEventListener("click", () => { talk.choose(i); $("view").focus() }); return b }))
+    // While the other person answers, the picked line stays lit and the rest fades; the next choices rise in one by one.
+    if (!talk.choices?.length) { list.classList.add("wait"); list.children[talk.picked]?.classList.add("picked"); return }
+    list.classList.remove("wait")
+    list.replaceChildren(...talk.choices.map(([, line], i) => {
+      const b = document.createElement("button"), k = document.createElement("kbd"), t = document.createElement("span")
+      b.style.setProperty("--i", i); k.textContent = i + 1; t.textContent = line[1]; b.append(k, t)
+      b.addEventListener("click", () => { talk.choose(i); $("view").focus() }); return b
+    }))
   }
   prompt(action, point) {
     const label = action?.label || "", caption = action?.caption || label.split(" ")[0] || "Akcia"

@@ -10,7 +10,7 @@ import { Bike } from "./bike.js"
 import { BikeModel } from "./avatar.js"
 import { Sitting } from "./moves.js"
 import { random } from "./geometry.js"
-import { Mind, understand } from "./mind.js"
+import { Mind } from "./mind.js"
 
 const { hypot, atan2, max, min, abs, sin, cos, exp } = Math
 export const SEATS = [-0.48, 0.48]
@@ -421,14 +421,13 @@ export class Talk {
     Object.assign(this, { p, crowd, hero, over: false, queue: [], wait: 0.3, silent: 0, choices: null, caption: null, changed: true, spoken: 0 })
     crowd.hush(p); if (p.mate) crowd.hush(p.mate)
     this.mind = new Mind(p.me, p.name, crowd.book, crowd.remember(p)); p.greeted = crowd.time; p.asked = crowd.time
-    p.avatar.rig.rest(); this.voice(this.mind.greet(mood)); crowd.save()
+    p.avatar.rig.rest(); this.voice(this.mind.greet({ ...mood, x: hero.walker.x, z: hero.walker.z })); crowd.save()
   }
   get heroLine() { return this.line && this.mine && !this.line.done ? this.line : null }
   get listening() { return !this.over && !this.queue.length && (!this.line || this.line.done) }
   voice(lines) { for (const l of lines) this.queue.push({ line: l }); this.crowd.sound.preload(lines) }
-  // The player says one of the suggestions, or anything typed or spoken.
-  choose(i) { const c = this.choices?.[i]; if (c && this.listening) this.tell(c[0], c[1]) }
-  hear(text) { text = text.trim().slice(0, 160); if (text && this.listening) this.tell(understand(text, !!this.mind.asked, this.mind.own), ["", text]) }
+  // The player says one of the choices.
+  choose(i) { const c = this.choices?.[i]; if (c && this.listening) { this.picked = i; this.tell(c[0], c[1]) } }
   tell(told, line) {
     const c = this.crowd, w = this.hero.walker, me = this.p.walker
     this.choices = null; this.changed = true; this.silent = this.spoken = 0; this.wait = 0
@@ -463,7 +462,7 @@ export class Talk {
     }
     if (this.last) { this.over = true; this.said = true; return this.caption }
     if (!this.choices) { this.choices = this.mind.choices(); this.changed = true; this.crowd.sound.preload(this.choices.map((c) => c[1])) }
-    this.silent += this.typing ? 0 : dt; if (this.silent > 4) this.caption = null
+    this.silent += dt; if (this.silent > 4) this.caption = null
     if (this.silent > 14 + this.spoken * 4) { this.silent = 0; if (this.spoken++ > 1) { this.voice([this.p.me.bye]); this.last = true } else { this.voice([this.mind.pick("quiet")]); this.act({ shrug: this.spoken > 1 }) } }
     return this.caption
   }

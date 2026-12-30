@@ -17,8 +17,8 @@
   <div id="say" role="status"><b id="say-who"></b><span id="say-what"></span></div>
   <div id="prompt"><kbd id="prompt-key">E</kbd><span id="prompt-text"></span></div>
   <div id="talk">
-    <div id="options"></div>
-    <form id="ask"><input id="words" type="text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Povedzte čokoľvek" placeholder="Povedzte čokoľvek"><button type="button" id="mic" aria-label="Hovoriť do mikrofónu" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="send">Povedať</button></form>
+    <b id="talk-who"></b>
+    <div id="options" role="group" aria-labelledby="talk-who"></div>
   </div>
   <button id="gear" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div id="stick" aria-label="Pohyb a beh">

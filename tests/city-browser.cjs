@@ -48,7 +48,7 @@ async function open(browser, options, query) {
       put(g.x, g.z, Math.atan2(q.walker.x - g.x, q.walker.z - g.z)); lab.run(0.1); out.talk = lab.offer()?.label; lab.input.hit.add("KeyE"); lab.run(1.2)
       out.said = document.querySelector("#say").classList.contains("on") && document.querySelector("#say-what").textContent; lab.run(3)
       out.choices = [...document.querySelectorAll("#options button")].map((b) => b.textContent); document.querySelector("#options button").click(); lab.run(0.5); out.mine = document.querySelector("#say-who").textContent; lab.run(16)
-      const typed = (t) => { document.querySelector("#words").value = t; document.querySelector("#send").click(); lab.run(4.5) }; typed("Kde je tu fontána?"); lab.run(0.2); out.where = document.querySelector("#say-what").textContent; lab.run(8)
+      out.box = !!document.querySelector("#words, #mic"); out.next = [...document.querySelectorAll("#options button")].map((b) => b.textContent); document.querySelectorAll("#options button")[1].click(); lab.run(4.7); out.where = document.querySelector("#say-what").textContent; lab.run(8)
       lab.run(75); out.quiet = !document.querySelector("#say").classList.contains("on")
       out.people = lab.crowd.list.length
       // Take the trolleybus from one stop towards the next.
@@ -63,7 +63,7 @@ async function open(browser, options, query) {
     assert(r.walk > 3 && r.walk < 6, "walking pace"); assert(r.run > 5, "running pace"); assert(!r.inside, "stopped by walls")
     assert(r.on && r.ride > 8 && r.kmh > 12, "gets on and rides"); assert(r.off && r.stand && r.finite, "gets off onto free ground"); assert(r.street, "street name")
     assert(r.offer === "Sadnúť si" && r.seated && r.hips > 0.45 && r.hips < 0.7 && r.up && r.stand2, "sits on a bench and gets up")
-    assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.choices.length >= 3 && r.mine === "Ty" && r.where, "conversation goes both ways"); assert(r.people >= 50, "a busy street"); assert(/^Nastúpiť/.test(r.board) && r.rode > 300 && r.home, "rides the trolleybus"); assert(r.hop < 0.12 && r.air < 0.2, "no jumps in the animation"); assert(r.foot === 1, "foot on the ground when standing still")
+    assert(/Prihovoriť/.test(r.talk) && r.said && r.quiet, "talks to people"); assert(r.choices.length >= 3 && r.mine === "Ty" && r.where && r.next.length >= 3 && !r.box, "conversation goes both ways, only by choices"); assert(r.people >= 50, "a busy street"); assert(/^Nastúpiť/.test(r.board) && r.rode > 300 && r.home, "rides the trolleybus"); assert(r.hop < 0.12 && r.air < 0.2, "no jumps in the animation"); assert(r.foot === 1, "foot on the ground when standing still")
     // Half a minute in the life of everybody else: nobody jerks, feet do not slide, cyclists do not ride through each other.
     const crowd = await page.evaluate(() => {
       const c = lab.crowd, h = lab.hero, rate = c.rate, last = new Map(), out = { frames: 0, jerks: 0, walk: [0, 0, 0], run: [0, 0, 0], apart: 99, hero: [h.x, h.z].map(Math.round), roles: {} }; c.rate = () => 1

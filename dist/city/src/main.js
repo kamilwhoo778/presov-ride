@@ -148,7 +148,7 @@ async function main() {
       } else if (input.pressed("KeyB")) {
         avatar.rig.gesture("wave", { mask: "right" }); crowd.wave(hero)
       }
-      if (talk) { for (let i = 0; i < 4; i++) if (input.pressed(`Digit${i + 1}`) || input.pressed(`Numpad${i + 1}`)) talk?.choose(i); if (input.pressed("KeyT")) setTimeout(() => $("words").focus()) }
+      if (talk) { for (let i = 0; i < 4; i++) if (input.pressed(`Digit${i + 1}`) || input.pressed(`Numpad${i + 1}`)) talk?.choose(i) }
       if (input.pressed("KeyM")) setSound(sound.muted)
       if (input.pressed("KeyN")) setMusic(!sound.music)
     }
