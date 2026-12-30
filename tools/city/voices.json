@@ -42,7 +42,18 @@
    "p_theatre": "Kde je divadlo?",
    "p_synagogue": "Kde je synagóga?",
    "p_info": "Kde je infocentrum?",
-   "p_gate": "Kde je Floriánova brána?"
+   "p_gate": "Kde je Floriánova brána?",
+   "here": "Čo je toto za miesto?",
+   "job_like": "A baví vás to? / A baví ťa to?",
+   "plans": "Kam máte namierené? / Kam máš namierené?",
+   "likes": "Čo robíte najradšej? / Čo robíš najradšej?",
+   "family": "A ako sa má rodina?",
+   "q_first_yes": "Áno, som tu prvýkrát.",
+   "q_first_no": "Nie, už som tu bol.",
+   "q_like_yes": "Áno, veľmi.",
+   "q_like_no": "Zatiaľ neviem.",
+   "q_food_yes": "Áno, už som jedol.",
+   "q_food_no": "Ešte nie."
   }
  },
  "people": {
@@ -1555,6 +1566,26 @@
   "witness": [
    "[laugh] No toto! Videli ste tú zrážku? / [laugh] Hahá, to bola rana!",
    "[surprise] Ježišmária, nestalo sa vám nič? / [surprise] Ty kokso, si v poriadku?"
+  ],
+  "g_morning": [
+   "[joy] Dobré ráno! / [joy] Ahoj, dobré ráno!",
+   "[calm] Dobré ráno. Ja bez kávy ešte ani poriadne nevidím. / [calm] Ráno, čo? Ja bez kávy ešte ani nevidím."
+  ],
+  "g_evening": [
+   "[joy] Dobrý večer! / [joy] Ahoj, dobrý večer!",
+   "[calm] Dobrý večer. Keď sa rozsvietia lampy, je tu najkrajšie. / [calm] Čau. Večer je tu najlepšie, keď svietia lampy."
+  ],
+  "g_night": [
+   "[surprise] Dobrý večer. Tak neskoro ešte vonku? / [surprise] Čau. Ani ty nemôžeš spať?",
+   "[calm] Dobrý večer. O takomto čase tu už veľa ľudí nestretnete. / [calm] Čau. O takomto čase tu už nikoho nestretneš."
+  ],
+  "recall": [
+   "[calm] Na to ste sa ma pýtali už minule. Ale poviem vám to rád{|a} znova. / [calm] To si sa ma už raz pýtal. Ale nevadí.",
+   "[laugh] To už predsa viete! Ale dobre, ešte raz. / [laugh] Veď to už vieš! Ale dobre, ešte raz."
+  ],
+  "job_like": [
+   "[calm] Väčšinou áno. Keby nie, dávno by som robil{|a} niečo iné. / [calm] Väčšinou hej. A keď nie, aspoň platia.",
+   "[laugh] V pondelok menej, v piatok viac. Ako každého. / [laugh] V pondelok nie, v piatok áno. Ako každého."
   ]
  }
 }
