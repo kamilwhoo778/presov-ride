@@ -28,6 +28,14 @@ export class Avatar {
     this.entity.name = name
     this.meshes = this.entity.findComponents("render").flatMap((r) => r.meshInstances)
     for (const mi of this.meshes) { const part = mi.material.name; mi.part = part; mi.material = mats[part] || mats.body }
+    // One box around the pelvis instead of one built from 80 bone boxes per mesh, cameras and shadows. A set box also
+    // lets the engine skin only the people that are drawn, and a person is skinned again only after a new pose.
+    this.box = new pc.BoundingBox(new pc.Vec3(0, -1e4, 0), new pc.Vec3(1.1, 1.3, 1.1)); this.posed = 0
+    for (const mi of this.meshes) {
+      mi.setCustomAabb(this.box); mi._updateAabbFunc = (aabb) => { aabb.copy(this.box); return aabb }
+      const si = mi.skinInstance, palette = si?.updateMatrixPalette
+      if (si) si.updateMatrixPalette = (node, index) => { if (si.posed === this.posed) return; si.posed = this.posed; palette.call(si, node, index) }
+    }
     this.sights = cast.app.sight && this.meshes.map((mi) => cast.app.sight.watch(mi, { still: false, shade: 1 }))
     this.bones = {}
     const offsets = {}, parents = {}
@@ -79,10 +87,12 @@ export class Avatar {
         if (this.mix >= 1 || !this.fromRoot) this.root = { p: rel, q: rq }
         q = qmul(turn, rq); p = qrot(turn, rel).map((v, i) => v + base[i])
         this.bones[name].setLocalPosition(p[0], p[1], p[2])
+        this.box.center.set(p[0], p[1] + 0.1, p[2])
       } else if (k < 1 && this.from?.[name]) q = qnlerp(this.from[name], q, k)
       if (this.mix >= 1 || !this.from) this.now[name] = q
       this.bones[name].setLocalRotation(q[0], q[1], q[2], q[3])
     })
+    this.posed++
     if (close) this.face(body)
   }
   face(body) {
