@@ -40,6 +40,9 @@ Bicycle
 Engine and libraries
   PlayCanvas, MIT licence, https://github.com/playcanvas/engine
   earcut, ISC licence, https://github.com/mapbox/earcut
+Font
+  Barlow and Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1,
+  https://github.com/jpt/barlow - licence text in assets/fonts/OFL.txt.
 
 Interiors were modelled for the game from published photographs; shop names and places are
 OpenStreetMap data. Names and signs belong to their owners, who are not connected with the game.
