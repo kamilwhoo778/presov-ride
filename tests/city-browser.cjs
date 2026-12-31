@@ -8,7 +8,7 @@ const server = http.createServer((q, s) => {
 })
 async function open(browser, options, query) {
   const page = await (await browser.newContext(options)).newPage(), errors = []
-  page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text()))
+  page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("favicon.ico") && errors.push(m.text()))
   page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
   await page.goto(`http://localhost:${server.address().port}/city/?${query}`)
   await page.waitForFunction("window.ready", null, { timeout: 60000 })
