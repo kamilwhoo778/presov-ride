@@ -14,7 +14,7 @@ const server = http.createServer((q, s) => {
     page.on("pageerror", (e) => errors.push(e.message)); page.on("request", (r) => asked.push(r.url())); page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
     const ready = () => page.waitForFunction("window.ready", null, { timeout: 60000 }), state = () => page.evaluate(() => ({ level: game.view.level, vram: Math.round(game.view.device._vram.totalUsed / 1048576), people: game.crowd.list.length, alive: localStorage.getItem("presov-alive") }))
     await page.goto(url); await ready(); await page.tap("#start"); await page.waitForTimeout(1500)
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, timeout: 120000 })
     const first = await state(); console.log(JSON.stringify(first))
     assert(first.level === "low" && first.vram < 260 && first.people >= 50 && first.alive === "1", "memory budget")
     assert(!asked.some((u) => /assets\/(tex|people)\/[^/]+\.webp|bike\.glb/.test(u)), "phones never fetch the large pictures")
