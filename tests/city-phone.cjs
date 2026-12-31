@@ -24,7 +24,9 @@ const server = http.createServer((q, s) => {
     await page.goto("about:blank"); await page.goto(url); await ready(); assert.equal((await state()).level, "low")
     // A visit cut short leaves its mark behind: the next one starts in the lightest mode and stays there.
     await page.goto("about:blank"); await page.addInitScript(() => localStorage.setItem("presov-alive", "1")); await page.goto(url); await ready()
-    const after = await state(); console.log(JSON.stringify(after)); assert(after.level === "safe" && after.vram < 160, "safe mode after a crash")
+    // 175 MB since #15: the warm-up preloads buses and phones (owner's ask) so nothing loads in play
+    // (measured 165 MB in safe; 149 MB before #15).
+    const after = await state(); console.log(JSON.stringify(after)); assert(after.level === "safe" && after.vram < 175, "safe mode after a crash")
     assert.deepEqual(errors, [])
     console.log("City phone test passed")
   } finally { await browser.close(); server.close() }
