@@ -152,4 +152,4 @@ kbd{font:600 15px/1 var(--sans);text-shadow:none;color:#24201a;background:var(--
 #bar{display:block;height:100%;background:#ffd78a;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 #cover small{position:absolute;right:22px;bottom:16px;opacity:.8}
 #error:empty{display:none}
-@media (prefers-reduced-motion:reduce){#title,#cover,#menu,#hud{transition:none}}
+@media (prefers-reduced-motion:reduce){#title,#cover,#menu,#hud,#track,#bar{transition:none}}

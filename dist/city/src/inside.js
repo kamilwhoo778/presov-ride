@@ -1,5 +1,5 @@
-// Buildings with an inside: builds a room when the player comes near, shows it only then, and tells light, sound and
-// people where the player is.
+// Buildings with an inside: builds every room under the loading screen (buildAll), shows it only when the player comes
+// near, and tells light, sound and people where the player is.
 import * as pc from "../lib/playcanvas.min.mjs"
 import * as church from "./church.js"
 import * as novum from "./novum.js"
@@ -49,6 +49,11 @@ export class Interiors {
       worker.postMessage(q.room.tenants ? { tenants: q.room.tenants, uv: q.room.signUV, lite: this.lite } : { windows: q.b.windows })
     } catch { fail() }
   }
+  // Every inside is built under the loading screen and kept, also on phones, so that nothing is built while playing.
+  buildAll() {
+    this.keep = true
+    for (const q of this.list) this.make(q)
+  }
   // Upload a little at a time behind the closed doorway. First load and
   // teleports must still be able to finish the interior synchronously.
   make(q, deadline = Infinity) {
@@ -77,7 +82,7 @@ export class Interiors {
       if (q.root && q.root.enabled !== near) q.root.enabled = near
       if (q.veil && q.veil.enabled === near) q.veil.enabled = !near
       // Phones give the memory back once the player has gone for good.
-      if (this.lite && q.root && !q.room.near(hero.x, hero.z, 68)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
+      if (this.lite && !this.keep && q.root && !q.room.near(hero.x, hero.z, 68)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
         q.items = []; q.parts = null; q.root.destroy(); q.root = null }
     }
     this.mix += ((here ? 1 : 0) - this.mix) * (1 - Math.exp(-dt * 3)); if (here) this.last = here

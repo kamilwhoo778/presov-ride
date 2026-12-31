@@ -365,13 +365,17 @@ export class Crowd {
     const [who, ...line] = p.chat.lines[p.said]; this.say(who ? q : p, line)
     if (p.chat.lines[p.said + 1]) this.sound.preload([p.chat.lines[p.said + 1].slice(1)])
   }
+  // The phone in the hand: made under the loading screen (warmup.js), shown only while the pose is "phone".
+  handset(p) {
+    if (p.handset) return
+    p.handset = new pc.Entity("phone"); p.handset.addComponent("render", { type: "box", castShadows: false })
+    const m = new pc.StandardMaterial(); m.diffuse = new pc.Color(0.02, 0.02, 0.025); m.gloss = 0.8; m.useFog = true; m.update(); p.handset.render.material = m
+    p.handset.setLocalScale(0.15, 0.072, 0.009)
+    p.avatar.bones["Bip01 R Hand"].addChild(p.handset); p.handset.setLocalPosition(0.105, 0.035, 0.01)
+    p.handset.enabled = false
+  }
   phone(p, dt, d) {
-    if (!p.handset) {
-      p.handset = new pc.Entity("phone"); p.handset.addComponent("render", { type: "box", castShadows: false })
-      const m = new pc.StandardMaterial(); m.diffuse = new pc.Color(0.02, 0.02, 0.025); m.gloss = 0.8; m.useFog = true; m.update(); p.handset.render.material = m
-      p.handset.setLocalScale(0.15, 0.072, 0.009)
-      p.avatar.bones["Bip01 R Hand"].addChild(p.handset); p.handset.setLocalPosition(0.105, 0.035, 0.01)
-    }
+    this.handset(p)
     const lines = this.book.phone[p.who]
     if (!lines || d > 13 || (p.line && !p.line.done)) return
     p.wait -= dt; if (p.wait > 0) return

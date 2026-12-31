@@ -179,14 +179,19 @@ export function listen(fn) { return talks() ? mind.dialogue.addChoices("*", fn) 
 // Without the dialogue API it stays quiet: no download, no line on screen, no change to the memory.
 export const quests = {
   book: null, line: null, loading: null,
-  update(dt, hero, crowd) {
+  // Called under the loading screen (warmup.js), else on the first update.
+  load(crowd) {
     if (!this.loading) {
-      if (!talks()) { this.loading = true; return }
+      if (!talks()) return (this.loading = true)
       this.loading = fetch(new URL("../data/quests.json", import.meta.url)).then((r) => r.json()).then((d) => {
         this.book = new Quests(d.quests, crowd.memory, () => crowd.save()); this.line = new QuestLine(); this.journal = new Journal(undefined, d.day)
         listen((ctx) => this.book.choices(ctx))
       }).catch((e) => console.warn("quests", e))
     }
+    return this.loading
+  },
+  update(dt, hero, crowd) {
+    this.load(crowd)
     const b = this.book
     if (!b) return
     const done = b.check({ x: hero.x, z: hero.z, room: hero.room?.id || null, aboard: !!hero.aboard, riding: !!hero.riding }) || b.lastDone
