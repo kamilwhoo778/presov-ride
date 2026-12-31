@@ -52,12 +52,14 @@ export class Interiors {
       worker.postMessage(q.room.tenants ? { tenants: q.room.tenants, uv: q.room.signUV, lite: this.lite } : { windows: q.b.windows })
     } catch { fail() }
   }
-  // Every inside is built behind the main menu and kept, also on phones, so that nothing is built while playing:
-  // the shapes in a worker, the upload a few milliseconds per frame so that the menu stays responsive.
-  async buildAll() {
-    this.keep = true
+  // Every inside is built behind the main menu and kept, also on phones and tablets, so that nothing is built while
+  // playing: the shapes in a worker, the upload a few milliseconds per frame so that the menu stays responsive.
+  // shortcut: a phone or tablet whose last visit the browser ended (safe level, device.js watchdog) keeps the old,
+  // smaller set: only the inside next to `at` (the spawn) now, the others built near their door and freed 68 m away.
+  async buildAll(at) {
+    this.keep = !(this.lite && this.safe)
     const frame = () => new Promise((ok) => requestAnimationFrame(ok))
-    await Promise.all(this.list.map(async (q) => {
+    await Promise.all(this.list.filter((q) => this.keep || !at || q.room.near(at.x, at.z, 42)).map(async (q) => {
       this.prefetch(q); await q.fetched
       do this.make(q, performance.now() + 6); while (q.parts && (await frame(), true))
     }))

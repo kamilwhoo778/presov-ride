@@ -2,7 +2,7 @@
 // entity and mesh shown to the compiler and drawn once, then put back exactly as it was.
 import assert from "node:assert/strict"
 import fs from "node:fs"
-import { warmUp, compile, pass, plain, ON_ROAD } from "../dist/city/src/warmup.js"
+import { warmUp, compile, pass, plain, ON_ROAD, PER_FRAME } from "../dist/city/src/warmup.js"
 
 // A scene graph shaped like the engine's: forEach visits parents before children; a child is only on when its parents are.
 class Node {
@@ -14,7 +14,7 @@ class Node {
   findComponents() { const out = []; this.forEach((n) => n.render && out.push(n.render)); return out }
 }
 function fakeApp() {
-  const root = new Node("root"), events = {}, app = { root, graphicsDevice: { shaders: [] }, log: [] }
+  const root = new Node("root"), events = {}, app = { root, graphicsDevice: { shaders: [], extParallelShaderCompile: {} }, log: [] }
   app.on = (k, f) => { events[k] = f }; app.off = (k) => { delete events[k] }
   // What the engine would see: which meshes take part, and whether any is still culled.
   const seen = (what) => { const on = []; root.forEach((n) => n.enabled && n.render && on.push(...n.render.meshInstances)); app.log.push({ what, on: on.length, culled: on.filter((m) => m.cull).length }) }
@@ -61,6 +61,20 @@ function fakeApp() {
   assert.ok(shown.every((k, i) => k >= (shown[i - 1] ?? 0) && k <= 1), "the bar only moves forward"); assert.equal(shown.at(-1), 1)
 }
 
+{ // Without KHR_parallel_shader_compile (Safari): a few materials per frame, each batch drawn on its own, then all.
+  const app = fakeApp(), r = app.root; delete app.graphicsDevice.extParallelShaderCompile
+  const mats = Array.from({ length: 6 }, (_, i) => ({ id: i })), node = r.add(new Node("street", true, 10))
+  node.render.meshInstances.forEach((mi, i) => { mi.material = mats[i % 6]; mi.visible = i !== 9 })
+  const seen = []
+  app.precompile = async () => { seen.push(node.render.meshInstances.filter((m) => m.visible).map((m) => m.material.id)) }
+  const took = await compile(app)
+  assert.equal(took.batches, Math.ceil(6 / PER_FRAME))
+  assert.deepEqual(seen.map((ids) => [...new Set(ids)].sort()), [[0, 1, 2, 3], [4, 5]])
+  assert.ok(!seen.flat().includes(undefined))
+  assert.equal(app.log.filter((l) => l.what === "render").length, took.batches + 1, "each batch is drawn, then everything")
+  assert.deepEqual(node.render.meshInstances.map((m) => m.visible), node.render.meshInstances.map((_, i) => i !== 9), "visibility is put back")
+}
+
 { // pass: a step is undone even when compiling fails.
   const app = fakeApp(); let on = false
   app.precompile = async () => { throw new Error("lost") }
@@ -71,6 +85,7 @@ function fakeApp() {
 { // Nothing in play builds an inside again: the phone path that used to free and rebuild rooms is off once all are kept.
   const src = fs.readFileSync(new URL("../dist/city/src/inside.js", import.meta.url), "utf8")
   assert.match(src, /this\.lite && !this\.keep && q\.root/)
+  assert.match(src, /this\.keep = !\(this\.lite && this\.safe\)/, "only a phone that was ended for memory keeps the smaller set")
   const main = fs.readFileSync(new URL("../dist/city/src/main.js", import.meta.url), "utf8")
   // The menu comes up before the warm-up ends; Play and window.ready wait for it.
   assert.ok(main.indexOf('document.body.classList.add("loaded")') < main.indexOf("await warmUp("), "the menu does not wait for the warm-up")

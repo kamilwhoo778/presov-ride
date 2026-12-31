@@ -62,8 +62,8 @@ async function main() {
   phase("Staviam mesto", 0.65, 0.7, 1); await paint()
   // Both interiors are built from here on, in a worker and a little upload per frame, and kept hidden until the player
   // comes near; warmup.js compiles them.
-  const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE }), rooms = inner.buildAll()
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
+  const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE }), rooms = inner.buildAll(start)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), level: 0, room: null, riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
   const crowd = new Crowd(cast, book, world, city, spots.benches, LEVELS[level].people, sound, store)
@@ -271,12 +271,13 @@ async function main() {
   // The boxes show the saved choice from the start screen on; the sound takes it over when it starts.
   if (store.get("sound") === "0") setSound(false)
   if (store.get("music") === "0") setMusic(false)
-  // Play waits only for what the warm-up has left. The sound starts inside the click, so that the browser lets it play.
+  // Play waits only for what the warm-up has left. The sound starts inside the click or key press and keeps running,
+  // because Safari lets a page start or resume sound only inside one; the street can be heard while it waits.
   let waiting = false, warmed = false
   const begin = async () => {
     if (playing || waiting || $("start").disabled) return
     sound.start()
-    if (!warmed) { waiting = true; sound.ctx?.suspend(); $("start").disabled = true; $("start").textContent = "Ešte chvíľu…"; await ready; waiting = false; sound.ctx?.resume() }
+    if (!warmed) { waiting = true; $("start").disabled = true; $("start").textContent = "Ešte chvíľu…"; await ready; waiting = false }
     playing = true; document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").addEventListener("click", begin)
   // Browsers spend the Escape that frees a captured mouse and do not pass it on, so losing the capture while playing opens the menu.
