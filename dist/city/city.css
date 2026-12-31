@@ -29,7 +29,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{ou
 #street{display:block;font:600 20px/1.1 var(--display);letter-spacing:.02em}
 #nearby{display:block;color:var(--muted-ink);font-size:14px}
 #nearby:empty{display:none}
-#speed{position:absolute;right:28px;bottom:22px;text-align:right;color:var(--ink);background:var(--panel);border-radius:3px;box-shadow:0 0 0 8px var(--panel),0 0 0 9px var(--line);transition:opacity .3s}
+#speed{position:absolute;right:28px;bottom:22px;text-align:right;color:var(--ink);background:var(--paper);border-radius:3px;box-shadow:0 0 0 8px var(--paper),0 0 0 9px var(--line);transition:opacity .3s}
 #speed b{display:block;font:600 58px/.95 var(--display);font-variant-numeric:tabular-nums}
 #speed span{font:600 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
 /* Place name: a painted sign with a terracotta top edge. */
@@ -117,7 +117,7 @@ kbd{font:600 15px/1 var(--display);color:var(--paper);background:var(--ink);bord
 .touch #where{left:var(--left);top:max(16px,env(safe-area-inset-top));bottom:auto;align-items:flex-start;max-width:calc(100% - var(--left) - var(--right) - 62px)}
 .touch #where div{margin:4px 0 0}
 .touch #map{width:clamp(70px,9vw,108px);height:auto;aspect-ratio:1;flex-shrink:0;box-shadow:0 0 0 3px var(--paper),0 0 0 4px var(--line)}
-.touch #speed{right:var(--right);bottom:calc(var(--base) + var(--button)*2.78);box-shadow:0 0 0 6px var(--panel),0 0 0 7px var(--line)}
+.touch #speed{right:var(--right);bottom:calc(var(--base) + var(--button)*2.78);box-shadow:0 0 0 6px var(--paper),0 0 0 7px var(--line)}
 .touch #speed b{font-size:clamp(30px,3.8vw,48px)}
 .touch #prompt{bottom:auto;top:42%;max-width:55vw;padding:0;white-space:normal;text-align:center;flex-direction:column;gap:6px;background:none;box-shadow:none;transform:translate(-50%,-50%)}
 .touch #prompt-text{padding:5px 10px 6px;border-radius:3px;font:600 17px/1.15 var(--display);letter-spacing:.02em;background:var(--panel);box-shadow:0 0 0 1px var(--line)}
@@ -174,8 +174,8 @@ kbd{font:600 15px/1 var(--display);color:var(--paper);background:var(--ink);bord
 /* The start screen shows the town in real shots, one at a time, slowly panned and crossfaded (src/slides.js). */
 #slides{position:absolute;inset:0;z-index:-1;overflow:hidden}
 #slides::after{content:"";position:absolute;inset:0;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23aebbcb' fill-opacity='.5' d='M0 38C10 30 20 34 30 30S48 36 58 38 76 32 86 36 96 40 100 40V100H0Z'/%3E%3Cpath fill='%237189ae' fill-opacity='.82' d='M0 48C12 42 22 50 34 48S56 52 66 50 84 48 100 56V100H0Z'/%3E%3Cpath fill='%233a4a5e' d='M0 18C14 18 26 28 38 40S60 62 74 68 90 74 100 76V100H0Z'/%3E%3C/svg%3E") left bottom/100% 78% no-repeat,
-    linear-gradient(to top,rgba(58,74,94,.85),rgba(58,74,94,0) 75%)}
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23aebbcb' fill-opacity='.35' d='M0 30C10 22 20 26 30 22S48 28 58 30 76 24 86 28 96 32 100 32V100H0Z'/%3E%3Cpath fill='%237189ae' fill-opacity='.5' d='M0 40C14 34 26 42 38 40S60 46 70 44 86 42 100 50V100H0Z'/%3E%3Cpath fill='%233a4a5e' d='M0 16C14 16 28 22 40 34S62 60 76 68 92 74 100 76V100H0Z'/%3E%3C/svg%3E") left bottom/100% 66% no-repeat,
+    linear-gradient(to top,rgba(58,74,94,.8),rgba(58,74,94,0) 60%)}
 @media (max-aspect-ratio:1/1){#slides::after{background:linear-gradient(to top,#3a4a5e 0,#3a4a5e 40%,rgba(58,74,94,0) 62%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23aebbcb' fill-opacity='.5' d='M0 38C10 30 20 34 30 30S48 36 58 38 76 32 86 36 96 40 100 40V100H0Z'/%3E%3Cpath fill='%237189ae' fill-opacity='.82' d='M0 48C12 42 22 50 34 48S56 52 66 50 84 48 100 56V100H0Z'/%3E%3Cpath fill='%233a4a5e' d='M0 18C14 18 26 28 38 40S60 62 74 68 90 74 100 76V100H0Z'/%3E%3C/svg%3E") left bottom/100% 78% no-repeat}}
 .slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity 1.4s ease}
@@ -200,5 +200,5 @@ kbd{font:600 15px/1 var(--display);color:var(--paper);background:var(--ink);bord
 #bar{display:block;height:100%;background:var(--key);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 #cover small{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));color:rgba(243,235,218,.82)}
 #cover #error{display:inline-block;max-width:46ch;margin:14px 0 0;padding:8px 12px;font-size:15px;color:var(--paper);background:var(--accent-deep);border-radius:3px}
-#error:empty{display:none}
+#cover #error:empty{display:none}
 @media (prefers-reduced-motion:reduce){#title,#cover,#menu,#hud,#track,#bar,#step,.slide{transition:none}.slide.on img,#caption.in{animation:none}}

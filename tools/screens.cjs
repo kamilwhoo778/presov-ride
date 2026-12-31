@@ -92,8 +92,8 @@ async function audit(page, name) {
     const r = e.getBoundingClientRect(), s = getComputedStyle(e)
     return r.width && r.height && s.visibility !== "hidden" && e.closest("[hidden]") === null && e.closest("p,pre,dd") === null && (r.width < 44 || r.height < 44) && e.type !== "checkbox"
   }).map((e) => `${e.id || e.tagName.toLowerCase()}${e.textContent.trim() ? ` "${e.textContent.trim().slice(0, 20)}"` : ""} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`))
-  const font = await page.evaluate(() => ({ display: document.fonts.check('600 16px "Barlow Condensed"', "ĽŠČŤŽÝÁÍÉ ďľťňô"), text: document.fonts.check('500 16px "Barlow"', "ďľťňôäč") }))
-  console.log(`${name}: under 44 px: ${small.length ? small.join(", ") : "none"}; font loaded: ${JSON.stringify(font)}`)
+  const font = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family} ${f.weight}`).join(", ") || "system fonts only")
+  console.log(`${name}: under 44 px: ${small.length ? small.join(", ") : "none"}; web fonts loaded: ${font}`)
 }
 
 server.listen(0, async () => {
