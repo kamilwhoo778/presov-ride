@@ -37,6 +37,7 @@
   Link: </city/src/transit.js>; rel=modulepreload
   Link: </city/src/coach.js>; rel=modulepreload
   Link: </city/src/drive.js>; rel=modulepreload
+  Link: </city/src/ride.js>; rel=modulepreload
   Link: </city/src/camera.js>; rel=modulepreload
   Link: </city/src/ui.js>; rel=modulepreload
   Link: </city/src/audio.js>; rel=modulepreload
