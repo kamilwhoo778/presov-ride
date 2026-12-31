@@ -65,6 +65,7 @@ async function test() {
     await touch("touchStart",[stick,bell,view])
     view.x+=35
     await touch("touchMove",[stick,bell,view])
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
     console.log("DIAG",JSON.stringify(await page.evaluate(()=>__ev)))
     const [full,sprinting,ring,turn] = await state()
     assert(full>.99 && sprinting && ring && turn>0, JSON.stringify(await state()))
