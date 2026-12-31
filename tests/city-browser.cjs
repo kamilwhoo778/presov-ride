@@ -1,14 +1,14 @@
 // Plays the city in a real browser: load, walk, run into a wall, ride, get off, and the touch layout.
 const assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs"), path = require("node:path")
-const { chromium } = require("playwright")
+const { launch, context } = require("./browser.cjs")
 const root = path.join(__dirname, "../dist"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".txt": "text/plain" }
 const server = http.createServer((q, s) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (f.endsWith("/")) f += "index.html"
   fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); s.end(d) })
 })
 async function open(browser, options, query) {
-  const page = await (await browser.newContext(options)).newPage(), errors = []
-  page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text()))
+  const page = await (await browser.newContext(context(options))).newPage(), errors = []
+  page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("favicon.ico") && errors.push(m.text()))
   page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
   await page.goto(`http://localhost:${server.address().port}/city/?${query}`)
   await page.waitForFunction("window.ready", null, { timeout: 60000 })
@@ -16,7 +16,7 @@ async function open(browser, options, query) {
 }
 ;(async () => {
   await new Promise((r) => server.listen(0, r))
-  const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] })
+  const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] })
   try {
     const { page, errors } = await open(browser, { viewport: { width: 480, height: 270 } }, "q=low&lab")
     const r = await page.evaluate(() => {
@@ -161,7 +161,7 @@ async function open(browser, options, query) {
     console.log(JSON.stringify(m))
     assert(m.wide <= 390, "no sideways scrolling"); assert(m.pads.length >= 2 && m.pads.every((p) => p[1] >= 40 && p[2]), "buttons reachable by thumb")
     assert.deepEqual(phone.errors, [])
-    if (process.env.SHOT) await phone.page.screenshot({ path: process.env.SHOT })
+    if (process.env.SHOT) await phone.page.screenshot({ path: process.env.SHOT, timeout: 120000 })
     console.log("City browser test passed")
   } finally { await browser.close(); server.close() }
 })().catch((e) => { console.error(e); process.exit(1) })
