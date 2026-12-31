@@ -15,4 +15,18 @@ const tap = async (page, selector) => {
   const b = await page.locator(selector).boundingBox()
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
 }
-module.exports = { name, chromium, launch, context, tap }
+// Waits until the city is playable: window.ready is set only after the warm-up behind the menu has compiled every
+// shader, which takes minutes with software WebGL (SwiftShader) on the CI runners. Fails at once on the page's own
+// error message, and prints the loading bar now and then so that a stuck load shows where it stopped.
+const ready = async (page, timeout = 15 * 60000) => {
+  const t0 = Date.now()
+  for (let last = 0; ; ) {
+    const s = await page.evaluate(() => ({ ready: !!window.ready, error: document.getElementById("error")?.textContent || "", step: document.getElementById("step")?.textContent || "", bar: document.getElementById("track")?.getAttribute("aria-valuenow") }))
+    if (s.ready) return console.log(`ready after ${Math.round((Date.now() - t0) / 1000)} s`)
+    if (s.error) throw new Error(`the city failed to load: ${s.error}`)
+    if (Date.now() - t0 > timeout) throw new Error(`not ready after ${timeout / 1000} s: ${s.step} ${s.bar}%`)
+    if (Date.now() - last > 30000) { last = Date.now(); console.log(`loading ${Math.round((last - t0) / 1000)} s: ${s.step} ${s.bar}%`) }
+    await page.waitForTimeout(500)
+  }
+}
+module.exports = { name, chromium, launch, context, tap, ready }

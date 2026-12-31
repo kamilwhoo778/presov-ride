@@ -59,7 +59,8 @@ jobs:
   browser:
     name: Headless Chrome tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The warm-up behind the menu compiles every shader before play: minutes per page load with SwiftShader.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,7 +90,7 @@ jobs:
             n=$(basename "$t")
             [ "$n" = "city-perf.cjs" ] && { echo "SKIP $n (needs a real GPU, local only)"; continue; }
             echo "::group::$n"
-            if SHOT="shots/${n%.*}.png" timeout 15m node "$t" > "logs/$n.log" 2>&1; then cat "logs/$n.log"; echo "PASS $n"
+            if SHOT="shots/${n%.*}.png" timeout 40m node "$t" > "logs/$n.log" 2>&1; then cat "logs/$n.log"; echo "PASS $n"
             else cat "logs/$n.log"; echo "::error title=$n::failed"; fail=1; fi
             echo "::endgroup::"
           done
@@ -108,7 +109,7 @@ jobs:
   webkit:
     name: WebKit (${{ matrix.device }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -134,7 +135,7 @@ jobs:
           mkdir -p logs shots
       - name: city-browser.cjs
         shell: bash
-        run: SHOT="shots/city-browser.png" timeout 15m node tests/city-browser.cjs 2>&1 | tee logs/city-browser.log; exit "${PIPESTATUS[0]}"
+        run: SHOT="shots/city-browser.png" timeout 30m node tests/city-browser.cjs 2>&1 | tee logs/city-browser.log; exit "${PIPESTATUS[0]}"
       - name: city-touch.cjs
         if: always()
         shell: bash
@@ -142,7 +143,7 @@ jobs:
       - name: city-phone.cjs
         if: always()
         shell: bash
-        run: SHOT="shots/city-phone.png" timeout 10m node tests/city-phone.cjs 2>&1 | tee logs/city-phone.log; exit "${PIPESTATUS[0]}"
+        run: SHOT="shots/city-phone.png" timeout 50m node tests/city-phone.cjs 2>&1 | tee logs/city-phone.log; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

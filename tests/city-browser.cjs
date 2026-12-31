@@ -1,6 +1,6 @@
 // Plays the city in a real browser: load, walk, run into a wall, ride, get off, and the touch layout.
 const assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs"), path = require("node:path")
-const { launch, context, tap } = require("./browser.cjs")
+const { launch, context, tap, ready } = require("./browser.cjs")
 const root = path.join(__dirname, "../dist"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".txt": "text/plain" }
 const server = http.createServer((q, s) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (f.endsWith("/")) f += "index.html"
@@ -11,7 +11,7 @@ async function open(browser, options, query) {
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("favicon.ico") && errors.push(m.text()))
   page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
   await page.goto(`http://localhost:${server.address().port}/city/?${query}`)
-  await page.waitForFunction("window.ready", null, { timeout: 60000 })
+  await ready(page)
   return { page, errors }
 }
 ;(async () => {
