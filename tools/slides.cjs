@@ -47,8 +47,8 @@ server.listen(0, async () => {
       const v = await page.evaluate(`(${view})()`)
       if (!v) { console.log(name, "no view"); continue }
       await page.evaluate((v) => { if (v.hero) { const h = lab.hero, w = h.walker; Object.assign(w, { x: v.hero[0], z: v.hero[1], px: v.hero[0], pz: v.hero[1], speed: 0 }); h.x = v.hero[0]; h.z = v.hero[1] } lab.look(...v.at) }, v)
-      await frames(40)
-      png[name] = await page.screenshot({ type: "png" })
+      await frames(12)
+      png[name] = await page.screenshot({ type: "png", timeout: 0 }) // a software-drawn frame can take longer than 30 s
     }
     fs.mkdirSync(out, { recursive: true })
     for (let q = 0.62; q >= 0.3; q -= 0.04) {
