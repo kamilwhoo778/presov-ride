@@ -15,6 +15,7 @@ import { BASIN } from "./terrain.js"
 import { Cast, BikeModel, PARKED } from "./avatar.js"
 import { Crowd, Talk, SEATS } from "./people.js"
 import { Transit } from "./transit.js"
+import { Ride, boardable } from "./ride.js"
 import { Eye } from "./camera.js"
 import { UI, Input } from "./ui.js"
 import { Sound } from "./audio.js"
@@ -93,31 +94,27 @@ async function main() {
   function sit(bench, slot) { stopTalk(); bench.taken[slot] = hero; hero.bench = bench; hero.slot = slot; hero.sitting = new Sitting(bench, SEATS[slot], avatar.rig, hero.walker) }
   function rise() { hero.sitting?.rise() }
   function stopTalk(bye = false) { if (talk) { talk.end(bye); talk = null; ui.say(null); avatar.rig.rest() } }
-  // Riding along in a trolleybus or bus.
-  function board(d) { stopTalk(); hero.aboard = { v: d.v, back: !!d.q.back, x: d.q.centre, from: [hero.x, hero.z], u: 0, stop: d.v.drive.stop }; sound.step(1); eye.look(0, 0) }
-  function alight(spot) {
-    const { v } = hero.aboard, door = v.doors.filter((q) => q.w > 0 && q.back === hero.aboard.back).sort((a, b) => Math.abs(a.centre - hero.aboard.x) - Math.abs(b.centre - hero.aboard.x))[0], [x, z] = spot || v.drive.place(door.centre, 2.3, door.back), p = world.nearestFree(x, z, 0.35)
-    hero.walker = new Walker(world, p.x, p.z, v.drive.yaw - Math.PI / 2); hero.aboard = null; avatar.hideHead(false); avatar.rig.transition(0.01); for (const f of avatar.rig.feet) f.locked = false; eye.snap(hero.walker.yaw); sound.step(1.5)
+  // Riding along in a trolleybus or bus: ride.js keeps the rider in the vehicle's frame.
+  function board(d) { stopTalk(); hero.aboard = new Ride(d.v, d.q, hero.x, hero.z, hero.gy ?? 0); sound.step(1); eye.look(0, 0) }
+  function alight() {
+    const a = hero.aboard, p = a.spot || a.exit(world)
+    a.release(); hero.walker = new Walker(world, p.x, p.z, a.yaw - Math.PI / 2); hero.aboard = null; avatar.hideHead(false); avatar.rig.transition(0.01); for (const f of avatar.rig.feet) f.locked = false; eye.snap(hero.walker.yaw); sound.step(1.5)
   }
   function ridden(dt, ay) {
-    const a = hero.aboard, d = a.v.drive, yaw = a.back ? d.yaw2 : d.yaw
-    a.u = Math.min(1, a.u + dt / 1.1)
-    const range = a.back ? [-6.6, -1] : [a.v.long ? -6.6 : -8.2, 1.4], along = Math.cos(eye.yaw - yaw) * ay
-    if (a.u === 1) a.x = Math.max(range[0], Math.min(range[1], a.x + along * 1.1 * dt))
-    const [ix, iz] = d.place(a.x, 0, a.back), k = a.u * a.u * (3 - 2 * a.u), x = a.from[0] + (ix - a.from[0]) * k, z = a.from[1] + (iz - a.from[1]) * k
-    Object.assign(hero.walker, { x, z, px: x, pz: z, yaw: yaw - Math.PI / 2, speed: 0 })
-    return { x, y: -0.12 + 0.36 * k, z, yaw: yaw - Math.PI / 2, speed: a.u < 1 ? 1 : Math.abs(along) * 1.1, turn: 0, inside: { yaw, v: d.v } }
+    const a = hero.aboard, b = a.step(dt, Math.cos(eye.yaw - a.yaw) * ay * 1.1), w = hero.walker
+    w.x = w.px = b.x; w.z = w.pz = b.z; w.yaw = b.yaw; w.speed = 0
+    return b
   }
   // The one thing the action key would do right now.
   function offer() {
     if (hero.boarding || hero.alight) return null
-    if (hero.aboard) { const a = hero.aboard; return a.u === 1 && a.v.drive.state === "open" && a.v.drive.open > 0.8 ? { label: "Vystúpiť", run: () => alight() } : null }
+    if (hero.aboard) { const a = hero.aboard; return a.free ? { label: "Vystúpiť", door: true, run: () => a.leave(world) } : null }
     if (hero.riding) return hero.speed < 1.5 && !hero.leaving ? { label: "Zosadnúť", run: () => { hero.leaving = true } } : hero.leaving ? null : { label: "", caption: "Dolu", run: () => { hero.leaving = true } }
     if (talk) return { label: "Ukončiť rozhovor", run: () => stopTalk(true) }
     if (hero.sitting) return hero.sitting.seated ? { label: "Vstať", bench: hero.bench, run: rise } : null
     const list = [], person = crowd.nearest(hero.x, hero.z, hero.yaw, 2.4)
     if (person) list.push({ d: person.d - 0.5, label: `Prihovoriť sa (${person.p.name})`, run: () => { talk = new Talk(person.p, crowd, hero, { rode: hero.rode > crowd.time - 25, ran: hero.ran > crowd.time - 5 }) } })
-    const door = transit.door(hero.x, hero.z, 1.9); if (door) list.push({ d: door.d - 1.6, label: `Nastúpiť (${door.v.line} ${door.v.goal})`, run: () => board(door) })
+    const door = transit.door(hero.x, hero.z, 1.9); if (door && boardable(door.v)) list.push({ d: door.d - 1.6, label: `Nastúpiť (${door.v.line} ${door.v.goal})`, door: [door.x, world.height(door.x, door.z) + 2.1, door.z], run: () => board(door) })
     const away = Math.hypot(hero.bike.x - hero.x, hero.bike.z - hero.z); if (away < 2.4) list.push({ d: away - 0.6, label: "Nasadnúť na bicykel", run: () => mount() })
     for (const b of crowd.benches) {
       if (Math.hypot(b.x - hero.x, b.z - hero.z) > 2.6) continue
@@ -169,7 +166,10 @@ async function main() {
     }
     ui.converse(talk)
     if (hero.riding) hero.rode = crowd.time; else if (hero.speed > 3) hero.ran = crowd.time
-    if (hero.aboard && hero.aboard.v.drive.lane.length - hero.aboard.v.drive.s < 34) { alight(); ui.title("Konečná", "ďalej už mapa nesiaha") }
+    // Vehicles move first, so the rider is placed where the vehicle is drawn this frame.
+    transit.update(dt, hero, crowd.list)
+    const why = hero.aboard?.why
+    if (why === "end") { hero.aboard.leave(world); ui.title("Konečná", "ďalej už mapa nesiaha") } else if (why === "gone" || hero.aboard?.out) alight()
     if (hero.boarding && !hero.riding) {
       const m = hero.boarding
       if (go && m.stage === "walk") { hero.boarding = null; hero.walker = new Walker(world, hero.walker.x, hero.walker.z, hero.walker.yaw) }
@@ -237,7 +237,7 @@ async function main() {
     hero.room = inner.update(dt, hero); subject.level = hero.level || hero.room ? 1 : 0
     avatar.update(dt, body)
     if (!hero.riding) avatar.rig.feet.forEach((f, k) => { if (f.locked && !locked[k] && body.speed > 0.4) sound.step(body.speed); locked[k] = f.locked })
-    crowd.eye = ear; transit.update(dt, hero, crowd.list)
+    crowd.eye = ear
     crowd.update(dt, hero, talk?.p); world.level = hero.level
     quests.update(dt, hero, crowd)
     const m = view.camera.getWorldTransform().data; ear = { p: [m[12], m[13], m[14]], f: [-m[8], -m[9], -m[10]], u: [m[4], m[5], m[6]] }
@@ -256,12 +256,13 @@ async function main() {
     }
     ui.update(dt, { ...subject, view: eye.yaw }, hero.bike)
     if (playing) {
-      const action = offer(), bench = action?.bench
-      if (bench && input.touch) {
-        promptAnchor.set(bench.x, world.height(bench.x, bench.z) + 1.78, bench.z)
+      // On touch the prompt sits over the bench or the open door it is about.
+      const action = offer(), bench = action?.bench, door = action?.door?.length && action.door
+      if ((bench || door) && input.touch) {
+        if (bench) promptAnchor.set(bench.x, world.height(bench.x, bench.z) + 1.78, bench.z); else promptAnchor.set(door[0], door[1], door[2])
         view.camera.camera.worldToScreen(promptAnchor, promptPixel)
       }
-      ui.prompt(action, bench ? promptPixel : null)
+      ui.prompt(action, bench || door ? promptPixel : null)
     }
     input.flush()
   }

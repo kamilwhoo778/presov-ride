@@ -74,6 +74,7 @@ export class UI {
       this.text("action-label", caption)
       button.setAttribute("aria-label", label || caption)
       button.classList.toggle("bench", !!action?.bench)
+      button.classList.toggle("door", !!action?.door)
       button.setAttribute("aria-disabled", String(!action))
       this.text("prompt-key", "E")
       this.text("prompt-text", label)

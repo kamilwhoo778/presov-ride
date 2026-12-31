@@ -90,7 +90,7 @@ kbd{font:600 15px/1 var(--sans);text-shadow:none;color:#24201a;background:var(--
 #bell{--x:1.73;--y:0;--size:.91}
 #run{--x:.99;--y:1.08}
 #orbit{--x:0;--y:1.65;--size:.84}
-#do:not(.bench) .seat,#do.bench .interact{display:none}
+#do:not(.bench) .seat,#do:not(.door) .door,#do.bench .interact,#do.door .interact{display:none}
 #pads button.down,.touch #gear:active{opacity:1;transform:scale(.92);background:rgba(104,113,125,.78);border-color:#fffe}
 .touch #gear{top:max(15px,env(safe-area-inset-top));right:var(--right);padding:0;display:grid;place-items:center;filter:none;opacity:.82;touch-action:none}
 .touch #where{left:var(--left);top:max(16px,env(safe-area-inset-top));bottom:auto;align-items:flex-start;max-width:calc(100% - var(--left) - var(--right) - 62px)}
