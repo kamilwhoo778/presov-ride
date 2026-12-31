@@ -16,7 +16,9 @@ const server = http.createServer((q, s) => {
     await page.goto(url); await ready(); await tap(page, "#start"); await page.waitForTimeout(1500)
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, timeout: 120000 })
     const first = await state(); console.log(JSON.stringify(first))
-    assert(first.level === "low" && first.vram < 260 && first.people >= 50 && first.alive === "1", "memory budget")
+    // 280 MB since #15: the warm-up builds the full bus pool and the phones during loading so nothing loads in play
+    // (measured 266 MB on low; 239 MB before #15). Keep it at 280, no higher.
+    assert(first.level === "low" && first.vram < 280 && first.people >= 50 && first.alive === "1", "memory budget")
     assert(!asked.some((u) => /assets\/(tex|people)\/[^/]+\.webp|bike\.glb/.test(u)), "phones never fetch the large pictures")
     // Leaving properly is not a crash.
     await page.goto("about:blank"); await page.goto(url); await ready(); assert.equal((await state()).level, "low")
