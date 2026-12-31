@@ -1,13 +1,13 @@
 // Plays the city in a real browser: load, walk, run into a wall, ride, get off, and the touch layout.
 const assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs"), path = require("node:path")
-const { chromium } = require("playwright")
+const { launch, context } = require("./browser.cjs")
 const root = path.join(__dirname, "../dist"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".txt": "text/plain" }
 const server = http.createServer((q, s) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (f.endsWith("/")) f += "index.html"
   fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); s.end(d) })
 })
 async function open(browser, options, query) {
-  const page = await (await browser.newContext(options)).newPage(), errors = []
+  const page = await (await browser.newContext(context(options))).newPage(), errors = []
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("favicon.ico") && errors.push(m.text()))
   page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
   await page.goto(`http://localhost:${server.address().port}/city/?${query}`)
@@ -16,7 +16,7 @@ async function open(browser, options, query) {
 }
 ;(async () => {
   await new Promise((r) => server.listen(0, r))
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] })
+  const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] })
   try {
     const { page, errors } = await open(browser, { viewport: { width: 480, height: 270 } }, "q=low&lab")
     const r = await page.evaluate(() => {
