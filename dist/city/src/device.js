@@ -1,7 +1,9 @@
 // Phones and tablets: the browser ends a page that takes too much memory, so they get smaller pictures, load a few
 // things at a time and keep no second copies.
 const params = new URLSearchParams(location.search)
-export const LITE = params.has("lite") ? params.get("lite") !== "0" : matchMedia("(pointer: coarse)").matches
+// An iPad with a trackpad reports a fine pointer and a Mac user agent; its touch points still give it away.
+const iPad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+export const LITE = params.has("lite") ? params.get("lite") !== "0" : matchMedia("(pointer: coarse)").matches || iPad
 
 // Runs at most `width` of the given jobs at once.
 export function queue(width) {
