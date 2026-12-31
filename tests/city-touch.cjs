@@ -61,12 +61,11 @@ async function test() {
     stick.y-=75
     await touch("touchMove",[stick])
     await touch("touchStart",[stick,bell])
-    await page.evaluate(()=>{window.__ev=[];const c=document.querySelector("#view");for(const k of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture"])c.addEventListener(k,e=>__ev.push(k+":"+e.pointerId+":"+e.pointerType));const el=document.elementFromPoint(360,500);__ev.push("at:"+(el&&(el.id||el.tagName)))})
     await touch("touchStart",[stick,bell,view])
     view.x+=35
     await touch("touchMove",[stick,bell,view])
+    // Full Chrome hands a touch move to the page with the next frame, so wait for it before reading the turn.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-    console.log("DIAG",JSON.stringify(await page.evaluate(()=>__ev)))
     const [full,sprinting,ring,turn] = await state()
     assert(full>.99 && sprinting && ring && turn>0, JSON.stringify(await state()))
     await touch("touchCancel",[])
