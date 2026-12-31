@@ -65,11 +65,7 @@ export class Avatar {
     this.mix = 1
     cast.app.root.addChild(this.entity)
   }
-  show(on) { this.shown = on; this.enable() }
-  // Behind houses and beyond the reach of their shadows people are neither drawn nor cast anything: the engine then
-  // skips them whole, bones included.
-  away(on) { this.gone = on; this.enable() }
-  enable() { const on = this.shown !== false && !this.gone; if (this.entity.enabled !== on) this.entity.enabled = on }
+  show(on) { if (this.entity.enabled !== on) this.entity.enabled = on }
   // Behind houses nothing of a person is drawn; their shadow stays.
   cover(on) { if (this.sights) for (const s of this.sights) s.hidden = on }
   shadows(on) { for (const m of this.meshes) m.castShadow = on }
