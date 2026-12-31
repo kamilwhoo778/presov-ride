@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict"), fs = require("node:fs")
-const city = JSON.parse(fs.readFileSync(__dirname + "/../dist/city/data/city.json", "utf8"))
+const city = process.env.WORLD === "packs" ? require("./world-city.mjs").packedCity() : JSON.parse(fs.readFileSync(__dirname + "/../dist/city/data/city.json", "utf8"))
 const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) / 2
 for (const b of city.buildings) {
   assert(b.r.flat().every(Number.isFinite))

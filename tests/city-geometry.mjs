@@ -3,8 +3,9 @@ import fs from "node:fs"
 import { Mesh, triangulate, clipBand, area, inside } from "../dist/city/src/geometry.js"
 import { buildCity } from "../dist/city/src/buildings.js"
 import { World } from "../dist/city/src/collision.js"
+import { packedCity } from "./world-city.mjs"
 
-const city = JSON.parse(fs.readFileSync(new URL("../dist/city/data/city.json", import.meta.url)))
+const city = process.env.WORLD === "packs" ? packedCity() : JSON.parse(fs.readFileSync(new URL("../dist/city/data/city.json", import.meta.url)))
 
 // Triangulation covers the polygon exactly and faces up, for both windings and with a hole.
 const L = [[0, 0], [0, 10], [10, 10], [10, 6], [4, 6], [4, 0]], hole = [[1, 1], [3, 1], [3, 3], [1, 3]]
