@@ -230,7 +230,12 @@ export class Crowd {
         p.spin = (p.spin || 0) + (k - (p.spin || 0)) * (1 - exp(-dt * 8)); w.yaw = wrap(w.yaw + p.spin * dt); w.speed = 0; w.px = w.x; w.pz = w.z; w.pyaw = w.yaw
         body = { x: w.x, z: w.z, yaw: w.yaw, speed: 0, turn: p.spin }
         if (p.role === "stop") this.hop(p)
-      } else body = p.role === "pair" && !p.lead ? this.along(p, dt) : this.stroll(p, dt, hero, d)
+      } else {
+        // After a slow frame, people far away or out of sight catch up by at most a 30th of a second: their 120 Hz
+        // walking steps would otherwise pile up and make the next frame slow too.
+        const step = this.rate(d, w) > 2 ? Math.min(dt, 1 / 30) : dt
+        body = p.role === "pair" && !p.lead ? this.along(p, step) : this.stroll(p, step, hero, d)
+      }
       const speaking = !!p.line && !p.line.done
       if (p.mate && p.lead) this.converse(p, dt, d, partner)
       const other = p.mate && !talking ? p.mate : null
