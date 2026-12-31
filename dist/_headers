@@ -46,6 +46,9 @@
   Link: </city/src/quest.js>; rel=modulepreload
   Link: </city/src/menu.js>; rel=modulepreload
   Link: </city/src/settings.js>; rel=modulepreload
+  Link: </city/src/warmup.js>; rel=modulepreload
+  Link: </city/src/slides.js>; rel=modulepreload
+  Link: </city/assets/slides/hlavna.webp>; rel=preload; as=image; fetchpriority=high
   Link: </city/data/city.json>; rel=preload; as=fetch; crossorigin=anonymous
   Link: </city/data/clips.bin>; rel=preload; as=fetch; crossorigin=anonymous
   Link: </city/data/neptune.bin>; rel=preload; as=fetch; crossorigin=anonymous
