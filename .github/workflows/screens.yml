@@ -1,0 +1,65 @@
+name: Screens
+
+# Before/after screenshots of every game screen (tools/screens.cjs): "before" from the base branch, "after" from this one.
+on:
+  pull_request:
+    paths:
+      - "dist/city/**"
+      - "tools/screens.cjs"
+      - ".github/workflows/screens.yml"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch or commit for the "before" shots
+        required: true
+        default: main
+
+concurrency:
+  group: screens-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: Screenshots before and after
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright library (no bundled browser)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --no-audit --no-fund playwright@1.52.0
+      - name: Find the runner's Chrome
+        shell: bash
+        run: |
+          c=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)
+          echo "CHROMIUM_PATH=$c" >> "$GITHUB_ENV"
+          "$c" --version
+      - name: Check out the base for the "before" shots
+        shell: bash
+        run: git worktree add base "origin/${{ inputs.base || github.base_ref || 'main' }}" || git worktree add base "${{ inputs.base }}"
+      - name: Before
+        shell: bash
+        run: DIST=base/dist OUT=shots/before node tools/screens.cjs 2>&1 | tee before.log; exit "${PIPESTATUS[0]}"
+      - name: After
+        if: always()
+        shell: bash
+        run: DIST=dist OUT=shots/after node tools/screens.cjs 2>&1 | tee after.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: |
+            shots/
+            before.log
+            after.log
+          retention-days: 14
+          if-no-files-found: ignore
