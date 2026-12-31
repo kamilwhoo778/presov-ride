@@ -4,6 +4,7 @@ import { AXLE, DOOR, WHEEL, front, rear, leaf, wheel, fold, TEXT } from "./coach
 import { toMesh } from "./render.js"
 import { wrap } from "./rig.js"
 import { Lane, Drive } from "./drive.js"
+import { terminus } from "./ride.js"
 
 const { hypot, atan2, sin, cos, max, min, abs, sqrt, sign, PI, exp } = Math
 // Lines that really use the main street, by the way they leave it in the north, with their final stops.
@@ -36,6 +37,7 @@ export class Transit {
   constructor(app, mats, city, world, sound) {
     Object.assign(this, { app, world, sound, list: [], wait: 6, count: 0, mats, wires: [] })
     this.lanes = Object.fromEntries(Object.entries(city.transit).map(([k, v]) => [k, new Lane(v)]))
+    for (const l of Object.values(this.lanes)) l.end = terminus(l, world)
     const p = (o) => mats.plain(o), inside = p({ gloss: 0.35 })
     this.look = { coach: p({ gloss: 0.88 }), gloss: p({ gloss: 0.93 }), inside, chrome: p({ gloss: 0.9, metalness: 0.9 }), rubber: p({ gloss: 0.3 }), light: p({ gloss: 0.3, emissive: [0.55, 0.52, 0.45] }), head: p({ gloss: 0.9, emissive: [1.1, 1.05, 0.95] }), lamp: p({ gloss: 0.85, emissive: [0.12, 0.05, 0.01] }) }
     // The street is mirrored in clean paint and glass.
@@ -79,9 +81,9 @@ export class Transit {
     const v = this.pool[trolley].pop() || this.build(trolley)
     v.map.setSource(sheet(line, goal, number, trolley)); v.root.enabled = true
     Object.assign(v, { drive: new Drive(this.lanes[way], trolley, s), line, goal, way, trolley, number, horn: 0, blocked: 0, voice: this.sound.vehicle?.(trolley) }); v.drive.dwell = 7 + (this.count % 3) * 2
-    v.off = 0; this.count++; this.list.push(v); return v
+    v.off = 0; v.gone = false; this.count++; this.list.push(v); return v
   }
-  retire(v) { v.root.enabled = false; v.voice?.stop(); v.voice = null; this.pool[v.trolley].push(v); this.list.splice(this.list.indexOf(v), 1) }
+  retire(v) { v.gone = true; v.root.enabled = false; v.voice?.stop(); v.voice = null; this.pool[v.trolley].push(v); this.list.splice(this.list.indexOf(v), 1) }
   // Is a vehicle about to pass here? Pedestrians wait for it at the kerb.
   coming(x, z) {
     for (const v of this.list) { const d = v.drive; if (d.v < 0.6) continue; for (let k = -6; k < 10 + d.v * 3.2; k += 3) { const p = d.lane.point(d.s + k); if (hypot(p[0] - x, p[1] - z) < 2.9) return true } }
@@ -126,14 +128,14 @@ export class Transit {
     const d = v.drive, base = this.world.height(d.A[0], d.A[1]) < 0 ? -0.12 : -0.12, deg = 180 / PI, kneel = d.kneel * 0.052
     // Bodies ride on their springs; wheels stay on the road.
     const put = (e, o, yaw, nod, side) => { e.setPosition(o[0], base - d.kneel * 0.034, o[1]); const q = new pc.Quat().setFromEulerAngles(0, (yaw - PI / 2) * deg, 0), r = new pc.Quat().setFromEulerAngles((d.roll * side + kneel) * deg, 0, nod * deg); e.setRotation(q.mul(r)) }
-    put(v.bodies[0], d.A, d.yaw, d.nod, 1); if (v.long) put(v.bodies[1], d.J, d.yaw2, d.nod * 0.5, 0.8)
-    for (const w of v.wheels) { const [x, z] = d.place(w.x, w.s * 1.225, w.back), yaw = (w.back ? d.yaw2 : d.yaw) + (w.steer ? d.steer : 0); w.e.setPosition(x, base + WHEEL, z); const q = new pc.Quat().setFromEulerAngles(0, (yaw - PI / 2) * deg + (w.s < 0 ? 180 : 0), 0); w.e.setRotation(q.mul(new pc.Quat().setFromEulerAngles(0, 0, -w.s * ((d.spin * deg) % 360)))) }
+    put(v.bodies[0], d.view.A, d.view.yaw, d.nod, 1); if (v.long) put(v.bodies[1], d.view.J, d.view.yaw2, d.nod * 0.5, 0.8)
+    for (const w of v.wheels) { const [x, z] = d.at(w.x, w.s * 1.225, w.back), yaw = (w.back ? d.view.yaw2 : d.view.yaw) + (w.steer ? d.steer : 0); w.e.setPosition(x, base + WHEEL, z); const q = new pc.Quat().setFromEulerAngles(0, (yaw - PI / 2) * deg + (w.s < 0 ? 180 : 0), 0); w.e.setRotation(q.mul(new pc.Quat().setFromEulerAngles(0, 0, -w.s * ((d.spin * deg) % 360)))) }
     // Doors swing out a hand's breadth first and then slide aside.
     const o = d.open, out = min(1, o * 3.2) * 0.085, slide = max(0, (o - 0.18) / 0.82); const e = slide * slide * (3 - 2 * slide) * DOOR.leaf * 0.97
     for (const q of v.doors) q.e.setLocalPosition(q.x - q.w * e, 0, out)
     if (v.long) {
-      const a = d.place(-7.17, 0), b = d.place(-0.53, 0, true), n = v.folds.length, turn = wrap(d.yaw2 - d.yaw)
-      v.folds.forEach((f, i) => { const t = i / (n - 1), y = d.yaw + turn * t, bow = sin(t * PI) * abs(turn) * 0.02; f.setPosition(a[0] + (b[0] - a[0]) * t, base + 0.0 - bow, a[1] + (b[1] - a[1]) * t); f.setEulerAngles(0, (y - PI / 2) * deg, 0) })
+      const a = d.at(-7.17, 0), b = d.at(-0.53, 0, true), n = v.folds.length, turn = wrap(d.view.yaw2 - d.view.yaw)
+      v.folds.forEach((f, i) => { const t = i / (n - 1), y = d.view.yaw + turn * t, bow = sin(t * PI) * abs(turn) * 0.02; f.setPosition(a[0] + (b[0] - a[0]) * t, base + 0.0 - bow, a[1] + (b[1] - a[1]) * t); f.setEulerAngles(0, (y - PI / 2) * deg, 0) })
       this.reach(v, base)
     }
     const on = d.a < -0.25 || d.v < 0.05 ? 1 : 0; if (v.bright !== on) { v.bright = on; v.own.brake.emissive.set(on ? 3.2 : 0.18, on ? 0.12 : 0.01, on ? 0.08 : 0.01); v.own.brake.update() }
@@ -142,7 +144,7 @@ export class Transit {
   reach(v, base) {
     const d = v.drive, S = 6.15
     for (const p of v.poles) {
-      const [x, z] = d.place(-3.55, p.s * 0.3, true), y = base + 3.5, tail = d.s - AXLE.joint - 3.55, q = d.lane.point(tail - S * 0.93), n = [-cos(q[2]), sin(q[2])]
+      const [x, z] = d.at(-3.55, p.s * 0.3, true), y = base + 3.5, tail = d.view.s - AXLE.joint - 3.55, q = d.lane.point(tail - S * 0.93), n = [-cos(q[2]), sin(q[2])]
       const t = [q[0] + n[0] * p.s * 0.3, 5.72, q[1] + n[1] * p.s * 0.3], D = [t[0] - x, t[1] - y, t[2] - z], l = hypot(...D)
       p.e.setLocalScale(0.055, l, 0.055); p.e.setPosition(x + D[0] / 2, y + D[1] / 2, z + D[2] / 2)
       p.e.setRotation(new pc.Quat().setFromDirections(pc.Vec3.UP, new pc.Vec3(D[0] / l, D[1] / l, D[2] / l)))
