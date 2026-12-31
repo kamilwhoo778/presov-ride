@@ -205,7 +205,7 @@ export class Crowd {
   }
   update(dt, hero, partner) {
     this.time += dt; this.bark -= dt
-    let near = 0
+    let near = 0, moved = 0
     for (const r of this.rooms || []) { const by = r.near(hero.x, hero.z, 14) && !hero.riding; if (by && !r.busy) this.fill(r, hero); r.busy = by }
     for (const p of this.list) {
       this.world.level = p.level || 0; this.within = p.room || null
@@ -213,7 +213,8 @@ export class Crowd {
       const w = p.walker, d = hypot(w.x - hero.x, w.z - hero.z)
       if (p.inside && this.aboard(p, hero)) continue
       if (d < 22) near++
-      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled)) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15, p.room && hero.room === p.room ? p.room : null); p.settled = true; continue }
+      // One move per frame: finding a new place is the costliest step of the crowd, and the rest wait a frame far away.
+      if (d > GONE && (!p.mate || p.lead) && !(p.role === "stop" && p.stop && hypot(p.stop.x - hero.x, p.stop.z - hero.z) > GONE - 20 && p.settled) && !moved++) { this.settle(p, hero.x, hero.z, NEAR, GONE - 15, p.room && hero.room === p.room ? p.room : null); p.settled = true; continue }
       const at = wrap(atan2(hero.x - w.x, hero.z - w.z) - w.yaw), talking = p === partner, still = talking || (p.mate && p.mate === partner)
       let body
       if (p.step) body = this.board(p, dt)
@@ -229,7 +230,12 @@ export class Crowd {
         p.spin = (p.spin || 0) + (k - (p.spin || 0)) * (1 - exp(-dt * 8)); w.yaw = wrap(w.yaw + p.spin * dt); w.speed = 0; w.px = w.x; w.pz = w.z; w.pyaw = w.yaw
         body = { x: w.x, z: w.z, yaw: w.yaw, speed: 0, turn: p.spin }
         if (p.role === "stop") this.hop(p)
-      } else body = p.role === "pair" && !p.lead ? this.along(p, dt) : this.stroll(p, dt, hero, d)
+      } else {
+        // After a slow frame, people far away or out of sight catch up by at most a 30th of a second: their 120 Hz
+        // walking steps would otherwise pile up and make the next frame slow too.
+        const step = this.rate(d, w) > 2 ? Math.min(dt, 1 / 30) : dt
+        body = p.role === "pair" && !p.lead ? this.along(p, step) : this.stroll(p, step, hero, d)
+      }
       const speaking = !!p.line && !p.line.done
       if (p.mate && p.lead) this.converse(p, dt, d, partner)
       const other = p.mate && !talking ? p.mate : null

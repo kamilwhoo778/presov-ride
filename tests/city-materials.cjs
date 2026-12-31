@@ -28,8 +28,8 @@ async function test() {
       const leaves = mats.leaves(true)
       return {
         filtered: tex.mipmaps && tex.minFilter === pc.FILTER_LINEAR_MIPMAP_LINEAR && tex.anisotropy >= Math.min(8, app.graphicsDevice.maxAnisotropy),
-        roughness: pavement.glossMapChannel === "g" && chunks.get("glossPS").includes("1.0 - texture2DBias"),
-        bump: chunks.get("normalMapPS").includes("fwidth(vPositionW)"),
+        // Illustrated style (STYLE.md): matte paint, colour map only.
+        matte: !pavement.normalMap && !pavement.glossMap && !pavement.aoMap && pavement.gloss < 0.3,
         wear: ["diffusePS", "glossPS"].every(key => chunks.get(key).includes("pavementWet")),
         coverage: leaves.alphaToCoverage && leaves.alphaTest < 0.3
       }

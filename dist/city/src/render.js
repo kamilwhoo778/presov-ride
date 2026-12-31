@@ -7,9 +7,9 @@ import { LITE } from "./device.js"
 
 export const LEVELS = {
   safe: { ratio: 1, samples: 1, shadow: 1024, cascades: 1, distance: 36, far: 240, soft: [8, 5], ssao: 0, shafts: 0, scale: 0.8, people: 24 },
-  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 2, distance: 60, far: 320, soft: [18, 8], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
-  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 3, distance: 110, far: 560, soft: [26, 12], ssao: 0, fine: true, shafts: 0, scale: 1, people: 54 },
-  high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 4, distance: 190, far: 1100, soft: [32, 16], ssao: 0.5, fine: true, shafts: 14, scale: 1, people: 60 },
+  low: { ratio: 1, samples: 4, shadow: 1024, cascades: 1, distance: 45, far: 320, soft: [18, 8], ssao: 0, shafts: 0, scale: 0.85, people: 50 },
+  medium: { ratio: 1.25, samples: 4, shadow: 2048, cascades: 2, distance: 80, far: 500, soft: [26, 12], ssao: 0, fine: true, shafts: 0, scale: 1, people: 54 },
+  high: { ratio: 1.5, samples: 4, shadow: 2048, cascades: 2, distance: 110, far: 650, soft: [32, 16], ssao: 0, fine: true, shafts: 0, scale: 1, people: 60 },
 }
 export function guessLevel() {
   if (LITE) return "low"
@@ -80,9 +80,10 @@ export class View {
     this.beat = null
     // Native filtered depth comparisons avoid a blocker search per pixel on mobile.
     const lean = name === "low" || name === "safe"
-    l.shadowType = lean ? pc.SHADOW_PCF3_16F : pc.SHADOW_PCSS_32F
-    l.shadowBias = lean ? 0.18 : 0.1
-    f.bloom.intensity = lean ? 0 : 0.085
+    // Illustrated style (STYLE.md): one crisp filtered shadow and no bloom on every tier.
+    l.shadowType = lean ? pc.SHADOW_PCF3_16F : pc.SHADOW_PCF3_32F
+    l.shadowBias = lean ? 0.18 : 0.12
+    f.bloom.intensity = 0
     this.device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, q.ratio)
     this.camera.camera.farClip = q.far
     l.shadowResolution = q.shadow
