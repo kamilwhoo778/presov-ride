@@ -20,7 +20,8 @@ permissions:
 
 env:
   CI: "true"
-  PLAYWRIGHT_VERSION: 1.66.1
+  # The Chrome tests are written against Playwright 1.52 (1.66 breaks city-materials and city-touch).
+  PLAYWRIGHT_VERSION: 1.52.0
 
 jobs:
   node:
@@ -114,6 +115,8 @@ jobs:
         device: ["iPhone 15 Pro", "iPad Pro 11"]
     env:
       BROWSER: webkit
+      # 1.52 has no WebKit build for the Ubuntu 26.04 runners.
+      PLAYWRIGHT_VERSION: 1.66.1
       DEVICE: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@v4
