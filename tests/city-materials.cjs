@@ -30,7 +30,7 @@ async function test() {
         filtered: tex.mipmaps && tex.minFilter === pc.FILTER_LINEAR_MIPMAP_LINEAR && tex.anisotropy >= Math.min(8, app.graphicsDevice.maxAnisotropy),
         // Illustrated style (STYLE.md): matte paint, colour map only.
         matte: !pavement.normalMap && !pavement.glossMap && !pavement.aoMap && pavement.gloss < 0.3,
-        wear: ["diffusePS", "glossPS"].every(key => chunks.get(key).includes("pavementWet")),
+        wear: chunks.get("diffusePS").includes("pavementWet"), // the gloss chunk is no longer overridden (matte style)
         coverage: leaves.alphaToCoverage && leaves.alphaTest < 0.3
       }
     })

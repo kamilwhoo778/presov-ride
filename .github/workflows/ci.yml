@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to test
+        required: true
+        default: main
+
+concurrency:
+  group: ci-${{ inputs.ref || github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  # The Chrome tests are written against Playwright 1.52 (1.66 breaks city-materials and city-touch).
+  PLAYWRIGHT_VERSION: 1.52.0
+
+jobs:
+  node:
+    name: Node tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run every test that needs no browser
+        shell: bash
+        run: |
+          mkdir -p logs
+          fail=0
+          for t in tests/city-*.cjs tests/city-*.mjs; do
+            grep -qE 'playwright|\./browser\.cjs' "$t" && continue
+            n=$(basename "$t")
+            echo "::group::$n"
+            if node "$t" > "logs/$n.log" 2>&1; then cat "logs/$n.log"; echo "PASS $n"
+            else cat "logs/$n.log"; echo "::error title=$n::failed"; fail=1; fi
+            echo "::endgroup::"
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: node-logs
+          path: logs/
+          retention-days: 7
+
+  browser:
+    name: Headless Chrome tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright library (no bundled browser)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+      - name: Find the runner's Chrome
+        shell: bash
+        run: |
+          c=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)
+          echo "CHROMIUM_PATH=$c" >> "$GITHUB_ENV"
+          "$c" --version
+      # Browser tests: every test that loads Playwright (directly or through tests/browser.cjs), except city-perf.cjs, which measures
+      # frame times and needs a real GPU (runners have none). Run that one locally.
+      - name: Run every browser test (software WebGL via SwiftShader)
+        shell: bash
+        run: |
+          mkdir -p logs shots
+          fail=0
+          for t in tests/city-*.cjs tests/city-*.mjs; do
+            grep -qE 'playwright|\./browser\.cjs' "$t" || continue
+            n=$(basename "$t")
+            [ "$n" = "city-perf.cjs" ] && { echo "SKIP $n (needs a real GPU, local only)"; continue; }
+            echo "::group::$n"
+            if SHOT="shots/${n%.*}.png" timeout 15m node "$t" > "logs/$n.log" 2>&1; then cat "logs/$n.log"; echo "PASS $n"
+            else cat "logs/$n.log"; echo "::error title=$n::failed"; fail=1; fi
+            echo "::endgroup::"
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-logs-and-shots
+          path: |
+            logs/
+            shots/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Safari: Playwright's WebKit build on Linux with iPhone and iPad profiles (no macOS runners: they cost 10x minutes).
+  webkit:
+    name: WebKit (${{ matrix.device }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone 15 Pro", "iPad Pro 11"]
+    env:
+      BROWSER: webkit
+      # 1.52 has no WebKit build for the Ubuntu 26.04 runners.
+      PLAYWRIGHT_VERSION: 1.66.1
+      DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright and its WebKit
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          npm install --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          npx playwright install --with-deps webkit
+          mkdir -p logs shots
+      - name: city-browser.cjs
+        shell: bash
+        run: SHOT="shots/city-browser.png" timeout 15m node tests/city-browser.cjs 2>&1 | tee logs/city-browser.log; exit "${PIPESTATUS[0]}"
+      - name: city-touch.cjs
+        if: always()
+        shell: bash
+        run: timeout 5m node tests/city-touch.cjs 2>&1 | tee logs/city-touch.log; exit "${PIPESTATUS[0]}"
+      - name: city-phone.cjs
+        if: always()
+        shell: bash
+        run: SHOT="shots/city-phone.png" timeout 10m node tests/city-phone.cjs 2>&1 | tee logs/city-phone.log; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-${{ matrix.device }}
+          path: |
+            logs/
+            shots/
+          retention-days: 7
+          if-no-files-found: ignore
