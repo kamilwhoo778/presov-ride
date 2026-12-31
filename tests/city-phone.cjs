@@ -8,7 +8,7 @@ const server = http.createServer((q, s) => {
 })
 ;(async () => {
   await new Promise((r) => server.listen(0, r))
-  const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), url = `http://localhost:${server.address().port}/city/`
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), url = `http://localhost:${server.address().port}/city/`
   try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })).newPage(), errors = [], asked = []
     page.on("pageerror", (e) => errors.push(e.message)); page.on("request", (r) => asked.push(r.url())); page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`))
