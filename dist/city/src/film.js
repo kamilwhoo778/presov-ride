@@ -1,36 +1,28 @@
-// The colours of the picture: muted and hard-edged like film stock, neutral light, cold shade, a little grain.
+// The colours of the picture (STYLE-v2.md rule 9): a gradient-ramp grade after tone mapping. Shadows lean to the
+// palette's shade, highlights to its warm light, mid tones keep the colours of the houses. No grain.
 import * as pc from "../lib/playcanvas.min.mjs"
+import { PALETTE, srgb } from "./materials.js"
 
 export class Film extends pc.CameraFrameEffect {
   constructor(device) {
     super(device, "film", { slot: pc.COMPOSESLOT_LDR, glsl: `
-      uniform vec4 uFilm; // grain, strength of the look, frame, unused
-      float filmNoise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      uniform vec4 uFilm; // unused, strength of the look, unused, unused
+      uniform vec3 uGradeLow;
+      uniform vec3 uGradeHigh;
       vec3 applyFilm(vec3 c, vec2 uv) {
         vec3 raw = c;
         float l = dot(c, vec3(0.25, 0.65, 0.1));
-        // Yellows and greens are held back: old paving and plaster turn stone grey, leaves turn olive.
-        float top = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b)), chroma = (top - low) / max(top, 0.05);
-        float yellow = smoothstep(0.0, 0.35, (min(c.r, c.g) - c.b) / max(top, 0.05)) * (1.0 - smoothstep(0.25, 0.6, (c.r - c.g) / max(top, 0.05)));
-        c = max(mix(vec3(l), c, 1.06 - 0.06 * yellow - 0.1 * smoothstep(0.5, 0.9, chroma)), 0.0);
-        // Cold shade against neutral light.
-        c *= mix(vec3(0.95, 0.99, 1.045), vec3(0.995, 1.0, 1.02), smoothstep(0.04, 0.55, l));
-        // Film: deep but readable shadows, strong middle, highlights that roll off softly.
+        c = max(mix(vec3(l), c, 0.96), 0.0);
+        c = mix(c, uGradeLow * (0.45 + 1.1 * l), (1.0 - smoothstep(0.0, 0.42, l)) * 0.38);
+        c = mix(c, uGradeHigh * max(l, 0.8), smoothstep(0.72, 1.0, l) * 0.2);
         c = clamp(c, 0.0, 1.0);
-        // Mostly on brightness alone, so that paint in the shade does not turn darker and louder than it is.
-        l = dot(c, vec3(0.25, 0.65, 0.1)); float k = 0.55 * (1.0 - 0.7 * smoothstep(0.55, 0.95, l));
-        c = mix(mix(c, c * c * (3.0 - 2.0 * c), k), c * mix(1.0, l * (3.0 - 2.0 * l), k), 0.65);
-        c = vec3(0.006, 0.008, 0.01) + 0.975 * c;
-        c = mix(raw, c, uFilm.y);
-        vec2 p = floor(gl_FragCoord.xy) + uFilm.z;
-        float g = filmNoise(p) + filmNoise(p + 17.3) - 1.0, m = dot(c, vec3(0.3, 0.6, 0.1));
-        return max(c + g * uFilm.x * (0.18 + 2.7 * m * (1.0 - m)), 0.0);
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+        return mix(raw, c, uFilm.y);
       }` })
-    this.v = new Float32Array([0, 1, 0, 0]); this.n = 0 // no grain: the picture is meant to look painted (STYLE.md)
+    this.v = new Float32Array([0, 1, 0, 0]); this.low = new Float32Array(srgb(PALETTE.under)); this.high = new Float32Array(srgb(PALETTE.over))
   }
-  update() { this.v[2] = (this.n = (this.n + 1) % 61) * 3.7; this.setUniform("uFilm", this.v) }
+  update() { this.setUniform("uFilm", this.v); this.setUniform("uGradeLow", this.low); this.setUniform("uGradeHigh", this.high) }
 }
-
 // Resolve diagonal steps and isolated highlights after MSAA, before tone mapping.
 // Work in the existing compose pass so there is no history buffer or extra scene draw.
 export class EdgeResolve extends pc.CameraFrameEffect {

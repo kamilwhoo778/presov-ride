@@ -2,7 +2,7 @@
 import * as pc from "../lib/playcanvas.min.mjs"
 import { EdgeResolve, Film } from "./film.js"
 import { Turns } from "./sight.js"
-import { AIR, SUN, loadTexture } from "./materials.js"
+import { AIR, SUN, PAINT_KINDS, PALETTE, srgb } from "./materials.js"
 import { LITE } from "./device.js"
 
 export const LEVELS = {
@@ -19,7 +19,10 @@ export function guessLevel() {
 }
 
 export async function createApp(canvas) {
-  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGL2], antialias: false, powerPreference: "high-performance" })
+  // ?gpu=webgpu tries WebGPU first and falls back to WebGL 2 (Safari before 26, or no adapter). WebGL 2 stays the
+  // default: the shader overrides in materials.js and film.js are written in GLSL only.
+  const webgpu = new URLSearchParams(location.search).get("gpu") === "webgpu" && !!navigator.gpu
+  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: webgpu ? [pc.DEVICETYPE_WEBGPU, pc.DEVICETYPE_WEBGL2] : [pc.DEVICETYPE_WEBGL2], antialias: false, powerPreference: "high-performance" })
   const app = new pc.Application(canvas, { graphicsDevice: device })
   app.setCanvasFillMode(pc.FILLMODE_NONE)
   app.setCanvasResolution(pc.RESOLUTION_AUTO)
@@ -38,7 +41,7 @@ export class View {
     this.camera.addComponent("camera", { fov: 58, nearClip: 0.08, farClip: 700, clearColor: new pc.Color(0.6, 0.68, 0.84) })
     app.root.addChild(this.camera)
     this.sun = new pc.Entity("sun")
-    this.sun.addComponent("light", { type: "directional", color: new pc.Color(1, 0.948, 0.866), intensity: 3.14, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
+    this.sun.addComponent("light", { type: "directional", color: new pc.Color(...srgb(PALETTE.key)), intensity: 3.14, castShadows: true, shadowType: pc.SHADOW_PCSS_32F, normalOffsetBias: 0.025, shadowBias: 0.1, cascadeDistribution: 0.62, cascadeBlend: 0.15 })
     this.sun.setPosition(0, 0, 0)
     // A directional light shines along its negative Y axis.
     this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, 1, 0), new pc.Vec3(...SUN)))
@@ -86,6 +89,8 @@ export class View {
     f.bloom.intensity = 0
     this.device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, q.ratio)
     this.camera.camera.farClip = q.far
+    // Haze bands (STYLE-v2.md rule 6): warm and cool veils, then the sky's horizon, ending just inside the far clip.
+    this.device.scope.resolve("uBands").setValue([35, 110, q.far * 0.46, q.far * 0.96])
     l.shadowResolution = q.shadow
     l.numCascades = q.cascades
     l.shadowDistance = q.distance
@@ -151,21 +156,12 @@ export class View {
     return p.slow >= 3
   }
   resize() { this.app.resizeCanvas(window.innerWidth, window.innerHeight) }
-  async loadSky(base) {
-    const [sky, env] = await Promise.all([
-      loadTexture(this.device, `${base}/sky.webp`, false, { addressV: pc.ADDRESS_CLAMP_TO_EDGE, mipmaps: false, minFilter: pc.FILTER_LINEAR }),
-      new Promise((ok, no) => this.app.assets.loadFromUrl(`${base}/env.hdr`, "texture", (e, a) => (e ? no(new Error(e)) : ok(a.resource)))),
-    ])
-    env.projection = pc.TEXTUREPROJECTION_EQUIRECT
-    env.addressV = pc.ADDRESS_CLAMP_TO_EDGE
-    const source = pc.EnvLighting.generateLightingSource(env)
-    this.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source)
-    this.app.scene.skyboxIntensity = 2.25
-    // The engine's own sky is replaced by the photograph below.
-    source.destroy()
+  // The painted sky (STYLE-v2.md rule 7): the palette's gradient and sun glow, and two layers of flat cloud shapes, lit
+  // on the side of the sun. Nothing is downloaded; the scene has no environment map, the palette lights the shade.
+  async loadSky() {
     this.app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = false
     const m = new pc.ShaderMaterial({
-      uniqueName: "PhotoSky", attributes: { vertex_position: pc.SEMANTIC_POSITION },
+      uniqueName: "PaintedSky", attributes: { vertex_position: pc.SEMANTIC_POSITION },
       vertexGLSL: `
         attribute vec3 vertex_position;
         uniform mat4 matrix_view;
@@ -173,22 +169,24 @@ export class View {
         varying vec3 vDir;
         void main() { vDir = vertex_position; vec4 p = matrix_projection * vec4(mat3(matrix_view) * vertex_position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.99999; }`,
       fragmentGLSL: `
-        precision highp float; varying vec3 vDir; uniform sampler2D uSky; uniform vec4 uTone;
+        precision highp float; varying vec3 vDir; uniform sampler2D uNoise; uniform float uTime; uniform vec3 uCloudLit; uniform vec3 uCloudDark;
         ${AIR}
         void main() {
           vec3 d = normalize(vDir);
-          float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963;
-          vec2 uv = vec2(atan(-d.x, d.z) / 6.2831853 + 0.5, clamp(1.0 - e, 0.0005, 0.9995));
-          vec3 c = pow(textureLod(uSky, uv, 0.0).rgb, vec3(2.3)) * uTone.x * 1.2;
-          c = max(mix(vec3(dot(c, vec3(0.25, 0.65, 0.1))), c, uTone.y), 0.0);
-          float s = max(dot(d, uSun), 0.0);
-          c += vec3(1.0, 0.72, 0.42) * (0.25 * pow(s, 24.0) + 1.2 * pow(s, 400.0) + 30.0 * smoothstep(0.99985, 0.99995, s));
-          c = mix(c, airColor(d), (e < 0.0 ? 1.0 : uTone.z * exp(-e * 26.0)));
+          vec3 c = d.y < 0.0 ? airColor(d) : skyColor(d);
+          if (d.y > 0.0) {
+            // Clouds on a flat ceiling: far ones crowd towards the horizon, as painted on a backdrop.
+            vec2 p = d.xz / (d.y + 0.12) * 0.11 + vec2(uTime * 0.0015, uTime * 0.0006);
+            float n = texture2D(uNoise, p).r * 0.62 + texture2D(uNoise, p * 2.3 + 0.31).g * 0.38;
+            float cover = smoothstep(0.6, 0.625, n) * smoothstep(0.02, 0.16, d.y);
+            vec2 q = p + uSun.xz * 0.03;
+            float lit = 1.0 - smoothstep(0.62, 0.66, texture2D(uNoise, q).r * 0.62 + texture2D(uNoise, q * 2.3 + 0.31).g * 0.38);
+            vec3 cloud = mix(uCloudDark, uCloudLit, lit) * (1.0 + 0.25 * pow(max(dot(d, uSun), 0.0), 4.0));
+            c = mix(c, mix(cloud, airColor(d), 0.5 * (1.0 - smoothstep(0.02, 0.3, d.y))), cover * 0.92);
+          }
           gl_FragColor = vec4(c, 1.0);
         }`,
     })
-    m.setParameter("uSky", sky)
-    m.setParameter("uTone", [4.7, 0.92, 0.36, 0])
     this.skyMaterial = m
     m.cull = pc.CULLFACE_NONE
     m.depthWrite = false
@@ -200,13 +198,13 @@ export class View {
   }
 }
 
-const NO_SHADOW = new Set(["glass", "window", "sign", "decal", "lamp", "asphalt", "slabs", "cobble", "setts", "gravel", "grass", "water", "marks", "fallen"])
+const NO_SHADOW = new Set(["glass", "sign", "decal", "lamp", "water", "marks", "fallen", "@ground"])
 export function toMesh(device, m) {
-  const mesh = new pc.Mesh(device), n = m.count, uv = m.uv.slice(), color = m.color, col = new Uint8Array(n * 4)
+  const mesh = new pc.Mesh(device), n = m.count, uv = m.uv.slice(), color = m.color, col = new Uint8Array(n * 4), alpha = m.alpha
   for (let i = 0; i < n; i++) {
     uv[i * 2 + 1] = 1 - uv[i * 2 + 1]
     for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(255, color[i * 3 + k] * 255))
-    col[i * 4 + 3] = 255
+    col[i * 4 + 3] = alpha ? alpha[i] : 255
   }
   mesh.setPositions(m.position)
   // A third of the usual size: directions need no more than a byte each on a phone, two elsewhere.
@@ -222,16 +220,48 @@ export function toMesh(device, m) {
   return mesh
 }
 // How far away a material still matters, and whether its shadows do (see Sight).
-const DETAIL = { board: [120, 0], pane: [90, 0], paint: [170, 1], metal: [130, 1], thin: [170, 0], wood: [150, 1], sign: [170, 0], decal: [90, 0], marks: [150, 0], cloth: [200, 1], frame: [130, 1], lamp: [170, 0] }
+const DETAIL = { board: [120, 0], pane: [90, 0], thin: [170, 0], sign: [170, 0], decal: [90, 0], marks: [150, 0], lamp: [170, 0], "@trim": [170, 1] }
 const rule = (name) => ({ reach: DETAIL[name]?.[0], shade: DETAIL[name]?.[1] })
-export function addCollector(app, collector, materials, parent = app.root) {
-  for (const { material, cell, mesh } of collector.entries()) {
-    const e = new pc.Entity(`${material} ${cell}`), mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), materials.get(material))
-    app.sight?.watch(mi, rule(material))
-    e.addComponent("render", { meshInstances: [mi], castShadows: !NO_SHADOW.has(material), receiveShadows: true })
-    parent.addChild(e)
+// Style v2 (STYLE-v2.md rule 11): the kinds of one cell are merged into their shared painted material. The kind's tint
+// goes into the vertex colour and its pattern into the vertex alpha, so a cell costs three draws instead of up to twenty.
+function merge(parts) {
+  let count = 0, links = 0
+  for (const { mesh } of parts) { count += mesh.count; links += mesh.links }
+  const out = { count, position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), color: new Float32Array(count * 3), alpha: new Uint8Array(count), index: new Uint32Array(links) }
+  let v = 0, l = 0
+  for (const { name, mesh } of parts) {
+    const [, tint, pattern] = PAINT_KINDS[name], t = srgb(tint), c = mesh.color, idx = mesh.index
+    out.position.set(mesh.position, v * 3); out.normal.set(mesh.normal, v * 3); out.uv.set(mesh.uv, v * 2)
+    for (let i = 0; i < mesh.count; i++) for (let k = 0; k < 3; k++) out.color[(v + i) * 3 + k] = c[i * 3 + k] * t[k]
+    out.alpha.fill(pattern * 32 + 8, v, v + mesh.count)
+    for (let i = 0; i < idx.length; i++) out.index[l + i] = idx[i] + v
+    v += mesh.count; l += idx.length
     mesh.clear()
   }
+  return out
+}
+export function addCollector(app, collector, materials, parent = app.root) {
+  const cells = new Map(), list = []
+  for (const { material, cell, mesh } of collector.entries()) {
+    const group = PAINT_KINDS[material]?.[0]
+    if (!group) { list.push([material, cell, mesh]); continue }
+    const key = group + "|" + cell; if (!cells.has(key)) cells.set(key, []); cells.get(key).push({ name: material, mesh })
+  }
+  for (const [key, parts] of cells) { const [group, cell] = key.split("|"); list.push([group, cell, merge(parts)]) }
+  // One entity holds them all: thousands of entities would cost a walk through the scene graph in every frame.
+  const e = new pc.Entity("city"), shadow = [], lit = []
+  for (const [material, , mesh] of list) {
+    const mi = new pc.MeshInstance(toMesh(app.graphicsDevice, mesh), materials.get(material))
+    app.sight?.watch(mi, rule(material))
+    ;(NO_SHADOW.has(material) ? lit : shadow).push(mi)
+    mesh.clear?.()
+  }
+  for (const [mis, cast] of [[shadow, true], [lit, false]]) if (mis.length) {
+    const c = new pc.Entity(cast ? "city shadows" : "city lit")
+    c.addComponent("render", { meshInstances: mis, castShadows: cast, receiveShadows: true })
+    e.addChild(c)
+  }
+  parent.addChild(e)
 }
 // Copies of one thing, bundled by plots of the town so that those behind the viewer or behind houses are left out.
 export function addInstances(app, mesh, material, matrices, shadows = true, { reach = 170, plot = 48, shade = 1 } = {}) {

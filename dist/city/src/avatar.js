@@ -33,6 +33,14 @@ export class Avatar {
     this.box = new pc.BoundingBox(new pc.Vec3(0, -1e4, 0), new pc.Vec3(1.1, 1.3, 1.1))
     for (const mi of this.meshes) { mi.setCustomAabb(this.box); mi._updateAabbFunc = (aabb) => { aabb.copy(this.box); return aabb } }
     this.sights = cast.app.sight && this.meshes.map((mi) => cast.app.sight.watch(mi, { still: false, shade: 1 }))
+    // People far away get a new pose only every few frames. In between their bone palette is the same, so it is not
+    // rebuilt and uploaded again for every mesh in every frame.
+    this.posed = 0
+    for (const mi of this.meshes) {
+      const s = mi.skinInstance; if (!s) continue
+      const build = s.updateMatrixPalette.bind(s); let done = -1
+      s.updateMatrixPalette = (node, frame) => { if (done === this.posed) return; done = this.posed; build(node, frame) }
+    }
     this.bones = {}
     const offsets = {}, parents = {}
     const visit = (e, parent) => {
@@ -88,6 +96,7 @@ export class Avatar {
       if (this.mix >= 1 || !this.from) this.now[name] = q
       this.bones[name].setLocalRotation(q[0], q[1], q[2], q[3])
     })
+    this.posed++
     if (close) this.face(body)
   }
   face(body) {

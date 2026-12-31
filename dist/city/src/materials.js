@@ -6,26 +6,29 @@ import { SUN } from "./sun.js"
 import { AREA } from "./bounce.js"
 export { SUN }
 
-// Air: haze that is warm towards the sun and cool away from it, thicker near the ground.
+// Painted air (STYLE-v2.md): a gradient sky with a soft sun glow, and haze in bands that ends in the sky's horizon.
+// Colours come from the palette of the time of day (PALETTES below), set once as uniforms.
 export const AIR = `
 #ifndef AIR_GLSL
 #define AIR_GLSL
+#ifndef SUN_UNIFORM
+#define SUN_UNIFORM
 uniform vec3 uSun;
-uniform float uHaze;
-vec3 airColor(vec3 dir) {
-  float s = max(dot(normalize(vec3(dir.x, dir.y * 0.6, dir.z)), uSun), 0.0);
-  vec3 c = mix(vec3(0.50, 0.57, 0.66), vec3(0.80, 0.77, 0.72), smoothstep(0.0, 1.0, s * 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz)) + 0.1));
-  // Beams between the clouds: they all run together in the sun, so they depend only on the angle around it.
-  vec3 side = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), up = cross(side, uSun);
-  float a = atan(dot(dir, up), dot(dir, side)), beam = sin(a * 9.0 + 0.7) * sin(a * 14.0 + 2.1) + 0.5 * sin(a * 31.0) * sin(a * 23.0 + 1.0);
-  return c + vec3(1.25, 1.06, 0.84) * (0.42 * pow(s, 6.0) * (1.0 + 0.55 * beam * (1.0 - smoothstep(0.97, 1.0, s))) + 0.7 * pow(s, 40.0));
+#endif
+uniform vec3 uSkyTop;
+uniform vec3 uSkyLow;
+uniform vec3 uGlow;
+uniform vec3 uHazeWarm;
+uniform vec3 uHazeCool;
+uniform vec4 uBands; // warm band, cool band, start and end of the horizon band, in metres
+vec3 skyColor(vec3 d) {
+  float e = clamp(d.y, 0.0, 1.0), s = max(dot(d, uSun), 0.0);
+  vec3 c = mix(uSkyLow, uSkyTop, smoothstep(0.0, 0.6, pow(e, 0.65)));
+  return c + uGlow * (0.3 * pow(s, 6.0) + 0.5 * pow(s, 48.0));
 }
-float airAmount(vec3 from, vec3 to) {
-  vec3 d = to - from;
-  float len = length(d), k = 0.022, y0 = max(from.y, 0.0) * k, dy = d.y * k;
-  float h = exp(-y0) * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy);
-  return 1.0 - exp(-pow(max(len - 6.0, 0.0) * uHaze * h, 1.12));
-}
+// The colour the far haze takes in a direction: the sky just above the horizon there.
+vec3 airColor(vec3 d) { return skyColor(normalize(vec3(d.x, 0.04, d.z))); }
+float airAmount(vec3 from, vec3 to) { float len = length(to - from); return smoothstep(uBands.z, uBands.w, len); }
 #endif
 `
 const FOG = `
@@ -36,31 +39,54 @@ uniform vec3 view_position;
 float dBlendModeFogFactor = 1.0;
 vec3 addFog(vec3 color) {
   vec3 dir = vPositionW - view_position;
-  return mix(color, airColor(normalize(dir)) * dBlendModeFogFactor, airAmount(view_position, vPositionW));
+  float len = length(dir), low = exp(-max(vPositionW.y, 0.0) * 0.035);
+  // Layers like painted flats: a warm veil, then a cool one, then the horizon colour of the sky.
+  float a = smoothstep(uBands.x, uBands.x * 1.7, len) * (0.16 + 0.14 * low);
+  float b = smoothstep(uBands.y, uBands.y * 1.5, len) * (0.26 + 0.16 * low);
+  vec3 c = mix(color, uHazeWarm * dBlendModeFogFactor, a);
+  c = mix(c, uHazeCool * dBlendModeFogFactor, b);
+  return mix(c, airColor(dir / max(len, 1e-3)) * dBlendModeFogFactor, smoothstep(uBands.z, uBands.w, len));
 }
 `
-// Light that has already met the town: the sky, as far as the houses leave it free, and the glow of sunlit ground.
+// Light that has already met the town: cool shade from the sky, as far as the houses leave it free, and a warm
+// bounce from sunlit ground. No environment map: the palette gives both colours.
 const INDIRECT = `
 uniform sampler2D uTown;
 uniform vec4 uRoomGlow; // light inside the building the player is in, and how much of it there is
+uniform vec3 uShade;
+uniform vec3 uBounce;
 float dOpen = 1.0;
 vec3 modifyAmbient(vec3 ambient, vec3 n) {
   vec2 at = (vPositionW.xz + n.xz * 4.0 - vec2(${AREA.x.toFixed(1)}, ${AREA.z.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.h.toFixed(1)});
   vec4 town = texture2DLod(uTown, at, 0.0);
   float y = max(vPositionW.y, 0.0), close = max(town.r * 31.9 - y, 0.0), wide = max(town.g * 31.9 - y, 0.0);
   float open = 1.0 / (1.0 + pow(wide * 0.11, 1.35) + pow(close * 0.06, 1.5));
-  // Walls look half at the sky and half at the ground; corners near the pavement get the least of both.
-  float ground = 0.5 - 0.5 * n.y, low = exp(-y * 0.16);
-  dOpen = mix(1.0, open, 0.85);
-  ambient = mix(vec3(dot(ambient, vec3(0.3, 0.59, 0.11))), ambient, 0.62); // clouds and pale walls whiten the light of a blue sky
-  vec3 sky = ambient * vec3(0.94, 0.985, 1.055) * mix(1.0, open, 0.92) * (1.0 - 0.35 * ground);
-  vec3 glow = vec3(1.0, 0.83, 0.65) * (town.b * (0.12 + ground) * (0.25 + 0.75 * low) * 1.25);
+  float up = 0.5 + 0.5 * n.y, low = exp(-y * 0.16);
+  vec3 sky = uShade * mix(1.0, open, 0.8) * (0.6 + 0.4 * up);
+  vec3 glow = uBounce * (town.b * (0.15 + (1.0 - up)) * (0.25 + 0.75 * low));
   float in_ = town.a * uRoomGlow.a;
-  dOpen = mix(dOpen, 0.25, in_);
   float foot = (1.0 - abs(n.y)) * exp(-y * 4.5);
-  return mix((sky + glow) * (1.0 - 0.32 * foot), 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
+  return mix((sky + glow) * (1.0 - 0.25 * foot), 1.35 * uRoomGlow.rgb * (0.72 + 0.28 * n.y), in_);
 }
-float getReflectionOcclusion() { return dOpen; }
+float getReflectionOcclusion() { return 0.0; }
+`
+// Sunlight in painted bands: a soft wrap, then three steps (shade, half light, full light) with soft edges.
+// Shared by every lit material, people and vehicles included.
+const BANDS = `
+float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
+  float w = (dot(n, -l) + 0.2) / 1.2;
+  return 0.14 * smoothstep(0.0, 0.1, w) + 0.36 * smoothstep(0.16, 0.26, w) + 0.5 * smoothstep(0.48, 0.6, w);
+}
+`
+// No specular highlights, reflections, sheen or clear coat: paint only (STYLE-v2.md rule 3). Emission is added by the engine.
+const COMBINE = `
+vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
+  vec3 ret = albedo * dDiffuseLight;
+#ifdef LIT_DIFFUSE_TRANSMISSION
+  ret += litArgs_diffuseTransmission_color * dDiffuseTransmissionLight;
+#endif
+  return ret;
+}
 `
 // Sunlight: a shadow is sharp where it touches its object and softens with distance, because the sun is a disc and
 // not a point. Thin cloud drifts across the light. Lengths are in metres; the light passes (samples, search samples,
@@ -132,50 +158,48 @@ void getAlbedo() {
   #endif
 }
 `
-// Large-scale variation hides tiling; walls pick up grime near the pavement and rain streaks below ledges.
-// Shared between diffuse and gloss stages. World-space patches cross UV boundaries.
-const PAVING = `
-  vec2 ground = vPositionW.xz;
-  vec2 drift = vec2(ground.x + 0.52 * ground.y, ground.y - 0.52 * ground.x);
-  float moisture = smoothstep(0.35, 0.69, 0.58 * a + 0.27 * texture2D(uNoise, drift * 0.087).b + 0.15 * b);
-  pavementWet = moisture;
-  float patina = smoothstep(0.33, 0.66, texture2D(uNoise, drift * vec2(0.052, 0.015)).g);
-  float recess = 1.0 - smoothstep(0.13, 0.38, dot(albedoTexture, vec3(0.25, 0.65, 0.10)));
-  dAlbedo *= mix(vec3(1.045, 1.025, 1.0), vec3(0.74, 0.78, 0.81), moisture);
-  dAlbedo *= 1.0 - 0.12 * patina;
-  dAlbedo *= mix(vec3(1.0), vec3(0.76, 0.79, 0.67), recess * moisture);
-`
-const WEATHER = `
+// Flat paint (STYLE-v2.md rules 1-2): the vertex colour times the material colour, a broad watercolour wash, and,
+// near the eye only, the joints of paving and painted windows. Merged city meshes carry their pattern in the vertex
+// alpha (kind * 32 + 8); other meshes have alpha 1 and take uPattern.
+const PAINT = `
 uniform sampler2D uNoise;
-#ifndef PAVEMENT_WET
-#define PAVEMENT_WET
-float pavementWet = 0.0;
-#endif
-uniform vec4 uWeather; // variation, grime, streaks, wetness
+uniform vec2 uPaint; // wash strength, pattern for meshes without one in their vertices
+float paintHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Rounded stones or slabs in a running bond; s: size in metres. Returns 0 on the joint, 1 on the stone, and fades out
+// when a stone gets smaller than a few pixels.
+float paintJoints(vec2 p, vec2 s, float width) {
+  vec2 g = p / s; g.x += 0.5 * mod(floor(g.y), 2.0);
+  vec2 f = abs(fract(g) - 0.5) * s, e = fwidth(p) + 1e-4;
+  float j = max(smoothstep(width + e.x, width, 0.5 * s.x - f.x), smoothstep(width + e.y, width, 0.5 * s.y - f.y));
+  float fade = 1.0 - smoothstep(0.12, 0.3, max(e.x, e.y) / min(s.x, s.y));
+  return 1.0 - j * fade * (0.9 + 0.1 * paintHash(floor(g)));
+}
 void getAlbedo() {
   dAlbedo = material_diffuse.rgb;
-  #ifdef STD_DIFFUSE_TEXTURE
-    vec3 albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL};
-    dAlbedo *= albedoTexture;
-  #endif
+  float kind = uPaint.y;
   #ifdef STD_DIFFUSE_VERTEX
-    dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
+    dAlbedo *= saturate(vVertexColor.rgb);
+    if (vVertexColor.a < 0.99) kind = floor(vVertexColor.a * 8.0);
   #endif
   vec3 wn = abs(dVertexNormalW);
-  #ifdef STD_DIFFUSE_TEXTURE
-    dAlbedo *= 0.9 + 0.2 * texture2D(uNoise, {STD_DIFFUSE_TEXTURE_UV} * 5.3).g;
-  #endif
   vec2 flat_ = wn.y > 0.6 ? vPositionW.xz : vec2(vPositionW.x + vPositionW.z, vPositionW.y);
-  float a = texture2D(uNoise, flat_ * 0.021).r, b = texture2D(uNoise, flat_ * 0.137).g;
-  dAlbedo *= 1.0 + uWeather.x * ((a - 0.5) * 1.1 + (b - 0.5) * 0.6);
-  if (wn.y < 0.4) {
-    float streak = texture2D(uNoise, vec2((vPositionW.x + vPositionW.z) * 0.33, vPositionW.y * 0.018)).b;
-    float low = exp(-max(vPositionW.y, 0.0) * 1.7) * (0.55 + 0.9 * b);
-    dAlbedo *= mix(vec3(1.0), vec3(0.50, 0.45, 0.39), clamp(low * uWeather.y + smoothstep(0.56, 0.85, streak) * uWeather.z, 0.0, 0.85));
-  } else {
-    float worn = texture2D(uNoise, flat_ * 0.06).b;
-    dAlbedo *= mix(vec3(1.0), vec3(0.80, 0.77, 0.73), smoothstep(0.55, 0.8, worn) * uWeather.y);
+  float a = texture2D(uNoise, flat_ * 0.017).r, b = texture2D(uNoise, flat_ * 0.083).g;
+  dAlbedo *= 1.0 + uPaint.x * ((a - 0.5) * 1.0 + (b - 0.5) * 0.4);
+  vec2 g = vPositionW.xz;
+  if (kind == 1.0) dAlbedo *= 0.7 + 0.3 * paintJoints(g, vec2(0.2, 0.17), 0.018) * (0.93 + 0.14 * paintHash(floor(g / vec2(0.2, 0.17))));
+  else if (kind == 2.0) dAlbedo *= 0.74 + 0.26 * paintJoints(g, vec2(0.14, 0.12), 0.014);
+  else if (kind == 3.0) dAlbedo *= 0.8 + 0.2 * paintJoints(g, vec2(0.9, 0.6), 0.012);
+  #ifdef PAINT_WINDOW
+  else if (kind == 4.0) {
+    // A window painted in four flat shapes: frame, two upper and two lower panes with a band of sky in them.
+    vec2 u = fract(vUv0) * vec2(128.0, 192.0), e = fwidth(u) + 1e-3;
+    vec2 q = vec2(abs(u.x - 64.0), u.y);
+    float pane = smoothstep(4.0 - e.x, 4.0, q.x) * (1.0 - smoothstep(48.0 - e.x, 48.0, q.x)) * smoothstep(16.0 - e.y, 16.0, q.y) * (1.0 - smoothstep(172.0 - e.y, 172.0, q.y)) * (1.0 - smoothstep(-e.y, 0.0, 4.0 - abs(q.y - 64.0)));
+    float frame = smoothstep(8.0 - e.x, 8.0, u.x) * (1.0 - smoothstep(120.0 - e.x, 120.0, u.x)) * smoothstep(8.0 - e.y, 8.0, u.y) * (1.0 - smoothstep(180.0 - e.y, 180.0, u.y));
+    vec3 glass = mix(vec3(0.33, 0.39, 0.45), vec3(0.12, 0.14, 0.17), smoothstep(30.0, 110.0, u.y + 0.3 * u.x));
+    dAlbedo = mix(dAlbedo * mix(vec3(0.82, 0.79, 0.72), vec3(0.92, 0.9, 0.85), frame), glass, pane);
   }
+  #endif
 }
 `
 // The haze between the houses lies in the shadow of the same clouds as the ground.
@@ -190,6 +214,12 @@ const cloudyHaze = (code) => code.replace("void main() {", `
     return 1.0 - min(1.0, uCloud * 1.8) * smoothstep(0.5, 0.78, c);
   }
   void main() {`).replace("vec3 radiance = sunLight * shadow", "vec3 radiance = sunLight * shadow * hazeLight(pos)")
+const SUN_UNIFORM = `
+#ifndef SUN_UNIFORM
+#define SUN_UNIFORM
+uniform vec3 uSun;
+#endif
+`
 const uniformsFirst = (body) => "uniform vec3 material_diffuse;\n" + body
 
 function noiseTexture(device) {
@@ -232,32 +262,37 @@ export async function loadTexture(device, url, srgb = false, options = {}) {
   })
 }
 
-// name: [texture set, metres per repeat, bumpiness, gloss scale, [variation, grime, streaks, wet], tint]
-const SETS = {
-  asphalt: ["asphalt", 5.5, 0.7, 0.85, [0.35, 0.4, 0, 0], [1.05, 1.08, 1.16]],
-  slabs: ["setts", 3, 1, 0.85, [0.4, 0.45, 0, 0], [1.43, 1.37, 1.33]],
-  cobble: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.94, 0.96, 1]],
-  setts: ["cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [0.96, 0.96, 0.98]],
-  grass: ["grass", 2.2, 0.8, 0.5, [0.7, 0.3, 0, 0], [0.58, 0.68, 0.54]],
-  gravel: ["plaster", 1.3, 1, 0.4, [0.35, 0.45, 0, 0], [0.8, 0.77, 0.68]],
-  sculpt: ["plaster", 0.9, 0.7, 0.75, [0.3, 0.35, 0.15, 0], [1, 1, 1]],
-  tiles: ["tiles", 2.3, 1, 0.7, [0.6, 0.4, 0.2, 0], [1.05, 0.95, 0.9]],
-  slate: ["slate", 2, 1, 0.8, [0.4, 0.4, 0, 0], [1, 1, 1]],
-  plaster: ["plaster", 3.2, 0.55, 0.45, [0.2, 0.5, 0.2, 0], [0.94, 1.01, 1.06]], // the scan is warm, the paint on it should not be
-  stone: ["granite", 1.8, 0.5, 0.8, [0.4, 0.6, 0.35, 0], [1, 1, 1]],
-  masonry: ["stone", 3, 0.7, 0.6, [0.4, 0.6, 0.4, 0], [0.92, 0.98, 1.2]],
-  wood: ["wood", 1.6, 0.6, 0.9, [0.2, 0.4, 0, 0], [1, 1, 1]],
-  slabbed: ["travertine", 2.4, 0.9, 0.7, [0.25, 0.4, 0.22, 0], [1, 1, 1]],
-  timber: ["oak", 2.2, 0.8, 0.75, [0.25, 0.25, 0.12, 0], [1, 1, 1]],
-  concrete: ["concrete", 3.4, 1, 0.6, [0.4, 0.55, 0.45, 0], [1, 1, 1]],
-  bark: ["bark", 1.2, 1, 0.5, [0.2, 0.2, 0, 0], [1, 1, 1]],
+// Every city material in style v2 (STYLE-v2.md section 3): [shared group, sRGB tint times the vertex colour, pattern].
+// Groups: @solid casts shadows, @trim is small detail (near shadows, ends at 170 m), @ground casts none.
+// Patterns: 0 wash only, 1 cobbles, 2 setts, 3 slabs, 4 window.
+export const PAINT_KINDS = {
+  plaster: ["@solid", 0xfff7ec, 0], sculpt: ["@solid", 0xf3ead8, 0], stone: ["@solid", 0xf0e4d2, 0], masonry: ["@solid", 0xe2d8c8, 0],
+  slabbed: ["@solid", 0xf4ecdc, 0], concrete: ["@solid", 0xd8d4cc, 0], tiles: ["@solid", 0xd0623e, 0], slate: ["@solid", 0xc9d0d4, 0],
+  wood: ["@solid", 0xffffff, 0], timber: ["@solid", 0xe0a878, 0], sheet: ["@solid", 0xffffff, 0], copper: ["@solid", 0xffffff, 0],
+  window: ["@solid", 0xffffff, 4],
+  paint: ["@trim", 0xffffff, 0], metal: ["@trim", 0xffffff, 0], cloth: ["@trim", 0xffffff, 0], gold: ["@trim", 0xffffff, 0], bronze: ["@trim", 0xffffff, 0],
+  asphalt: ["@ground", 0x6e6c72, 0], cobble: ["@ground", 0x9c9186, 1], setts: ["@ground", 0x958b82, 2], slabs: ["@ground", 0xbdb09c, 3],
+  grass: ["@ground", 0xa3b866, 0], gravel: ["@ground", 0xc4b190, 0],
 }
-// Average brightness of the source textures, so façade colours come out as specified.
+export const srgb = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]
+const linear = (h, k = 1) => srgb(h).map((v) => Math.pow(v, 2.2) * k)
+// Palettes per time of day (STYLE-v2.md section 2). Light colours are linear and scaled to the scene's exposure.
+export const PALETTES = {
+  morning: { key: 0xffe6d0, shade: 0x7f93b8, bounce: 0xc9a586, top: 0x6e93c4, low: 0xf4d2be, glow: 0xffe6c8, lit: 0xfff3e6, dark: 0xc7b9c2, warm: 0xebcdb6, cool: 0xaeb8d0, under: 0x3b4660, over: 0xfff1de },
+  day: { key: 0xffebcc, shade: 0x7189ae, bounce: 0xc29a70, top: 0x4f86be, low: 0xefddba, glow: 0xfff0c8, lit: 0xfff6e4, dark: 0xc6c3c6, warm: 0xe9d2ae, cool: 0xaebbcb, under: 0x3a4a5e, over: 0xfff4dc },
+  evening: { key: 0xffc489, shade: 0x5e5e92, bounce: 0xb9805e, top: 0x3f4c88, low: 0xf5a56c, glow: 0xffc27a, lit: 0xffd2a0, dark: 0xa9809a, warm: 0xefa57e, cool: 0x8b7fa8, under: 0x3a3458, over: 0xffe0b8 },
+}
+export const TOD = (() => { const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tod"); return PALETTES[t] ? t : "day" })()
+export const PALETTE = PALETTES[TOD]
+// Linear light: sky and haze share one scale so that the haze ends exactly in the sky.
+const SKY = 1.75
+export function paletteUniforms(p = PALETTE) {
+  return { uShade: linear(p.shade, 3.0), uBounce: linear(p.bounce, 1.1), uSkyTop: linear(p.top, SKY), uSkyLow: linear(p.low, SKY), uGlow: linear(p.glow, SKY * 0.9), uHazeWarm: linear(p.warm, SKY), uHazeCool: linear(p.cool, SKY), uCloudLit: linear(p.lit, SKY * 1.05), uCloudDark: linear(p.dark, SKY * 0.85) }
+}
+// Average brightness of the old source textures; interiors still use it to keep their colours.
 const LEVEL = { plaster: 0.86, granite: 0.5, wood: 0.42, stone: 0.5, travertine: 0.6, oak: 0.6, concrete: 0.6, parquet: 0.6 }
-// Joints and grain that belong to a surface; p: place on it in metres.
-const JOINTS = {
-  slabbed: "vec2 s = p / vec2(1.2, 0.6); s.x += 0.5 * mod(floor(s.y), 2.0); vec2 d = abs(fract(s + 0.5) - 0.5) * vec2(1.2, 0.6), e = max(fwidth(p), 1e-4) + 0.004; dAlbedo *= (0.9 + 0.2 * fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5)) * (1.0 - 0.55 * max(smoothstep(e.x, 0.0, d.x) * min(1.0, 0.012 / e.x), smoothstep(e.y, 0.0, d.y) * min(1.0, 0.012 / e.y)));",
-}
+// Materials that are not in the city merge but keep a flat colour of their own: [tint, wash].
+const OWN = { bark: [0x6b5444, 0.12] }
 
 export class Materials {
   constructor(app, quality) {
@@ -267,14 +302,18 @@ export class Materials {
     this.map = new Map()
     const scope = this.device.scope
     scope.resolve("uSun").setValue(SUN)
-    scope.resolve("uHaze").setValue(0.00205)
     scope.resolve("uTime").setValue(0)
     scope.resolve("uNoise").setValue(this.noise = noiseTexture(this.device))
-    pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL).set("fogPS", FOG)
+    for (const [k, v] of Object.entries(paletteUniforms())) scope.resolve(k).setValue(v)
+    scope.resolve("uBands").setValue([35, 110, 230, 480])
     const chunks = pc.ShaderChunks.get(this.device, pc.SHADERLANGUAGE_GLSL), set = chunks.set.bind(chunks)
     chunks.set = (name, code) => set(name, name === "volumetricFogPS" ? cloudyHaze(code) : code) // the engine registers it late
+    // One lighting look for every lit material (STYLE-v2.md): banded sun, palette shade and bounce, no specular.
+    set("fogPS", FOG)
     set("shadowSoftPS", SHADOW)
     set("ambientModifierPS", INDIRECT)
+    set("lightDiffuseLambertPS", BANDS)
+    set("combinePS", COMBINE)
     scope.resolve("uRoomGlow").setValue([0, 0, 0, 0])
     scope.resolve("uLineRadius").setValue(0.00065)
     scope.resolve("uEye").setValue([0, 0, 0])
@@ -282,25 +321,17 @@ export class Materials {
     scope.resolve("uShot").setValue(0); scope.resolve("uWithin").setValue(0); scope.resolve("uWithinSun").setValue(0)
   }
   async load(base, progress = () => {}) {
-    const names = [...new Set(Object.values(SETS).map((s) => s[0])), "parquet"], d = this.device
+    const d = this.device
     this.tex = {}
-    // Matte painted surfaces (STYLE.md): only colour maps, plus relief for the floors inside Novum.
-    const RELIEF = new Set(["concrete", "parquet", "oak"])
-    const jobs = names.flatMap((n) => [["diff", true], ...(RELIEF.has(n) ? [["nor", false]] : [])].map(async ([k, srgb]) => { this.tex[`${n}_${k}`] = await loadTexture(d, `${base}/${n}_${k}.webp`, srgb); progress() }))
-    jobs.push(loadTexture(d, `${base}/leaf.webp`, true).then((t) => { this.tex.leaf = t; progress() }))
-    await Promise.all(jobs)
-    for (const [name, s] of Object.entries(SETS)) this.map.set(name, this.surface(name, ...s))
-    this.map.set("paint", this.plain({ gloss: 0.55, weather: [0.1, 0.4, 0.25, 0] }))
-    this.map.set("metal", this.plain({ gloss: 0.62, metalness: 0.25, weather: [0.25, 0.2, 0, 0] }))
-    this.map.set("thin", this.thin(this.plain({ gloss: 0.5, metalness: 0.2, weather: [0.25, 0.2, 0, 0] })))
-    this.map.set("copper", this.plain({ gloss: 0.35, weather: [0.5, 0, 0.75, 0] }))
-    this.map.set("sheet", this.plain({ gloss: 0.45, metalness: 0.1, weather: [0.6, 0, 0.4, 0] }))
-    this.map.set("gold", this.plain({ gloss: 0.8, metalness: 1, weather: [0.05, 0, 0, 0] }))
-    this.map.set("bronze", this.plain({ gloss: 0.6, metalness: 0.7, weather: [0.5, 0, 0.3, 0] }))
-    this.map.set("cloth", this.plain({ gloss: 0.12, weather: [0.1, 0, 0, 0] }))
-    this.map.set("lamp", this.plain({ gloss: 0.7, emissive: [4.3, 3.4, 2.2] }))
+    // Style v2 has no photo maps: only the leaf cut-out is loaded. The load bar still counts the 20 steps it had.
+    this.tex.leaf = await loadTexture(d, `${base}/leaf.webp`, true)
+    for (let i = 0; i < 20; i++) progress()
+    for (const [name, [group, tint, pattern]] of Object.entries(PAINT_KINDS)) this.map.set(name, this.flat(srgb(tint), { pattern, name }))
+    for (const [name, [tint, wash]] of Object.entries(OWN)) this.map.set(name, this.flat(srgb(tint), { wash, name }))
+    for (const group of ["@solid", "@trim", "@ground"]) this.map.set(group, this.flat([1, 1, 1], { name: group, window: group === "@solid" }))
+    this.map.set("thin", this.thin(this.flat([1, 1, 1], { wash: 0 })))
+    this.map.set("lamp", this.plain({ emissive: [4.3, 3.4, 2.2] }))
     this.map.set("glass", this.glass())
-    this.map.set("window", this.windows())
     this.map.set("pane", this.pane())
     this.map.set("leaf", this.leaves(false))
     this.map.set("tree", this.leaves(true))
@@ -313,31 +344,30 @@ export class Materials {
     m.diffuseVertexColor = true
     m.vertexColorGamma = true
     m.diffuse.set(1, 1, 1)
-    m.occludeSpecular = pc.SPECOCC_GLOSSDEPENDENT
+    m.gloss = 0.2
     m.enableGGXSpecular = false
     m.useFog = true
     return m
   }
   chunk(m, name, code) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set(name, code); m.shaderChunksVersion = pc.CHUNKAPI_2_8 ?? "2.8" }
-  weather(m, w, more) { this.chunk(m, "diffusePS", uniformsFirst(more ? WEATHER.replace(/\}\s*$/, `  vec2 p = wn.y > 0.6 ? vPositionW.xz : vec2(dot(vPositionW.xz, normalize(vec2(-dVertexNormalW.z, dVertexNormalW.x) + 1e-5)), vPositionW.y);\n  ${more}\n}`) : WEATHER)); m.setParameter("uWeather", w) }
-  surface(name, set, metres, bump, gloss, weather, tint) {
-    const m = this.base(), k = 1 / metres, g = 1 / (LEVEL[set] || 1)
-    m.name = name
-    m.diffuse.set(...tint.map((v) => Math.min(2.4, Math.pow(g, 1) * v)))
-    m.diffuseMap = this.tex[`${set}_diff`]; m.diffuseMapTiling = new pc.Vec2(set === "travertine" ? k / 4 : k, k)
-    // Matte paint with a low, even sheen; wear halved and no rain streaks (STYLE.md).
-    m.gloss = 0.22 * gloss
-    const pavement = ["slabs", "setts", "cobble", "asphalt"].includes(name)
-    this.weather(m, [weather[0] * 0.6, weather[1] * 0.5, 0, weather[3]], pavement ? PAVING : JOINTS[name])
+  // Flat paint: colour, wash strength, pattern (see PAINT); window: merged meshes may hold painted windows.
+  flat(color, { wash = 0.12, pattern = 0, window = false, name } = {}) {
+    const m = this.base()
+    if (name) m.name = name
+    m.diffuse.set(...color)
+    if (window || pattern === 4) {
+      m.emissiveMap = this.noise // never read: it only makes the engine hand over the texture coordinates
+      this.chunk(m, "emissivePS", "void getEmission() { dEmission = vec3(0.0); }\n")
+    }
+    this.chunk(m, "diffusePS", uniformsFirst((window || pattern === 4 ? "#define PAINT_WINDOW\n" : "") + PAINT))
+    m.setParameter("uPaint", [wash, pattern])
     m.update()
     return m
   }
-  plain({ gloss = 0.5, metalness = 0, weather, emissive }) {
+  plain({ emissive } = {}) {
     const m = this.base()
-    m.gloss = gloss
-    m.metalness = metalness
     if (emissive) m.emissive.set(...emissive)
-    if (weather) this.weather(m, weather)
+    this.chunk(m, "diffusePS", uniformsFirst(PAINT)); m.setParameter("uPaint", [0.08, 0])
     m.update()
     return m
   }
@@ -345,9 +375,6 @@ export class Materials {
   glass() {
     const m = this.base()
     m.emissiveMap = this.noise // never read: it only makes the engine hand over the texture coordinates
-    m.gloss = 0.97
-    m.metalness = 0
-    m.reflectivity = 1.35
     this.chunk(m, "diffusePS", uniformsFirst(`
 float roomHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 dRoomLight; // emissive map of the room: what shines by itself, whatever the light in the street
@@ -446,7 +473,9 @@ void getAlbedo() {
   float lit = shop ? (shut ? 0.0 : (0.65 + 0.6 * exp(-abs(h.y - 2.4) * 0.9)) * (0.85 + 0.4 * a3) * (cafe ? 1.5 : 1.0)) : step(0.88, id) * 2.4;
   dRoomLight = lamp * (light * 4.5 + dAlbedo * lit); dAlbedo *= shop ? 0.4 : 0.8; // the sun hardly reaches the back of a shop
 }`))
-    this.chunk(m, "emissivePS", "void getEmission() { dEmission = dRoomLight; }\n")
+    // A faint painted sky in the pane instead of a mirror (STYLE-v2.md rule 3).
+    this.chunk(m, "emissivePS", `${AIR}
+void getEmission() { vec3 r = reflect(-dViewDirW, dNormalW); dEmission = dRoomLight + skyColor(normalize(vec3(r.x, abs(r.y) + 0.05, r.z))) * 0.05; }\n`)
     this.chunk(m, "normalMapPS", `
 void getNormal() {
   vec2 cell = floor(vec2((vPositionW.x + vPositionW.z) * 1.15, vPositionW.y * 0.8));
@@ -456,38 +485,11 @@ void getNormal() {
     m.update()
     return m
   }
-  // Distant and side windows in one quad.
-  windows() {
-    const c = document.createElement("canvas")
-    c.width = 128; c.height = 192
-    const g = c.getContext("2d")
-    g.fillStyle = "#d8d2c4"; g.fillRect(0, 0, 128, 192)
-    g.fillStyle = "#e9e5da"; g.fillRect(8, 8, 112, 172)
-    const sky = g.createLinearGradient(0, 0, 60, 192)
-    sky.addColorStop(0, "#66727d"); sky.addColorStop(0.5, "#2c3238"); sky.addColorStop(1, "#1d2023")
-    g.fillStyle = sky
-    for (const [x, y, w, h] of [[16, 16, 44, 44], [68, 16, 44, 44], [16, 68, 44, 104], [68, 68, 44, 104]]) g.fillRect(x, y, w, h)
-    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(8, 8, 112, 7); g.fillRect(0, 180, 128, 3)
-    // Bake inward shadows along jambs and rails into the same mip chain as the panes.
-    for (const [x, y, w, h] of [[16, 16, 44, 44], [68, 16, 44, 44], [16, 68, 44, 104], [68, 68, 44, 104]]) {
-      const shade = g.createLinearGradient(x, y, x, y + 10)
-      shade.addColorStop(0, "#120e0a88"); shade.addColorStop(1, "#120e0a00")
-      g.fillStyle = shade; g.fillRect(x, y, w, 10)
-      g.fillStyle = "#14100e44"; g.fillRect(x, y, 4, h)
-    }
-    const m = this.base()
-    m.diffuseMap = texture(this.device, 128, 192, c, { srgb: true })
-    m.gloss = 0.8
-    this.weather(m, [0.1, 0, 0.2, 0])
-    m.update()
-    return m
-  }
+  // Painted water: a flat teal, the sky colour in the ripples' slopes and a few hard light flecks.
   water() {
     const m = this.base()
     m.diffuseVertexColor = false
-    m.diffuse.set(0.1, 0.17, 0.16)
-    m.gloss = 0.94
-    m.reflectivity = 1.2
+    m.diffuse.set(...srgb(0x3f7f86))
     this.chunk(m, "normalMapPS", `
 uniform float uTime;
 void getNormal() {
@@ -495,12 +497,13 @@ void getNormal() {
   for (int i = 0; i < 5; i++) { float a = float(i) * 1.9 + 0.4, k = 3.0 + float(i) * 2.7; vec2 d = vec2(cos(a), sin(a)); n += d * cos(dot(p, d) * k + uTime * (1.4 + float(i) * 0.6)) * 0.035; }
   dNormalW = normalize(vec3(n.x, 1.0, n.y));
 }`)
-    // Sky seen in the surface: brighter the flatter you look.
     this.chunk(m, "emissivePS", `
+${AIR}
 void getEmission() {
-  float k = 0.04 + 0.96 * pow(1.0 - saturate(dot(dNormalW, dViewDirW)), 4.0);
+  float k = 0.06 + 0.5 * pow(1.0 - saturate(dot(dNormalW, dViewDirW)), 3.0);
   vec3 r = reflect(-dViewDirW, dNormalW);
-  dEmission = mix(vec3(0.95, 0.9, 0.82), vec3(0.32, 0.52, 0.85), saturate(r.y * 1.6)) * k * 0.55;
+  float fleck = smoothstep(0.93, 0.95, dot(r, uSun));
+  dEmission = skyColor(normalize(vec3(r.x, abs(r.y), r.z))) * k * 0.35 + vec3(0.81, 0.9, 0.87) * fleck * 0.6;
 }`)
     m.update()
     return m
@@ -575,15 +578,18 @@ void getEmission() {
     m.alphaTest = mode.half ? 0.36 : 0.14
     m.alphaToCoverage = true
     m.cull = pc.CULLFACE_NONE
-    m.gloss = 0.14
     m.twoSidedLighting = false
-    // Light shines through leaves when they hang between the viewer and the sun.
-    this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
-  float d = dot(worldNormal, -lightDirNorm);
-  float through = pow(max(dot(viewDir, lightDirNorm), 0.0), 3.0);
-  return max(d * 0.72 + 0.28, 0.0) * 0.85 + through * 0.9;
-}`)
+    // Foliage in two flat greens (STYLE-v2.md): the cut-out keeps the shape, its picture only picks light or dark leaf.
+    m.diffuse.set(...srgb(0x7a9446))
+    this.chunk(m, "diffusePS", uniformsFirst(`
+void getAlbedo() {
+  dAlbedo = material_diffuse.rgb;
+  #ifdef STD_DIFFUSE_VERTEX
+    dAlbedo *= saturate(vVertexColor.rgb) * 1.6;
+  #endif
+  vec3 c = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, 1.5)).rgb;
+  dAlbedo *= mix(0.78, 1.08, smoothstep(0.1, 0.2, dot(c, vec3(0.3, 0.6, 0.1))));
+}`))
     if (tree) this.sway(m)
     m.update()
     return m
@@ -609,10 +615,21 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       return posW;`).replace("vec4 evalWorldPosition", "uniform float uTime;\nvec4 evalWorldPosition"))
   }
   get(name) { const m = this.map.get(name); if (!m) throw new Error("No material " + name); return m }
-  // The parts of the character and pedestrians.
+  // The parts of the character and pedestrians. Style v2: colour maps only, read at a coarse level so that clothes and
+  // faces become flat shapes of colour; the shared banded light, and a warm rim of key light on the silhouette.
   async person(base, name, hero, hair = true) {
     const d = this.device, t = {}, clamp = { addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }
-    await Promise.all(["body", "head"].flatMap((p) => [["", true], ["_n", false], ["_g", false]].map(async ([s, srgb]) => { t[p + s] = await loadTexture(d, `${base}/${name}_${p}${s}.webp`, srgb) })).concat(!hair ? [] : [loadTexture(d, `${base}/${name}_hair.webp`, true, clamp).then((x) => (t.hair = x))]))
+    await Promise.all(["body", "head"].map(async (p) => { t[p] = await loadTexture(d, `${base}/${name}_${p}.webp`, true) }).concat(!hair ? [] : [loadTexture(d, `${base}/${name}_hair.webp`, true, clamp).then((x) => (t.hair = x))]))
+    const FLAT = (bias) => uniformsFirst(`
+void getAlbedo() {
+  dAlbedo = material_diffuse.rgb * {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, ${bias})).{STD_DIFFUSE_TEXTURE_CHANNEL};
+}`)
+    const RIM = `
+uniform vec3 uRim;
+vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
+  float rim = smoothstep(0.55, 0.8, 1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0)) * (0.5 + 0.5 * max(dot(litArgs_worldNormal, uSun), 0.0));
+  return albedo * (dDiffuseLight + uRim * rim);
+}`
     const make = (part) => {
       const m = this.base()
       m.diffuseVertexColor = false
@@ -624,46 +641,15 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
         m.alphaTest = 0.35
         m.alphaToCoverage = true
         m.cull = pc.CULLFACE_NONE
-        m.gloss = 0.45
-        // Two shifted highlights along the strands, as light does on real hair.
-        this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 n, vec3 v, vec3 l) {
-  vec3 strand = normalize(cross(n, cross(vec3(0.0, 1.0, 0.0), n)) + n * 0.1);
-  vec3 h = normalize(v - l);
-  float s = sqrt(max(0.0, 1.0 - pow(dot(strand, h), 2.0)));
-  return max(dot(n, -l) * 0.75 + 0.25, 0.0) * 0.9 + 1.4 * pow(s, 60.0) + 1.0 * pow(s, 14.0) * 0.35 + 0.8 * pow(max(dot(v, l), 0.0), 4.0);
-}`)
-      } else {
-        m.normalMap = t[part + "_n"]
-        m.glossMap = t[part + "_g"]
-        m.glossMapChannel = "r"
-        m.gloss = 1
-        m.bumpiness = part === "head" ? 0.85 : 1.1
       }
       // Films hold a white board under a face in the shade: people get a little more of the light from the sky.
-      if (part !== "hair") this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix((sky + glow)", "return 1.12 * mix((sky + glow)"))
-      if (part === "head") {
-        // The scans are bright; in the evening sun skin has to keep its colour instead of burning out.
-        m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)
-        // Skin: light bleeds past the terminator, red furthest.
-        this.chunk(m, "lightDiffuseLambertPS", `
-float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return ${hero ? 1.1 : 0.98} * max((dot(n, -l) + 0.22) / 1.22, 0.0)
-  + 0.55 * pow(max(dot(v, l), 0.0), 5.0) * pow(1.0 - max(dot(n, v), 0.0), 1.5); } // sun behind thin skin: ears, nostrils, fingers`)
-        this.chunk(m, "combinePS", pc.ShaderChunks.get(d, pc.SHADERLANGUAGE_GLSL).get("combinePS").replace("ret += albedo * dDiffuseLight;", `
-  float lum = dot(dDiffuseLight, vec3(0.33));
-  float band = exp(-pow((lum - 0.75) * 1.5, 2.0));
-  ret += albedo * dDiffuseLight * mix(vec3(1.0), vec3(1.16, 0.97, 0.92), band);
-  float rim = pow(1.0 - max(dot(dViewDirW, litArgs_worldNormal), 0.0), 3.0);
-  ret += albedo * vec3(1.0, 0.36, 0.22) * rim * lum * 0.45;`))
-      }
-      if (part === "body" && !hero) {
-        this.chunk(m, "lightDiffuseLambertPS", "float getLightDiffuse(vec3 n, vec3 v, vec3 l) { return 0.98 * max(dot(n, -l), 0.0); }"); this.chunk(m, "diffusePS", uniformsFirst(TONE)); m.setParameter("uTone", [1, 1, 1, 0]) }
-      if (part === "body" && hero) {
-        // Woven cloth catches light at grazing angles.
-        m.useSheen = true
-        m.sheen.set(0.055, 0.055, 0.06)
-        m.sheenGloss = 0.35
-      }
+      this.chunk(m, "ambientModifierPS", INDIRECT.replace("return mix((sky + glow)", "return 1.12 * mix((sky + glow)"))
+      this.chunk(m, "combinePS", SUN_UNIFORM + RIM)
+      // The scans are bright; in the sun skin has to keep its colour instead of burning out.
+      if (part === "head") m.diffuse = hero ? new pc.Color(0.93, 0.91, 0.9) : new pc.Color(0.86, 0.83, 0.815)
+      this.chunk(m, "diffusePS", part === "body" && !hero ? uniformsFirst(TONE.replace("{STD_TEXTURE_BIAS}", "2.5")) : FLAT(part === "head" ? 1.5 : 2.5))
+      if (part === "body" && !hero) m.setParameter("uTone", [1, 1, 1, 0])
+      m.setParameter("uRim", PALETTE.rimLight || linear(PALETTE.key, 0.6))
       m.update()
       return m
     }

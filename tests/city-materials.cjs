@@ -22,15 +22,15 @@ async function test() {
       const app = await createApp(document.querySelector("canvas"))
       const mats = new Materials(app)
       const tex = texture(app.graphicsDevice, 4, 4, new Uint8Array(64))
-      mats.tex = { cobble_diff: tex, cobble_arm: tex, cobble_nor: tex, leaf: tex }
-      const pavement = mats.surface("cobble", "cobble", 2.4, 1, 0.8, [0.35, 0.5, 0, 0], [1, 1, 1])
+      mats.tex = { leaf: tex }
+      const pavement = mats.flat([1, 1, 1], { pattern: 1, name: "@ground" })
       const chunks = pavement.getShaderChunks(pc.SHADERLANGUAGE_GLSL)
       const leaves = mats.leaves(true)
       return {
         filtered: tex.mipmaps && tex.minFilter === pc.FILTER_LINEAR_MIPMAP_LINEAR && tex.anisotropy >= Math.min(8, app.graphicsDevice.maxAnisotropy),
-        // Illustrated style (STYLE.md): matte paint, colour map only.
-        matte: !pavement.normalMap && !pavement.glossMap && !pavement.aoMap && pavement.gloss < 0.3,
-        wear: chunks.get("diffusePS").includes("pavementWet"), // the gloss chunk is no longer overridden (matte style)
+        // Painted style (docs/STYLE-v2.md): flat paint, no photo, normal, gloss or AO maps; paving joints in the shader.
+        flat: !pavement.diffuseMap && !pavement.normalMap && !pavement.glossMap && !pavement.aoMap,
+        joints: chunks.get("diffusePS").includes("paintJoints"),
         coverage: leaves.alphaToCoverage && leaves.alphaTest < 0.3
       }
     })
