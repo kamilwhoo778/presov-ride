@@ -25,7 +25,7 @@ no assets, textures, palettes sampled from screenshots, or shaders copied from t
 
 | role | morning | day | evening |
 |---|---|---|---|
-| key (sun) | `#FFE0C2` | `#FFE3B0` | `#FFB36E` |
+| key (sun) | `#FFE6D0` | `#FFEBCC` | `#FFC489` |
 | shade (sky fill) | `#7F93B8` | `#7189AE` | `#5E5E92` |
 | bounce (ground) | `#C9A586` | `#C29A70` | `#B9805E` |
 | sky zenith | `#6E93C4` | `#4F86BE` | `#3F4C88` |
@@ -42,33 +42,41 @@ no assets, textures, palettes sampled from screenshots, or shaders copied from t
 
 | old material | becomes | tint | pattern |
 |---|---|---|---|
-| plaster, sculpt, gravel facade | `@solid` | `#FFF7EC` | wash |
-| stone, masonry, slabbed, concrete | `@solid` | `#E8DCCB` | wash |
-| tiles (roofs) | `@solid` | `#C9603E` terracotta | wash |
-| slate, sheet | `@solid` | `#5D6A76` / `#8A958F` | wash |
-| copper | `@solid` | `#7FAF95` verdigris | wash |
-| wood, timber | `@solid` | `#8A5A3A` | wash |
+| plaster / sculpt | `@solid` | `#FFF7EC` / `#F3EAD8` | wash |
+| window | `@solid` | vertex colour | painted window (frame, four panes) |
+| stone, masonry, slabbed, concrete | `@solid` | `#F0E4D2` / `#E2D8C8` / `#F4ECDC` / `#D8D4CC` | wash |
+| tiles (roofs) | `@solid` | `#D0623E` terracotta | wash |
+| slate | `@solid` | `#C9D0D4` | wash |
+| sheet, copper | `@solid` | `#FFFFFF` (vertex colour) | wash |
+| wood / timber | `@solid` | `#FFFFFF` / `#E0A878` | wash |
 | paint, metal, cloth, gold, bronze | `@trim` | `#FFFFFF` (vertex colour) | none |
 | asphalt | `@ground` | `#6E6C72` | none |
-| cobble, setts | `@ground` | `#8E8174` / `#857B73` | cells |
-| slabs | `@ground` | `#B7A891` | joints |
-| grass | `@ground` | `#93A65C` | wash |
-| gravel ground | `@ground` | `#BDAA8A` | wash |
-| leaves, trees | own material | `#7A9446` lit, shade by light | card alpha |
-| bark | own material | `#5B4636` | none |
+| cobble, setts | `@ground` | `#9C9186` / `#958B82` | stones |
+| slabs | `@ground` | `#BDB09C` | joints |
+| grass | `@ground` | `#A3B866` | wash |
+| gravel | `@ground` | `#C4B190` | wash |
+| leaves, trees | own material | `#7A9446` times the tree tint, two tones from the card | card alpha |
+| bark | own material | `#6B5444` | wash |
 | glass (shops, rooms) | own | interior shader, emission only | |
 | water | own | `#3F7F86`, painted ripples `#CFE6DF` | |
 | people | own | skin and clothes from their texture at a coarse mip (flat colour blocks), rim of key light | |
 | interiors | own | room patterns, flat colour, no photo maps | |
 
-## 4. The map
+## 4. Engine rules
+
+- Shared GLSL lives in `materials.js`: `AIR` (sky and haze colours), `FOG`, `INDIRECT` (shade and bounce), `BANDS` (sun), `COMBINE` (no specular), `PAINT` (flat albedo). New materials use `Materials.flat()` or `plain()`; do not add specular, normal maps or photo textures.
+- New city geometry names its old kind (`plaster`, `tiles`, ...); `addCollector` merges it. A new kind gets a row in `PAINT_KINDS` and in the table above.
+- People: colour map at a coarse level, shared light, warm rim. No normal or gloss maps.
+- Budget: about 3 draws per 64 m cell, one entity for the whole city.
+
+## 5. The map
 
 Painted paper: ground `#E9DFC8`, yards `#DCCFB4`, grass `#B6C28D`, roads `#F7F0DF` with a brown ink edge `#8C6E52`,
 houses `#C9B79A` with ink outline `#7B5E46`, landmarks `#C9603E`, trees as dabs `#8FA35F`, water `#7FAFB3`.
 Streets and footpaths keep the exact OSM geometry; the "hand-drawn" feel comes from line colour and width only, never from moved lines.
 Player arrow `#B5452E` with paper-white edge, bike `#2F6B5E`.
 
-## 5. Tokens for the UI chat
+## 6. Tokens for the UI chat
 
 Paper `#F3EBDA`, ink `#3A3026`, accent `#C9603E`, cool `#4F86BE`, muted `#8C7F72`, positive `#6E8F3F`.
 Panels: paper at 92 % over the scene, 1 px ink line at 25 %, no blur, no glow.
