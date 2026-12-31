@@ -1,71 +1,191 @@
 {
-  "note": "Small errands in places of Prešov that do not move. Coordinates are city metres (x, z) as in city.json. A step is done on arrival (room, place, ride) or by a talk.",
+  "note": "One day of a wedding in Prešov, in places that do not move. Coordinates are city metres (x, z) as in city.json. A step is done on arrival (room, place, ride, bike) or by a talk. Text is a string, [vy, ty] or { if, then, else }. See docs/quests/QUESTS.md.",
+  "day": {
+    "title": "Jeden deň v Prešove",
+    "empty": "Zatiaľ prázdny. Prihovorte sa ľuďom na Hlavnej, niekto možno potrebuje pomoc.",
+    "end": "Deň v Prešove sa skončil. Svadba na Hlavnej má svoju fotku, aj vďaka vám."
+  },
   "quests": [
     {
       "id": "kostol",
-      "title": "Otvorená konkatedrála",
+      "title": "Sviečka za Jána",
       "giver": "maria",
       "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
-      "pitch": ["[sigh] Ach, nohy mi už neslúžia.", ["Môžete sa pozrieť, či je Konkatedrála sv. Mikuláša otvorená?", "Môžeš sa pozrieť, či je Konkatedrála sv. Mikuláša otvorená?"]],
-      "yes": ["Jasné, pozriem sa.", "Jasné, pozriem sa."],
-      "thanks": [["[joy] Ďakujem! Je hneď tu, na Hlavnej.", "[joy] Ďakujem! Je hneď tu, na Hlavnej."]],
-      "steps": [
-        { "go": "room", "room": "church", "goal": "Vojdite do Konkatedrály sv. Mikuláša" }
+      "pitch": [
+        "[sigh] Ach, nohy mi už neslúžia.",
+        "Dnes sa mi žení vnuk. A môj Jano sa toho už nedožil.",
+        ["Zapálite mu za mňa sviečku v Konkatedrále sv. Mikuláša? Po schodoch ku kostolu ja už nevyjdem.", "Zapáliš mu za mňa sviečku v Konkatedrále sv. Mikuláša? Po schodoch ku kostolu ja už nevyjdem."]
       ],
-      "done": "Konkatedrála je otvorená"
+      "yes": ["Jasné, zapálim ju.", "Jasné, zapálim ju."],
+      "thanks": [["[joy] Ďakujem! Kostol stojí hneď tu, uprostred Hlavnej.", "[joy] Ďakujem! Kostol stojí hneď tu, uprostred Hlavnej."]],
+      "steps": [
+        { "go": "room", "room": "church", "goal": "Vojdite do Konkatedrály sv. Mikuláša" },
+        {
+          "go": "talk", "room": "church", "goal": "Opýtajte sa v kostole, kde sú sviečky",
+          "options": [
+            { "key": "jano", "text": "Kde môžem zapáliť sviečku za zosnulého?", "reply": ["[calm] Vzadu pri bočnom oltári.", ["Pozrite sa pritom hore. Tento kostol začali stavať po roku 1347.", "Pozri sa pritom hore. Tento kostol začali stavať po roku 1347."]] },
+            { "key": "obaja", "text": "Zapálim dve: za zosnulého aj za mladomanželov.", "reply": ["[tender] Jednu za tých, čo odišli, a jednu za tých, čo začínajú? To je pekné.", "Sviečky sú vzadu pri bočnom oltári. Veža nad nami stojí od roku 1515."] }
+          ]
+        }
+      ],
+      "done": "Sviečka horí v Konkatedrále",
+      "journal": { "if": "kostol.obaja", "then": "Mária, Hlavná: v Konkatedrále sv. Mikuláša horia dve sviečky, za jej Jána a za mladomanželov.", "else": "Mária, Hlavná: v Konkatedrále sv. Mikuláša horí sviečka za jej Jána." },
+      "after": {
+        "text": ["Sviečka už horí.", "Sviečka už horí."],
+        "reply": [
+          { "if": "kostol.obaja", "then": "[joy] Aj za mladých? Presne tak by to urobil aj Jano.", "else": "[tender] Ďakujem. Jano tam chodil každú nedeľu." },
+          { "if": "kostol.obaja", "then": "Poviem to vnukovi ešte pred obradom.", "else": "Teraz už idem na svadbu s ľahkým srdcom." }
+        ]
+      }
     },
     {
       "id": "balik",
-      "title": "Balík do Novum",
+      "title": "Topánky pre nevestu",
       "giver": "katka",
       "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
-      "pitch": ["Kolegyňa v Novume čaká na tento balík.", ["Zaneste jej ho, prosím. Ja tu musím počkať.", "Zanes jej ho, prosím. Ja tu musím počkať."]],
-      "yes": ["Dobre, zanesiem ho.", "Dobre, zanesiem ho."],
-      "thanks": [["[joy] Super! Novum je na juhu, na konci Hlavnej.", "[joy] Super! Novum je na juhu, na konci Hlavnej."]],
-      "steps": [
-        { "go": "room", "room": "novum", "goal": "Odneste balík do Novum" }
+      "pitch": [
+        "[sigh] Dnes je na Hlavnej svadba a nevesta si u nás v obchode zabudla topánky.",
+        { "if": "kostol", "then": "Vraj je to vnuk pani Márie, tej, čo dala zapáliť sviečku u Mikuláša." },
+        ["Sedí u kaderníčky v Novume. Zanesiete jej ich? Ja nemôžem nechať obchod samý.", "Sedí u kaderníčky v Novume. Zanesieš jej ich? Ja nemôžem nechať obchod samý."]
       ],
-      "done": "Balík je v Novume"
+      "yes": ["Dobre, zanesiem ich.", "Dobre, zanesiem ich."],
+      "thanks": [["[joy] Super! Novum je na juhu, kúsok od divadla.", "[joy] Super! Novum je na juhu, kúsok od divadla."]],
+      "steps": [
+        { "go": "room", "room": "novum", "goal": "Odneste topánky do Novum" },
+        {
+          "go": "talk", "room": "novum", "goal": "Opýtajte sa v Novume na nevestu",
+          "text": "Nesiem topánky pre nevestu, od Katky.",
+          "reply": ["[surprise] Topánky! Už plakala, že pôjde k oltáru bosá.", "Som jej {brat|sestra}, hneď jej ich dám.", ["Príďte aj vy o piatej k Neptúnovej fontáne, budeme sa fotiť.", "Príď aj ty o piatej k Neptúnovej fontáne, budeme sa fotiť."]],
+          "options": [
+            { "key": "pridem", "text": "Prídem, ďakujem.", "reply": [["[joy] Výborne! Zuzka, naša fotografka, vás tam nájde.", "[joy] Výborne! Zuzka, naša fotografka, ťa tam nájde."]] },
+            { "key": "nie", "text": "To nestihnem, ale veľa šťastia.", "reply": [["[calm] Škoda. Tak nám aspoň zamávajte, keď pôjdeme po Hlavnej.", "[calm] Škoda. Tak nám aspoň zamávaj, keď pôjdeme po Hlavnej."]] }
+          ]
+        }
+      ],
+      "done": "Topánky sú u nevesty",
+      "journal": { "if": "balik.pridem", "then": "Katka, Hlavná: nevesta má topánky. O piatej ma čakajú na fotku pri Neptúnovej fontáne.", "else": "Katka, Hlavná: nevesta má topánky a k oltáru nepôjde bosá." },
+      "after": {
+        "text": ["Topánky sú u nevesty.", "Topánky sú u nevesty."],
+        "reply": [
+          ["[joy] Ďakujem! Bez vás by išla bosá.", "[joy] Ďakujem! Bez teba by išla bosá."],
+          { "if": "balik.pridem", "then": ["Vraj idete aj na fotku. Tak tam pozdravte Zuzku.", "Vraj ideš aj na fotku. Tak tam pozdrav Zuzku."], "else": "Keď pôjdu okolo, zamávam im z obchodu." }
+        ]
+      }
     },
     {
       "id": "trojica",
-      "title": "Trolejbusom na Trojicu",
+      "title": "Kamaráti na Trojici",
       "giver": "milan",
       "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
-      "pitch": ["[joy] Celý život som jazdil trolejbusom.", ["Odvezte sa až na zastávku Trojica. Uvidíte Hlavnú z okna.", "Odvez sa až na zastávku Trojica. Uvidíš Hlavnú z okna."]],
-      "yes": ["Dobre, skúsim to.", "Dobre, skúsim to."],
-      "thanks": [["[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!", "[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!"]],
-      "steps": [
-        { "go": "ride", "stop": "Trojica", "at": [[-19.54, -213.34], [9.47, -98.56]], "r": 25, "goal": "Odvezte sa trolejbusom na zastávku Trojica" }
+      "pitch": [
+        "[joy] Celý život som jazdil trolejbusom. Aj tu, po Hlavnej.",
+        "Každý deň sa so starými kolegami stretávame hore na Trojici. Dnes ma ale chytilo koleno.",
+        { "if": "balik", "then": "A po Hlavnej sa aj tak nedá prejsť, celé mesto čaká na svadbu." },
+        ["Zveziete sa tam a poviete im to? Len nespomínajte koleno, budú si zo mňa strieľať.", "Zvezieš sa tam a povieš im to? Len nespomínaj koleno, budú si zo mňa strieľať."]
       ],
-      "done": "Ste na Trojici"
+      "yes": ["Dobre, zveziem sa tam.", "Dobre, zveziem sa tam."],
+      "thanks": [["[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!", "[laugh] Na sever idú spoje zo zastávky Na Hlavnej. Šťastnú cestu!"]],
+      "was": [1],
+      "steps": [
+        { "go": "place", "at": [[189.53, 290.95], [154.04, 256.17]], "r": 15, "goal": "Počkajte na zastávke Na Hlavnej" },
+        { "go": "ride", "stop": "Trojica", "at": [[-19.54, -213.34], [9.47, -98.56]], "r": 25, "goal": "Odvezte sa trolejbusom na zastávku Trojica" },
+        {
+          "go": "talk", "at": [[-19.54, -213.34], [9.47, -98.56]], "r": 40, "goal": "Odkážte Milanovým kolegom pri Trojici",
+          "text": "Posiela ma Milan. Dnes nepríde.",
+          "reply": ["[surprise] Milan? Ten nevynechal ani jeden deň.", "A čo sa mu stalo?"],
+          "options": [
+            { "key": "pravda", "text": "Bolí ho koleno.", "reply": [["[laugh] Koleno! Tak mu odkážte, nech zajtra príde aspoň trolejbusom.", "[laugh] Koleno! Tak mu odkáž, nech zajtra príde aspoň trolejbusom."], "Prinesieme mu masť."] },
+            { "key": "kryt", "text": "Zaskakuje za kolegu za volantom.", "reply": ["[laugh] Milan za volantom? Ten by šoféroval aj v spánku.", ["Pozdravte ho. Nech nám potom všetko porozpráva.", "Pozdrav ho. Nech nám potom všetko porozpráva."]] }
+          ]
+        }
+      ],
+      "done": "Kolegovia na Trojici vedia o Milanovi",
+      "journal": { "if": "trojica.kryt", "then": "Milan, Hlavná: na Trojici si myslia, že zas šoféruje. Jeho koleno ostalo tajomstvom.", "else": "Milan, Hlavná: kolegovia na Trojici vedia o jeho kolene a zajtra mu prinesú masť." },
+      "after": {
+        "text": ["Kolegovia vedia, že dnes neprídete.", "Kolegovia vedia, že dnes neprídeš."],
+        "reply": [
+          { "if": "trojica.kryt", "then": "[laugh] Že šoférujem? Ešte uveria, že som mladý!", "else": "[sigh] Povedali ste im o kolene? No čo už." },
+          { "if": "trojica.kryt", "then": ["Za toto vás pozvem na kávu.", "Za toto ťa pozvem na kávu."], "else": "Aspoň mi prinesú masť. Ďakujem." }
+        ]
+      }
     },
     {
       "id": "divadlo",
-      "title": "Plagát pred divadlom",
+      "title": "Divadlo pre tretiakov",
       "giver": "anna",
       "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
-      "pitch": ["Chcem vziať žiakov do divadla.", ["Pozriete sa, čo hrá Divadlo Jonáša Záborského? Plagát je na námestí pred ním.", "Pozrieš sa, čo hrá Divadlo Jonáša Záborského? Plagát je na námestí pred ním."]],
-      "yes": ["Jasné, pozriem sa.", "Jasné, pozriem sa."],
-      "thanks": [["[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum.", "[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum."]],
-      "steps": [
-        { "go": "place", "at": [[394.5, 527.9]], "r": 18, "goal": "Nájdite námestie pred Divadlom Jonáša Záborského" }
+      "pitch": [
+        "Moji tretiaci vyhrali súťaž v čítaní. Sľúbila som im divadlo.",
+        { "if": "trojica", "then": ["Vraj vás dnes poslali na Trojicu za starými šoférmi. Môj otec je jeden z nich.", "Vraj ťa dnes poslali na Trojicu za starými šoférmi. Môj otec je jeden z nich."] },
+        ["Skočíte na bicykli k Divadlu Jonáša Záborského a pozriete sa, čo hrajú? Ja musím do lekárne, kým nezavrú.", "Skočíš na bicykli k Divadlu Jonáša Záborského a pozrieš sa, čo hrajú? Ja musím do lekárne, kým nezavrú."]
       ],
-      "done": "Ste pred divadlom"
+      "yes": ["Jasné, pozriem sa.", "Jasné, pozriem sa."],
+      "thanks": [["[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum. Na bicykli ste tam hneď.", "[joy] Ďakujem. Divadlo je na juhu, kúsok od Novum. Na bicykli si tam hneď."]],
+      "steps": [
+        { "go": "bike", "at": [[394.5, 527.9]], "r": 22, "goal": "Choďte bicyklom k Divadlu Jonáša Záborského" },
+        {
+          "go": "talk", "at": [[394.5, 527.9]], "r": 30, "goal": "Opýtajte sa pred divadlom, čo hrajú",
+          "text": ["Neviete, čo dnes hrajú?", "Nevieš, čo dnes hrajú?"],
+          "reply": ["Cez deň rozprávku pre deti, večer činohru.", "Divadlo nesie meno Jonáša Záborského. Bol to kňaz a spisovateľ, žil kúsok odtiaľto, v Župčanoch."],
+          "options": [
+            { "key": "rozpravka", "text": "Tretiakom sa bude páčiť rozprávka.", "reply": ["[joy] Tú majú deti radi. Smejú sa tak, že to počuť až na námestí."] },
+            { "key": "cinohra", "text": "Tretiaci by mohli skúsiť aj činohru.", "reply": ["[surprise] Tretiaci na činohre? Odvážne.", "Ale prečo nie, nech vidia skutočné divadlo."] }
+          ]
+        }
+      ],
+      "done": "Program divadla je jasný",
+      "journal": { "if": "divadlo.cinohra", "then": "Anna, Hlavná: jej tretiaci pôjdu na svoju prvú činohru do Divadla Jonáša Záborského.", "else": "Anna, Hlavná: jej tretiaci pôjdu na rozprávku do Divadla Jonáša Záborského." },
+      "after": {
+        "text": { "if": "divadlo.cinohra", "then": "Večer hrajú činohru. Skúste ju s deťmi.", "else": "Cez deň hrajú rozprávku pre deti." },
+        "reply": [
+          { "if": "divadlo.cinohra", "then": "[laugh] Činohra pre tretiakov? No dobre, aspoň budú mať o čom rozprávať.", "else": "[joy] Rozprávka, výborne. Tá sa im bude páčiť." },
+          "Hneď zajtra kúpim lístky. Ďakujem."
+        ]
+      }
     },
     {
       "id": "fontana",
       "title": "Fotka zo svadby",
       "giver": "zuzana",
       "ask": ["Môžem vám s niečím pomôcť?", "Môžem ti s niečím pomôcť?"],
-      "pitch": ["Fotila som svadbu a mám jednu fotku navyše.", ["Pri Neptúnovej fontáne sa stretávajú moji známi. Dajte ju niekomu z nich.", "Pri Neptúnovej fontáne sa stretávajú moji známi. Daj ju niekomu z nich."]],
+      "pitch": [
+        { "if": "kostol", "then": "Dnes fotím svadbu vnuka pani Márie.", "else": "Dnes fotím svadbu." },
+        "Prvú fotku som už vytlačila, pre starých rodičov. Čakajú pri Neptúnovej fontáne.",
+        { "if": "balik.pridem", "then": ["Aj tak tam idete, nie? Vraj vás pozvali.", "Aj tak tam ideš, nie? Vraj ťa pozvali."] },
+        ["Zanesiete im ju? Ja musím ešte za mladomanželmi.", "Zanesieš im ju? Ja musím ešte za mladomanželmi."]
+      ],
       "yes": ["Dobre, zanesiem ju.", "Dobre, zanesiem ju."],
       "thanks": [["[joy] Ďakujem! Fontána je na Hlavnej, pri radnici.", "[joy] Ďakujem! Fontána je na Hlavnej, pri radnici."]],
+      "was": [0, 1],
       "steps": [
         { "go": "place", "at": [[73, 118]], "r": 12, "goal": "Prineste fotku k Neptúnovej fontáne" },
-        { "go": "talk", "at": [[73, 118]], "r": 30, "goal": "Dajte fotku niekomu pri fontáne", "text": ["Toto vám posiela {giver}.", "Toto ti posiela {giver}."], "reply": ["[surprise] Fotka zo svadby? To je krásne!", ["[joy] Poďakujte jej odo mňa.", "[joy] Poďakuj jej odo mňa."]] }
+        {
+          "go": "talk", "at": [[73, 118]], "r": 30, "goal": "Dajte fotku niekomu zo svadby pri fontáne",
+          "text": ["Toto vám posiela {giver}.", "Toto ti posiela {giver}."],
+          "reply": [
+            "[surprise] Fotka zo svadby? To je krásne!",
+            { "if": "kostol.obaja", "then": "Mária vravela, že niekto zapálil sviečku aj za mladých." },
+            { "if": "balik", "then": "A nevesta nakoniec nešla bosá. Vraj jej niekto priniesol topánky až do Novum." },
+            "Neptúna sem dal Marek Holländer. Odvtedy sa pri ňom fotí každá svadba.",
+            ["Zostanete s nami na jednu fotku?", "Zostaneš s nami na jednu fotku?"]
+          ],
+          "options": [
+            { "key": "zostat", "text": "Zostanem na jednu fotku.", "reply": [["[joy] Tak poďte k nám, pred Neptúna!", "[joy] Tak poď k nám, pred Neptúna!"], ["Zuzka vám tú fotku potom pošle.", "Zuzka ti tú fotku potom pošle."]] },
+            { "key": "ist", "text": "Musím ísť, ale gratulujem mladým.", "reply": [["[tender] Ďakujeme. Poďakujte Zuzke aj od nás.", "[tender] Ďakujeme. Poďakuj Zuzke aj od nás."]] }
+          ]
+        }
       ],
-      "done": "Fotka je doručená"
+      "done": "Fotka je doručená",
+      "journal": { "if": "fontana.zostat", "then": "Zuzka, Hlavná: fotka je u starých rodičov. Na jednej svadobnej fotke pri Neptúnovi som aj ja.", "else": "Zuzka, Hlavná: fotka je u starých rodičov pri Neptúnovej fontáne." },
+      "after": {
+        "text": ["Fotka je u starých rodičov.", "Fotka je u starých rodičov."],
+        "reply": [
+          { "if": "fontana.zostat", "then": ["[laugh] Vraj ste aj na fotke! Pošlem vám ju.", "[laugh] Vraj si aj na fotke! Pošlem ti ju."], "else": "[joy] Ďakujem. Starí rodičia mi už volali, že plakali od radosti." }
+        ]
+      },
+      "news": [
+        { "who": "jozef", "text": ["Videli ste dnes svadbu pri Neptúnovi?", "Videl si dnes svadbu pri Neptúnovi?"], "reply": ["[joy] Celá Hlavná ju videla.", "Holländer by mal radosť. Jeho fontána je zas plná ľudí."] }
+      ]
     }
   ]
 }
