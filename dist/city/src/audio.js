@@ -73,13 +73,28 @@ export class Sound {
     for (const name of LOOPS) this.load(name).then((b) => b && this.place(name, b))
     for (const name of SHOTS) this.load(name)
   }
+  // Under the loading screen: fetch and decode every street sound, so that start() only wires them up. An offline
+  // context decodes before the first click; its buffers play in the real one. Spoken lines stay streamed, the next one
+  // ahead (people.js): 1921 files, 26 MB, about 56 minutes, some 650 MB decoded. So do the six songs (Music).
+  async prefetch() {
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext
+    if (!C) return
+    const off = new C(2, 1, 48000)
+    await Promise.all([...LOOPS, ...SHOTS].map(async (name) => {
+      const key = `sounds/${name}`
+      try {
+        const r = await fetch(`./assets/${key}.mp3`), b = r.ok && (await off.decodeAudioData(await r.arrayBuffer()))
+        if (b && !this.buffers.has(key)) { const p = Promise.resolve(b); p.ready = b; this.buffers.set(key, p) }
+      } catch { /* start() fetches it again */ }
+    }))
+  }
   async load(name, folder = "sounds") {
     const key = `${folder}/${name}`
     if (!this.ctx) return null
     if (!this.buffers.has(key)) this.buffers.set(key, fetch(`./assets/${key}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.buffers.get(key).ready = b; return b }).catch(() => null))
     return this.buffers.get(key)
   }
-  ready(name) { return this.buffers.get(`sounds/${name}`)?.ready }
+  ready(name) { return this.ctx ? this.buffers.get(`sounds/${name}`)?.ready : undefined }
   panner([x, y, z], ref, rolloff = 1.2, model = "equalpower") {
     const p = this.ctx.createPanner(); p.panningModel = model; p.distanceModel = "inverse"; p.refDistance = ref; p.rolloffFactor = rolloff
     p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z

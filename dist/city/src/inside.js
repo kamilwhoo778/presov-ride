@@ -1,5 +1,5 @@
-// Buildings with an inside: builds a room when the player comes near, shows it only then, and tells light, sound and
-// people where the player is.
+// Buildings with an inside: builds every room before play (buildAll), shows it only when the player comes
+// near, and tells light, sound and people where the player is.
 import * as pc from "../lib/playcanvas.min.mjs"
 import * as church from "./church.js"
 import * as novum from "./novum.js"
@@ -38,16 +38,31 @@ export class Interiors {
   prefetch(q) {
     if (q.failed || q.worker || q.parts || typeof Worker === "undefined") return
     this.prepare(q)
-    const fail = () => { q.worker?.terminate(); q.worker = null; q.failed = true }
+    let settle
+    q.fetched = new Promise((ok) => { settle = ok })
+    const fail = () => { q.worker?.terminate(); q.worker = null; q.failed = true; settle() }
     try {
       const worker = q.worker = new Worker(new URL("./interior-worker.js", import.meta.url), { type: "module" })
       worker.onerror = fail
       worker.onmessage = ({ data }) => {
         worker.terminate()
         if (q.worker === worker) { q.worker = null; q.parts = data }
+        settle()
       }
       worker.postMessage(q.room.tenants ? { tenants: q.room.tenants, uv: q.room.signUV, lite: this.lite } : { windows: q.b.windows })
     } catch { fail() }
+  }
+  // Every inside is built behind the main menu and kept, also on phones and tablets, so that nothing is built while
+  // playing: the shapes in a worker, the upload a few milliseconds per frame so that the menu stays responsive.
+  // shortcut: a phone or tablet whose last visit the browser ended (safe level, device.js watchdog) keeps the old,
+  // smaller set: only the inside next to `at` (the spawn) now, the others built near their door and freed 68 m away.
+  async buildAll(at) {
+    this.keep = !(this.lite && this.safe)
+    const frame = () => new Promise((ok) => requestAnimationFrame(ok))
+    await Promise.all(this.list.filter((q) => this.keep || !at || q.room.near(at.x, at.z, 42)).map(async (q) => {
+      this.prefetch(q); await q.fetched
+      do this.make(q, performance.now() + 6); while (q.parts && (await frame(), true))
+    }))
   }
   // Upload a little at a time behind the closed doorway. First load and
   // teleports must still be able to finish the interior synchronously.
@@ -77,7 +92,7 @@ export class Interiors {
       if (q.root && q.root.enabled !== near) q.root.enabled = near
       if (q.veil && q.veil.enabled === near) q.veil.enabled = !near
       // Phones give the memory back once the player has gone for good.
-      if (this.lite && q.root && !q.room.near(hero.x, hero.z, 68)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
+      if (this.lite && !this.keep && q.root && !q.room.near(hero.x, hero.z, 68)) { this.sight.forget(q.items); const old = q.items.map((i) => (i.mi || i.item || i).mesh); for (const m of old) for (const v of [m.vertexBuffer, ...m.indexBuffer]) if (v) v.storage = { byteLength: v.numBytes || v.numIndices * (v.format === pc.INDEXFORMAT_UINT32 ? 4 : 2) } // so that the engine counts what it frees
         q.items = []; q.parts = null; q.root.destroy(); q.root = null }
     }
     this.mix += ((here ? 1 : 0) - this.mix) * (1 - Math.exp(-dt * 3)); if (here) this.last = here
