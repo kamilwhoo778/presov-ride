@@ -87,7 +87,7 @@ docs/                    this file and the original spec and plan
 |---|---|---|
 | `people.js` | `Crowd` and `Talk`: the people of the street, their activities, benches (`SEATS`), conversations. | pc, terrain, florian, rig, player, bike, avatar, moves, geometry, mind |
 | `mind.js` | Dialogue rules: replies, follow-ups, memory, directions, `dialogue.addChoices` (see `API.md`). Engine-free. | none |
-| `quest.js` | `Quests` rules (engine-free), `QuestLine` on screen, loads `data/quests.json`. | mind |
+| `quest.js` | `Quests` rules (engine-free), `QuestLine` on screen, `Journal` (menu page "Denník"), loads `data/quests.json`. | mind |
 
 ### Interface and sound
 
@@ -105,7 +105,7 @@ Coordinates are city metres `(x, z)` around `origin`. Most JSON here is generate
 | File | Shape | Source | Read by |
 |---|---|---|---|
 | `city.json` (~850 KB) | `{ source, origin: [lat, lon], buildings: [{ id, nr, r: [[x,z]...], h, f }], ground: { road, grass, gravel, plaza, yard, rest: [{ r, h }] }, roads: [{ p, w, wire, lanes }], crossings: [[x,z,yaw,width]], transit: { north-west\|north-east\|south-west\|south-east: { p, stops } }, bounds, axis, trees: [[x,z,needleleaved 0/1]], benches: [[x,z,yaw,backless 0/1]], statues: [{ p, name, kind, material }], bins, bollards: [[x,z]], platforms: [{ name, x, z, yaw, shelter, bench, bin, lines }] }` | `tools/city/extract.py` from an OSM export + `tools/city/facades.json`, then `fronts.py` | `main.js` |
-| `quests.json` | `{ note, quests: [{ id, title, giver, ask, pitch, yes, thanks, steps: [{ go: room\|place\|ride\|talk, ..., goal }], done }] }`. Text is a string or `[vy, ty]`. | hand-written | `quest.js` |
+| `quests.json` | `{ note, day, quests: [{ id, title, giver, ask, pitch, yes, thanks, was?, steps: [{ go: room\|place\|ride\|bike\|talk, ..., goal, options? }], done, journal, after, news? }] }`. Text is a string, `[vy, ty]` or `{ if, then, else }`. See `docs/quests/QUESTS.md`. | hand-written | `quest.js` |
 | `novum.json` | `{ source, shops: [[name, kind, x, z, level or null]] }` | `tools/city/shops.py` (OSM) | `main.js` → `inside.js`, `novum.js` |
 | `brands.json` | `{ shop name: "#rrggbb" }` sign colour | hand-written | `props.signAtlas` |
 | `voices.json` (~145 KB) | `{ people: { id: { model, voice, name, greet, bye, mind, bike, job, ... } }, names, manner, say }` | built by `tools/city/voices.py` from `tools/city/voices.json` | `main.js` → `people.js`, `mind.js` |

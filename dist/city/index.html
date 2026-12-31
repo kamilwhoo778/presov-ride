@@ -47,10 +47,16 @@
   <header><h3>Prešov</h3><button id="shut" aria-label="Zavrieť menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
   <nav data-page="main" class="list">
     <button id="close" class="go">Pokračovať</button>
+    <button data-open="journal">Denník</button>
     <button data-open="settings">Nastavenia</button>
     <button data-open="controls">Ovládanie</button>
     <button data-open="credits">Poďakovanie</button>
   </nav>
+  <div data-page="journal" hidden>
+    <button class="back" data-open="main">‹ Späť</button>
+    <h4>Jeden deň v Prešove</h4>
+    <ol id="journal" class="journal"><li class="empty"><span>Zatiaľ prázdny. Prihovorte sa ľuďom na Hlavnej, niekto možno potrebuje pomoc.</span></li></ol>
+  </div>
   <div data-page="settings" hidden>
     <button class="back" data-open="main">‹ Späť</button>
     <h4>Grafika</h4>
