@@ -57,6 +57,8 @@ export class Sound {
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate)
     for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.2)) * (i < 900 ? i / 900 : 1) }
     this.room = c.createConvolver(); this.room.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.16; this.room.connect(wet).connect(this.out)
+    // Sends into it, one per volume stage, so a stage at 0 also silences its echo.
+    this.fxRoom = c.createGain(); this.fxRoom.connect(this.room); this.voiceRoom = c.createGain(); this.voiceRoom.connect(this.room)
     // A breath of air on the bicycle: low and round, no hiss, and quieter than the tyres and the chain.
     const s = c.createBufferSource(), soften = c.createBiquadFilter(); s.buffer = n; s.loop = true; s.playbackRate.value = 0.6
     this.filter = c.createBiquadFilter(); this.filter.type = "lowpass"; this.filter.frequency.value = 160; this.filter.Q.value = 0.1
@@ -104,7 +106,7 @@ export class Sound {
     const b = this.ready(name); if (!b) return
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g)
     const end = at ? g.connect(this.panner(at, ref, 1.6)) : g
-    end.connect(this.street); if (room) { const w = c.createGain(); w.gain.value = room; end.connect(w).connect(this.room) }
+    end.connect(this.street); if (room) { const w = c.createGain(); w.gain.value = room; end.connect(w).connect(this.fxRoom) }
     s.start(0, from, length)
   }
   burst(freq, q, gain, time, rate = 1) {
@@ -165,7 +167,7 @@ export class Sound {
       line.length = b.duration; line.t = 0; line.shape = this.shape(key, b)
       s.buffer = b; g.gain.value = at ? 1.15 : 0.85; s.connect(g); let end = g
       if (at) { line.panner = this.panner(at(), 2.4, 1.5, "HRTF"); end = g.connect(line.panner) }
-      end.connect(aside ? this.others : this.voice); const w = c.createGain(); w.gain.value = 0.5; end.connect(w).connect(aside ? this.others : this.room)
+      end.connect(aside ? this.others : this.voice); const w = c.createGain(); w.gain.value = 0.5; end.connect(w).connect(aside ? this.others : this.voiceRoom)
       s.start(); line.source = s
     })
     return line
