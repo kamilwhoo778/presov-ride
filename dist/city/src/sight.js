@@ -19,11 +19,14 @@ export class Sight {
     if (box) mi.setCustomAabb(box)
     const item = { mi, reach, hidden: false, still, d: 0, a: null }
     if (shade < 2) mi.shadowCascadeMask = shade ? 1 : 0
+    // Fixed city meshes never move: their box is read once instead of once per camera and cascade in every frame.
+    let fixed = null
+    const aabb = still ? () => (fixed ??= mi.aabb.clone()) : () => mi.aabb
     mi.isVisibleFunc = (cam) => {
-      if (cam === this.main) return !item.hidden && cam.frustum.containsAabb(mi.aabb)
+      if (cam === this.main) return !item.hidden && cam.frustum.containsAabb(aabb())
       if (!shade) return false
-      if (still) { const h = mi.aabb.halfExtents; if (item.d > reach || Math.max(h.x, h.y, h.z) < cam.orthoHeight * 0.012) return false }
-      return cam.frustum.containsAabb(mi.aabb)
+      if (still) { const h = aabb().halfExtents; if (item.d > reach || Math.max(h.x, h.y, h.z) < cam.orthoHeight * 0.012) return false }
+      return cam.frustum.containsAabb(aabb())
     }
     this.items.push(item)
     return item

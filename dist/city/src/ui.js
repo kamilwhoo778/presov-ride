@@ -19,21 +19,23 @@ export class UI {
     const c = (this.sheet = document.createElement("canvas")), g = c.getContext("2d")
     c.width = W * SCALE; c.height = H * SCALE
     const path = (r, holes = []) => { g.beginPath(); for (const q of [r, ...holes]) { q.forEach((p, i) => g[i ? "lineTo" : "moveTo"]((p[0] - X0) * SCALE, (p[1] - Z0) * SCALE)); g.closePath() } }
-    g.fillStyle = "#d9d3c6"; g.fillRect(0, 0, c.width, c.height)
-    for (const [k, col] of [["yard", "#cfc8b8"], ["grass", "#a9bd8b"], ["road", "#f6f3ec"]]) for (const p of this.city.ground[k] || []) { path(p.r, p.h); g.fillStyle = col; g.fill("evenodd") }
-    for (const b of this.city.buildings) { path(b.r, b.h); g.fillStyle = /^(141|143|73|86|1A)$/.test(b.nr) ? "#b5653f" : "#b3a996"; g.fill("evenodd") }
-    for (const [x, z] of this.city.trees) { g.beginPath(); g.arc((x - X0) * SCALE, (z - Z0) * SCALE, 3.6, 0, 7); g.fillStyle = "#7f9a63"; g.fill() }
-    g.beginPath(); g.arc((72.74 - X0) * SCALE, (118.25 - Z0) * SCALE, 9, 0, 7); g.fillStyle = "#5d95ad"; g.fill()
-  }
-  update(dt, s, bike) {
+    // A painted paper map in the palette of STYLE-v2.md section 4. Every outline is the real OSM shape; only colour
+    // and line weight give the drawn feel.
+    const ink = (col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = g.lineCap = "round"; g.stroke() }
+    g.fillStyle = "#e9dfc8"; g.fillRect(0, 0, c.width, c.height)
+    for (const [k, col] of [["yard", "#dccfb4"], ["plaza", "#f1e8d3"], ["grass", "#b6c28d"], ["road", "#f7f0df"]]) for (const p of this.city.ground[k] || []) { path(p.r, p.h); g.fillStyle = col; g.fill("evenodd"); if (k === "road") ink("#8c6e52aa", 1.1) }
+    for (const b of this.city.buildings) { path(b.r, b.h); g.fillStyle = /^(141|143|73|86|1A)$/.test(b.nr) ? "#c9603e" : "#c9b79a"; g.fill("evenodd"); ink("#7b5e46", 1) }
+    for (const [x, z] of this.city.trees) { g.beginPath(); g.arc((x - X0) * SCALE, (z - Z0) * SCALE, 3.4, 0, 7); g.fillStyle = "#8fa35fcc"; g.fill() }
+    g.beginPath(); g.arc((72.74 - X0) * SCALE, (118.25 - Z0) * SCALE, 9, 0, 7); g.fillStyle = "#7fafb3"; g.fill(); ink("#4f7f84", 1.2)
+  }  update(dt, s, bike) {
     this.tick += dt
     if (this.tick < 0.05) return
     this.tick = 0
     const g = this.map, R = 92, k = s.riding ? 0.62 : 0.85
-    g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); g.clearRect(0, 0, 184, 184); g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip(); g.fillStyle = "#d9d3c6"; g.fillRect(0, 0, 184, 184)
+    g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); g.clearRect(0, 0, 184, 184); g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip(); g.fillStyle = "#e9dfc8"; g.fillRect(0, 0, 184, 184)
     g.translate(R, R + 22); g.rotate(s.view + Math.PI); g.scale(k, k); g.drawImage(this.sheet, (X0 - s.x) * SCALE, (Z0 - s.z) * SCALE)
-    if (!s.riding) { g.beginPath(); g.arc((bike.x - s.x) * SCALE, (bike.z - s.z) * SCALE, 6 / k, 0, 7); g.fillStyle = "#1f6f63"; g.fill(); g.lineWidth = 2 / k; g.strokeStyle = "#fff"; g.stroke() }
-    g.restore(); g.save(); g.translate(R, R + 22); g.rotate(s.view - s.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = "#c8402b"; g.fill(); g.lineWidth = 1.6; g.strokeStyle = "#fff"; g.stroke(); g.restore()
+    if (!s.riding) { g.beginPath(); g.arc((bike.x - s.x) * SCALE, (bike.z - s.z) * SCALE, 6 / k, 0, 7); g.fillStyle = "#2f6b5e"; g.fill(); g.lineWidth = 2 / k; g.strokeStyle = "#f3ebda"; g.stroke() }
+    g.restore(); g.save(); g.translate(R, R + 22); g.rotate(s.view - s.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = "#b5452e"; g.fill(); g.lineWidth = 1.6; g.strokeStyle = "#f3ebda"; g.stroke(); g.restore()
     let near = null, d = 1e9
     for (const f of this.fronts) { const e = Math.hypot(f.x - s.x, f.z - s.z) - f.l * 0.3; if (e < d) { d = e; near = f } }
     let place = null
