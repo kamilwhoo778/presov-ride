@@ -262,10 +262,17 @@ async function main() {
   const menu = { on: false, set(on) { this.on = on; for (const id of ["menu", "shade"]) $(id).classList.toggle("on", on); input.release(); if (on) { if (document.pointerLockElement) document.exitPointerLock(); $("shut").focus({ preventScroll: true }) } else { document.activeElement?.blur(); canvas.focus() } } }
   const setSound = (on) => { sound.muted = !on; store.set("sound", on ? "1" : "0"); $("sound").checked = on }
   const setMusic = (on) => { sound.music = on; store.set("music", on ? "1" : "0"); $("music").checked = on }
-  const begin = () => { if (playing) return; playing = true; sound.start(); if (store.get("sound") === "0") setSound(false); if (store.get("music") === "0") setMusic(false); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
+  // The boxes show the saved choice from the start screen on; the sound takes it over when it starts.
+  if (store.get("sound") === "0") setSound(false)
+  if (store.get("music") === "0") setMusic(false)
+  const begin = () => { if (playing) return; playing = true; sound.start(); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   $("start").addEventListener("click", begin)
-  addEventListener("keydown", (e) => { if (e.code === "Escape" && (e.target.id !== "words" || menu.on)) { e.preventDefault(); return menu.set(!menu.on) } if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin() })
+  // Browsers spend the Escape that frees a captured mouse and do not pass it on, so losing the capture while playing opens the menu.
+  // A talk frees the mouse on purpose (ui.js) and is left alone. Should the same Escape still arrive, it must not close the menu again.
+  let lockLost = -1e9
+  document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement && playing && !menu.on && !talk) { lockLost = performance.now(); menu.set(true) } })
+  addEventListener("keydown", (e) => { if (e.code === "Escape" && (e.target.id !== "words" || menu.on)) { e.preventDefault(); if (menu.on && performance.now() - lockLost < 300) return; return menu.set(!menu.on) } if (e.target.tagName === "INPUT") return; if (e.code === "Enter" && !playing) begin() })
   // The menu closes with the cross, the button, Escape or a touch beside it; the mouse is free as long as it is open.
   $("gear").addEventListener("click", () => menu.set(true)); for (const id of ["shut", "close"]) $(id).addEventListener("click", () => menu.set(false)); $("shade").addEventListener("pointerdown", (e) => { e.preventDefault(); menu.set(false) })
   $("sound").addEventListener("change", (e) => setSound(e.target.checked))
@@ -295,11 +302,12 @@ async function main() {
       samples.length = elapsed = 0
     })
   }
-  app.on("update", (dt) => { if (!frozen) frame(dt) })
+  // The pause menu stops the world (people, vehicles, talks, quests); before the start it stays alive behind the menu.
+  app.on("update", (dt) => { if (frozen) return; if (menu.on && playing) return input.flush(); frame(dt) })
   app.start()
   if (playing) document.body.classList.add("playing")
   window.game = { inner, town, sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
-  initMenu({ view, sound, eye, input, app }, store)
+  initMenu({ view, sound, eye, input, app, auto: () => { automatic = true } }, store)
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); sight.update(view.camera.getPosition(), true); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
   window.ready = true
 }

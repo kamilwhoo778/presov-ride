@@ -32,12 +32,12 @@ export function initMenu(game, store) {
     e.preventDefault(); list[(i + (e.code === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus()
   }, true)
 
-  // Graphics: the four tiers stay with main.js; "auto" goes back to the device guess and is saved as no choice.
-  // shortcut: automatic step-down under load returns only after a reload, upgrade by exposing main.js's `automatic` flag.
+  // Graphics: the four tiers stay with main.js; "auto" goes back to the device guess, is saved as no choice
+  // and turns main.js's step-down under load back on.
   const quality = $("quality")
   document.addEventListener("change", (e) => {
     if (e.target !== quality || quality.value !== "auto") return
-    e.stopPropagation(); store.set("quality", ""); store.set("safe", ""); game.view.setLevel(guessLevel())
+    e.stopPropagation(); store.set("quality", ""); store.set("safe", ""); game.auto?.(); game.view.setLevel(guessLevel())
   }, true)
   if (!new URLSearchParams(location.search).get("q") && !store.get("quality")) quality.value = "auto"
 

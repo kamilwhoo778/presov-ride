@@ -1,7 +1,7 @@
 # Cloudflare Pages headers. Output directory is dist, so paths start at /city/.
 # The game starts downloading only after every module has loaded and WebGL is up.
 # These hints let the browser fetch the modules and the start-up data at once, with the page.
-# Keep the lists in step with the imports and the Promise.all in src/main.js (tests/city-headers.cjs checks the files exist).
+# Keep the lists in step with the imports and the Promise.all in src/main.js (tests/city-headers.cjs checks the files exist and that every start-up import and fetch is listed).
 /city/
   Link: </city/lib/playcanvas.min.mjs>; rel=modulepreload
   Link: </city/src/main.js>; rel=modulepreload
@@ -43,6 +43,9 @@
   Link: </city/src/inside.js>; rel=modulepreload
   Link: </city/src/church.js>; rel=modulepreload
   Link: </city/src/stops.js>; rel=modulepreload
+  Link: </city/src/quest.js>; rel=modulepreload
+  Link: </city/src/menu.js>; rel=modulepreload
+  Link: </city/src/settings.js>; rel=modulepreload
   Link: </city/data/city.json>; rel=preload; as=fetch; crossorigin=anonymous
   Link: </city/data/clips.bin>; rel=preload; as=fetch; crossorigin=anonymous
   Link: </city/data/neptune.bin>; rel=preload; as=fetch; crossorigin=anonymous

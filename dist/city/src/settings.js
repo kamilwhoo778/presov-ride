@@ -38,7 +38,7 @@ export function attach({ view, sound, eye, input, app }, get) {
     if (!sound.ctx) return
     const t = sound.ctx.currentTime, set = (node, v) => node?.gain.setTargetAtTime(v, t, 0.05)
     if (!sound.off) set(sound.out, sound.level)
-    set(sound.songs?.gain, s.music / 100); set(sound.voice, s.voice / 100); set(sound.fx, s.effects / 100)
+    set(sound.songs?.gain, s.music / 100); set(sound.voice, s.voice / 100); set(sound.voiceRoom, s.voice / 100); set(sound.fx, s.effects / 100); set(sound.fxRoom, s.effects / 100)
   }
   // Looking around: only the player's own mouse or finger movement, never scripted turns.
   const look = eye.look.bind(eye)
