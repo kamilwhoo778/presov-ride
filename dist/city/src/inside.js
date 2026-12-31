@@ -1,4 +1,4 @@
-// Buildings with an inside: builds every room under the loading screen (buildAll), shows it only when the player comes
+// Buildings with an inside: builds every room before play (buildAll), shows it only when the player comes
 // near, and tells light, sound and people where the player is.
 import * as pc from "../lib/playcanvas.min.mjs"
 import * as church from "./church.js"
@@ -38,21 +38,29 @@ export class Interiors {
   prefetch(q) {
     if (q.failed || q.worker || q.parts || typeof Worker === "undefined") return
     this.prepare(q)
-    const fail = () => { q.worker?.terminate(); q.worker = null; q.failed = true }
+    let settle
+    q.fetched = new Promise((ok) => { settle = ok })
+    const fail = () => { q.worker?.terminate(); q.worker = null; q.failed = true; settle() }
     try {
       const worker = q.worker = new Worker(new URL("./interior-worker.js", import.meta.url), { type: "module" })
       worker.onerror = fail
       worker.onmessage = ({ data }) => {
         worker.terminate()
         if (q.worker === worker) { q.worker = null; q.parts = data }
+        settle()
       }
       worker.postMessage(q.room.tenants ? { tenants: q.room.tenants, uv: q.room.signUV, lite: this.lite } : { windows: q.b.windows })
     } catch { fail() }
   }
-  // Every inside is built under the loading screen and kept, also on phones, so that nothing is built while playing.
-  buildAll() {
+  // Every inside is built behind the main menu and kept, also on phones, so that nothing is built while playing:
+  // the shapes in a worker, the upload a few milliseconds per frame so that the menu stays responsive.
+  async buildAll() {
     this.keep = true
-    for (const q of this.list) this.make(q)
+    const frame = () => new Promise((ok) => requestAnimationFrame(ok))
+    await Promise.all(this.list.map(async (q) => {
+      this.prefetch(q); await q.fetched
+      do this.make(q, performance.now() + 6); while (q.parts && (await frame(), true))
+    }))
   }
   // Upload a little at a time behind the closed doorway. First load and
   // teleports must still be able to finish the interior synchronously.

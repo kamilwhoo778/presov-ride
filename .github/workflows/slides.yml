@@ -1,0 +1,39 @@
+name: Slideshow shots
+
+# Renders the start screen's slideshow (dist/city/assets/slides) with tools/slides.cjs in headless Chrome on the runner,
+# so that no local machine has to. The shots come back as an artifact to commit.
+on:
+  push:
+    paths:
+      - tools/slides.cjs
+      - .github/workflows/slides.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright library (no bundled browser)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --no-audit --no-fund playwright@1.52.0
+      - name: Find the runner's Chrome
+        run: |
+          c=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)
+          echo "CHROMIUM_PATH=$c" >> "$GITHUB_ENV"
+          "$c" --version
+      - name: Render the shots
+        run: node tools/slides.cjs --quality medium --budget 400
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slides
+          path: dist/city/assets/slides/
+          retention-days: 7

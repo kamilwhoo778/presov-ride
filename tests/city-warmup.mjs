@@ -2,7 +2,7 @@
 // entity and mesh shown to the compiler and drawn once, then put back exactly as it was.
 import assert from "node:assert/strict"
 import fs from "node:fs"
-import { warmUp, compile, ON_ROAD } from "../dist/city/src/warmup.js"
+import { warmUp, compile, pass, plain, ON_ROAD } from "../dist/city/src/warmup.js"
 
 // A scene graph shaped like the engine's: forEach visits parents before children; a child is only on when its parents are.
 class Node {
@@ -36,31 +36,45 @@ function fakeApp() {
   assert.deepEqual(shares, [0.45, 1])
 }
 
-{ // warmUp: everything play would make the first time it is needed is made here.
+{ // warmUp: everything play would make the first time it is needed is made here, the city compiling while the
+  // interiors are still being built.
   const app = fakeApp(), calls = []
-  let built = 0
+  let built = 0, open
+  const rooms = new Promise((ok) => { open = ok })
   const transit = { pool: { true: [{}, {}], false: [{}] }, build: () => { built++; return { root: { enabled: true } } } }
   const crowd = { list: [{ role: "phone" }, { role: "walk" }, { role: "phone" }], handset: (p) => { p.made = true } }
   const sound = { prefetch: async () => { calls.push("sounds") } }, quests = { load: async () => { calls.push("quests") } }
   let switched = 0
-  const variants = [() => { switched++; return () => { switched-- } }]
+  const blur = () => { switched++; app.log.push({ what: "blur" }); return () => { switched-- } }
   const shown = []
-  const out = await warmUp({ app, transit, crowd, sound, quests, variants, show: (phase, k) => shown.push([phase, k]) })
+  const going = warmUp({ app, rooms, transit, crowd, sound, quests, steps: [blur, plain], show: (k) => shown.push(k) })
+  for (let i = 0; i < 5; i++) await null
+  assert.deepEqual(app.log.map((l) => l.what), ["precompile", "render"], "the city compiles before the interiors are in")
+  open(); const out = await going
+  assert.deepEqual(app.log.map((l) => l.what), ["precompile", "render", "blur", "precompile", "render", "precompile", "render"])
   assert.deepEqual(calls.sort(), ["quests", "sounds"])
   assert.equal(transit.pool.true.length, ON_ROAD); assert.equal(transit.pool.false.length, ON_ROAD); assert.equal(built, 3)
   assert.ok([...transit.pool.true, ...transit.pool.false].filter((v) => v.root).every((v) => v.root.enabled === false))
   assert.deepEqual(crowd.list.map((p) => !!p.made), [true, false, true])
-  assert.equal(switched, 0, "every variant is undone")
-  assert.equal(app.log.filter((l) => l.what === "precompile").length, 2, "the plain view and each variant are compiled")
-  assert.equal(out.programs, 4)
-  assert.deepEqual([...new Set(shown.map(([p]) => p))], ["shaders", "sounds"])
-  for (const phase of ["shaders", "sounds"]) { const ks = shown.filter(([p]) => p === phase).map(([, k]) => k); assert.ok(ks.every((k, i) => k >= (ks[i - 1] ?? 0) && k <= 1), `${phase} only moves forward`); assert.equal(ks.at(-1), 1) }
+  assert.equal(switched, 0, "every step is undone")
+  assert.equal(out.programs, 6); assert.equal(out.steps.length, 3)
+  assert.ok(shown.every((k, i) => k >= (shown[i - 1] ?? 0) && k <= 1), "the bar only moves forward"); assert.equal(shown.at(-1), 1)
+}
+
+{ // pass: a step is undone even when compiling fails.
+  const app = fakeApp(); let on = false
+  app.precompile = async () => { throw new Error("lost") }
+  await assert.rejects(pass(app, () => { on = true; return () => { on = false } }), /lost/)
+  assert.equal(on, false)
 }
 
 { // Nothing in play builds an inside again: the phone path that used to free and rebuild rooms is off once all are kept.
   const src = fs.readFileSync(new URL("../dist/city/src/inside.js", import.meta.url), "utf8")
   assert.match(src, /this\.lite && !this\.keep && q\.root/)
   const main = fs.readFileSync(new URL("../dist/city/src/main.js", import.meta.url), "utf8")
-  assert.ok(main.indexOf("await warmUp(") < main.indexOf('$("start").disabled = false'), "the start button waits for the warm-up")
+  // The menu comes up before the warm-up ends; Play and window.ready wait for it.
+  assert.ok(main.indexOf('document.body.classList.add("loaded")') < main.indexOf("await warmUp("), "the menu does not wait for the warm-up")
+  assert.match(main, /if \(!warmed\) \{[^}]*await ready/, "Play waits for what is left")
+  assert.ok(main.indexOf("await ready\n") < main.indexOf("window.ready = true"), "window.ready means playable")
 }
 console.log("city-warmup: ok")

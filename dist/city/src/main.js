@@ -27,7 +27,7 @@ import { letters } from "./south.js"
 import { stops, stopBoards } from "./stops.js"
 import { quests } from "./quest.js"
 import { initMenu } from "./menu.js"
-import { warmUp } from "./warmup.js"
+import { warmUp, pass, plain } from "./warmup.js"
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search)
 const store = { get: (k) => { try { return localStorage.getItem("presov-" + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem("presov-" + k, v) } catch { /* private window */ } } }
@@ -40,10 +40,14 @@ async function main() {
   $("quality").addEventListener("change", () => store.set("safe", ""))
   mode.half = LITE && level === "safe"
   const app = await createApp(canvas), view = new View(app, level), mats = new Materials(app), json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json() })
-  // Downloads fill the first 70 % of the bar, the warm-up (warmup.js) the rest.
+  // The bar only moves on finished work: each step has its share of the bar and its name below it. The menu comes up
+  // at 70 %; the warm-up behind it (warmup.js) fills the rest.
   const bar = (k) => { $("bar").style.transform = `scaleX(${k})`; $("track").setAttribute("aria-valuenow", Math.round(k * 100)) }
-  let done = 0; const step = () => { done++; bar(0.7 * Math.min(1, done / 60)) }
-  const [malls, city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/novum.json"), json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex", step), view.loadSky("./assets/tex").then(step)])
+  const phase = (name, from, to, total) => { $("step").textContent = name; bar(from); let n = 0; return (v) => (bar(from + (to - from) * Math.min(1, ++n / total)), v) }
+  const paint = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)))
+  let step = phase("Načítavam mesto", 0, 0.4, 10)
+  const [malls, city, brands, book, info, buffer, sculpture, bust] = await Promise.all([json("./data/novum.json"), json("./data/city.json"), json("./data/brands.json"), json("./data/voices.json"), json("./data/clips.json"), fetch("./data/clips.bin").then((r) => r.arrayBuffer()), fetch("./data/neptune.bin").then((r) => r.arrayBuffer()), fetch("./data/bust.bin").then((r) => r.arrayBuffer()), mats.load("./assets/tex"), view.loadSky("./assets/tex")].map((p) => p.then(step)))
+  phase("Staviam mesto", 0.4, 0.5, 1); await paint()
   const world = new World(city), clips = new Clips(info, buffer), height = (x, z) => world.height(x, z), cast = new Cast(app, mats, clips, height)
   const atlas = props.signAtlas(brands, LITE ? 0.5 : 1), words = letters(LITE ? 0.5 : 1), mesh = buildCity(city, { sign: atlas.sign, art: words.art, world, sculpture })
   mats.printed("letters", words.canvas, { cut: true })
@@ -53,9 +57,12 @@ async function main() {
   addCollector(app, mesh, mats)
   const spots = furnish(app, city, world, mats, bust), names = [...new Set(Object.values(book.people).map((p) => p.model))].sort((a, b) => a.slice(1) - b.slice(1)).slice(0, level === "safe" ? 5 : LITE || level === "low" ? 9 : 99)
   for (const p of Object.values(book.people)) if (!names.includes(p.model)) p.model = names.find((n) => n[0] === p.model[0])
-  const [bikeModel] = await Promise.all([BikeModel.load(app, mats).then((b) => (step(), b)), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
-  // Both interiors are built now and kept hidden until the player comes near (warmup.js compiles them).
-  const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE }); inner.buildAll()
+  step = phase("Načítavam ľudí", 0.5, 0.65, names.length + 2)
+  const [bikeModel] = await Promise.all([BikeModel.load(app, mats).then(step), ...["player", ...names].map((n) => cast.load(n, n === "player").then(step))])
+  phase("Staviam mesto", 0.65, 0.7, 1); await paint()
+  // Both interiors are built from here on, in a worker and a little upload per frame, and kept hidden until the player
+  // comes near; warmup.js compiles them.
+  const inner = new Interiors({ app, city, shops: malls.shops, world, mats, sight, safe: level === "safe", lite: LITE }), rooms = inner.buildAll()
   const start = world.nearestFree(START.x, START.z, 0.5), near = world.nearestFree(start.x + 1.5, start.z - 1.1, 0.6)
   const hero = { walker: new Walker(world, start.x, start.z, START.yaw), bike: new Bike(world, near.x, near.z, START.yaw + 0.25), level: 0, room: null, riding: false, leaving: false, x: start.x, z: start.z }
   const avatar = cast.create("player", { seed: 1 }), eye = new Eye(view.camera, world), input = new Input(canvas), ui = new UI(city, input), sound = new Sound()
@@ -264,7 +271,13 @@ async function main() {
   // The boxes show the saved choice from the start screen on; the sound takes it over when it starts.
   if (store.get("sound") === "0") setSound(false)
   if (store.get("music") === "0") setMusic(false)
-  const begin = () => { if (playing || $("start").disabled) return; playing = true; sound.start(); document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
+  // Play waits only for what the warm-up has left. The sound starts inside the click, so that the browser lets it play.
+  let waiting = false, warmed = false
+  const begin = async () => {
+    if (playing || waiting || $("start").disabled) return
+    sound.start()
+    if (!warmed) { waiting = true; sound.ctx?.suspend(); $("start").disabled = true; $("start").textContent = "Ešte chvíľu…"; await ready; waiting = false; sound.ctx?.resume() }
+    playing = true; document.body.classList.add("playing"); ui.title("Prešov", "Hlavná ulica"); canvas.focus() }
   $("start").addEventListener("click", begin)
   // Browsers spend the Escape that frees a captured mouse and do not pass it on, so losing the capture while playing opens the menu.
   // A talk frees the mouse on purpose (ui.js) and is left alone. Should the same Escape still arrive, it must not close the menu again.
@@ -302,24 +315,41 @@ async function main() {
   }
   // The pause menu stops the world (people, vehicles, talks, quests); before the start it stays alive behind the menu.
   app.on("update", (dt) => { if (frozen) return; if (menu.on && playing) return input.flush(); frame(dt) })
-  // The world stands still while everything is built and compiled once (warmup.js); then nothing new is made in play.
+  // The main menu comes up as soon as the world can draw. Behind it, with the world standing still, everything is built
+  // and compiled once (warmup.js); Play waits only for what is left. Nothing new is made in play.
   frozen = true
   app.start()
-  const PHASES = { shaders: [0.7, 0.28, "Pripravujem grafiku"], sounds: [0.98, 0.02, "Pripravujem zvuky"] }
-  let shown = 0; const show = (phase, k) => { const [at, size, text] = PHASES[phase]; shown = Math.max(shown, at + size * k); bar(shown); $("start").textContent = text }
+  // A quality picked in the menu during the warm-up waits for it: the warm-up switches levels itself.
+  const plainLevel = view.setLevel.bind(view)
+  let warming = true, wanted = null
+  view.setLevel = (name) => { if (warming) wanted = name; else plainLevel(name) }
   const blur = () => { const f = view.frame; f.dof.enabled = true; f.dof.blurRadius = 2.2; f.update(); return () => { f.dof.enabled = false; f.update() } }
-  // Talking softens the street behind the face, and the automatic quality may drop one step: compile those too.
-  const lower = automatic && { high: "medium", medium: "low" }[view.level], variants = view.q.fine ? [blur] : []
-  if (lower) variants.push(() => { const was = view.level; view.setLevel(lower); return () => view.setLevel(was) })
-  if (lower && LEVELS[lower].fine) variants.push(() => { const was = view.level; view.setLevel(lower); const undo = blur(); return () => { undo(); view.setLevel(was) } })
-  const warm = await warmUp({ app, transit, crowd, sound, quests, variants, show })
-  frozen = false
-  console.info("warm-up", warm)
-  bar(1); $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
+  const at = (name, also = plain) => () => { const was = view.level; plainLevel(name); const undo = also(); return () => { undo(); plainLevel(was) } }
+  // Talking softens the street behind the face, and the automatic quality may drop one step: compile those too,
+  // the blurred ones first (they hold the most programs).
+  const steps = () => {
+    const lower = automatic && { high: "medium", medium: "low" }[view.level], list = view.q.fine ? [blur] : []
+    if (lower) list.push(...(LEVELS[lower].fine ? [at(lower, blur)] : []), at(lower))
+    return [...list, plain]
+  }
+  let shown = 0; const show = (k) => { shown = Math.max(shown, 0.7 + 0.3 * k); bar(shown) }
+  phase("Pripravujem grafiku", 0.7, 1, 1); $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"; document.body.classList.add("loaded")
   if (playing) document.body.classList.add("playing")
-  window.game = { warm, inner, town, sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
+  window.game = { timing: { menu: performance.now() }, inner, town, sight, transit, spots, hero, eye, avatar, bikeModel, crowd, world, city, view, app, mats, mount, sit, sound, offer, input, frame }
   initMenu({ view, sound, eye, input, app, auto: () => { automatic = true } }, store)
   window.lab = { ...window.game, freeze(v = true) { frozen = v }, look(x, y, z, tx, ty, tz) { hold = true; view.camera.setPosition(x, y, z); view.camera.lookAt(tx, ty, tz); sight.update(view.camera.getPosition(), true); spots.forest.wait = 0; spots.forest.update(view.camera.getPosition()) }, follow() { hold = false }, run(t, keys = "") { input.keys = new Set(keys ? keys.split(" ") : []); for (let i = 0; i < t * 60; i++) frame(1 / 60); input.keys.clear() } }
+  const ready = (async () => {
+    const warm = (game.warm = await warmUp({ app, rooms, transit, crowd, sound, quests, steps: steps(), show }))
+    // A quality picked meanwhile: switch to it now and compile what it needs before play.
+    for (let done = view.level; wanted !== null; ) {
+      const name = wanted; wanted = null; warming = false; view.setLevel(name); warming = true
+      if (view.level !== done) { done = view.level; for (const s of steps()) warm.steps.push(await pass(app, s)) }
+    }
+    warming = false; frozen = false; warmed = true
+    game.timing.play = performance.now(); console.info("warm-up", warm)
+    bar(1); document.body.classList.add("warmed"); $("start").disabled = false; $("start").textContent = "Vstúpiť do mesta"
+  })()
+  await ready
   window.ready = true
 }
 function furnish(app, city, world, mats, bust) {

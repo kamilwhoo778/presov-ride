@@ -141,15 +141,30 @@ kbd{font:600 15px/1 var(--sans);text-shadow:none;color:#24201a;background:var(--
 #menu a{color:#1f6f63}
 #close,#start{background:#1f6f63;color:#fffdf8;font-weight:600;border-radius:8px;padding:14px 24px}
 #close:hover,#start:enabled:hover{background:#185a50}
-#cover{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(24px,6vw,84px);background:linear-gradient(to top,rgba(24,18,12,.72),rgba(24,18,12,0) 62%),url(./assets/cover.webp) center/cover #39342d;transition:opacity 1s,visibility 1s}
+#cover{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(24px,6vw,84px);background:#39342d;isolation:isolate;transition:opacity 1s,visibility 1s}
+/* The start screen shows the town in real shots, one at a time, slowly panned and crossfaded (src/slides.js). */
+#slides{position:absolute;inset:0;z-index:-1;overflow:hidden}
+#slides::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(24,18,12,.72),rgba(24,18,12,0) 62%)}
+.slide{position:absolute;inset:0;margin:0;opacity:0;transition:opacity 1.4s ease}
+.slide.on{opacity:1}
+.slide img{display:block;width:100%;height:100%;object-fit:cover}
+.slide.on img{animation:pan 9s linear both}
+.playing .slide img{animation-play-state:paused}
+@keyframes pan{from{transform:scale(1.04) translate(var(--x0),var(--y0))}to{transform:scale(1.13) translate(var(--x1),var(--y1))}}
+#caption{position:absolute;right:clamp(24px,6vw,84px);bottom:clamp(44px,6vw,84px);max-width:34ch;text-align:right;font-size:clamp(14px,1.25vw,17px);text-shadow:var(--shade)}
+#caption.in{animation:show 1.4s ease both}
+@keyframes show{from{opacity:0}}
+#step{display:block;margin-top:8px;font-size:13px;opacity:.8;text-shadow:var(--shade);transition:opacity .4s}
+.warmed #step{opacity:0}
+@media(max-width:700px){#caption{top:max(18px,env(safe-area-inset-top));bottom:auto;left:22px;right:22px;max-width:none;text-align:left}}
 .playing #cover{opacity:0;visibility:hidden}
 #cover h1{margin:0;font:500 clamp(64px,13vw,168px)/.9 var(--serif);letter-spacing:-.02em}
 #cover p{margin:18px 0 26px;font-size:clamp(17px,1.7vw,22px)}
 #start{font-size:18px;min-width:210px}
 #start:disabled{background:rgba(255,253,248,.18);cursor:default}
 #track{width:210px;height:3px;margin-top:14px;background:rgba(255,253,248,.25);transition:opacity .4s}
-.loaded #track{opacity:0}
+.warmed #track{opacity:0}
 #bar{display:block;height:100%;background:#ffd78a;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 #cover small{position:absolute;right:22px;bottom:16px;opacity:.8}
 #error:empty{display:none}
-@media (prefers-reduced-motion:reduce){#title,#cover,#menu,#hud,#track,#bar{transition:none}}
+@media (prefers-reduced-motion:reduce){#title,#cover,#menu,#hud,#track,#bar,#step,.slide{transition:none}.slide.on img,#caption.in{animation:none}}

@@ -1,8 +1,8 @@
 // Hitches in play (warmup.js): load time and memory, then the first 30 s of play (standing, walking off, running),
 // a run up to Novum and in through its door, and a walk into the co-cathedral. Counts long frames (> 33 ms), network
 // requests and new shader programs in each part. Nothing may be fetched or compiled once the start button is on.
-//   CHROMIUM_PATH=<chrome.exe> node tests/city-warm.cjs [--tiers medium,low-lite] [--out file.json] [--strict]
-// One browser at a time, closed after every tier. WARM_PROFILE sets where the browser profile goes.
+//   CHROMIUM_PATH=<chrome.exe> node tools/warm-check.cjs [--tiers medium,low-lite] [--out file.json] [--strict]
+// Needs a real GPU, so it is not part of CI. One browser at a time, closed after every tier. WARM_PROFILE sets where the browser profile goes.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), os = require("node:os")
 const { chromium } = require("playwright")
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d }
@@ -73,7 +73,10 @@ async function tier(name, again = false) {
     await page.evaluate(PROBE)
     const facts = await page.evaluate(() => {
       const d = lab.app.graphicsDevice, v = d._vram || {}, mb = (b) => Math.round((b || 0) / 1048576)
-      return { level: lab.view.level, warm: game.warm || null, programs: d.shaders.length, heapMB: mb(performance.memory?.usedJSHeapSize), vramMB: { tex: mb(v.tex), vb: mb(v.vb), ib: mb(v.ib), total: mb((v.tex || 0) + (v.vb || 0) + (v.ib || 0)) }, interiors: lab.inner.list.map((q) => ({ room: q.room.tone, built: !!q.root && !q.parts })) }
+      // Milliseconds from the start of navigation to the first slide, the menu, and play being possible.
+      const r = (v) => (v == null ? null : Math.round(v))
+      const timing = { slides: r(window.slidesAt), menu: r(game.timing?.menu), play: r(game.timing?.play ?? performance.now()) }
+      return { timing, level: lab.view.level, warm: game.warm || null, programs: d.shaders.length, heapMB: mb(performance.memory?.usedJSHeapSize), vramMB: { tex: mb(v.tex), vb: mb(v.vb), ib: mb(v.ib), total: mb((v.tex || 0) + (v.vb || 0) + (v.ib || 0)) }, interiors: lab.inner.list.map((q) => ({ room: q.room.tone, built: !!q.root && !q.parts })) }
     })
     if (again) return { tier: name, again: true, load, ...facts, errors }
     const parts = {}

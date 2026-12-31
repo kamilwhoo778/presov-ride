@@ -6,6 +6,7 @@
 <meta name="description" content="Prejdite sa pešo alebo na bicykli historickým centrom Prešova.">
 <meta name="theme-color" content="#1c1d1f">
 <title>Prešov pešo a na bicykli</title>
+<link rel="preload" as="image" href="./assets/slides/hlavna.webp" fetchpriority="high">
 <link rel="stylesheet" href="./city.css">
 <link rel="stylesheet" href="./menu.css">
 </head>
@@ -91,11 +92,23 @@
   </div>
 </section>
 <main id="cover">
-  <div><h1>Prešov</h1><p>Prejdite sa po Hlavnej, sadnite si na lavičku alebo nasadnite na bicykel.</p><button id="start" disabled>Načítavam mesto</button><div id="track" role="progressbar" aria-label="Príprava mesta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div>
+  <div id="slides" aria-hidden="true">
+    <figure class="slide on" data-caption="Hlavná ulica: prejdite ju peši, na bicykli alebo trolejbusom." style="--x0:0;--y0:0;--x1:-3%;--y1:-1%"><img src="./assets/slides/hlavna.webp" alt="" fetchpriority="high" decoding="async"></figure>
+    <figure class="slide" data-caption="Prihovorte sa ľuďom klávesom E. Niektorí pre vás majú úlohu." style="--x0:2%;--y0:1%;--x1:-1%;--y1:-2%"><img src="./assets/slides/konkatedrala.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="Pri Neptúnovej fontáne si sadnite na lavičku: stlačte E pri voľnom mieste." style="--x0:-2%;--y0:0;--x1:2%;--y1:-1%"><img src="./assets/slides/fontana.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="Úloha čaká: niekto potrebuje doniesť balík do Novum." style="--x0:0;--y0:-1%;--x1:-3%;--y1:1%"><img src="./assets/slides/novum.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="Trolejbusy jazdia historickým centrom od 13. mája 1962." style="--x0:2%;--y0:0;--x1:-2%;--y1:-1%"><img src="./assets/slides/trolejbus.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="V dnešnej Historickej budove DJZ otvorili 30. januára 1944 Slovenské divadlo." style="--x0:-1%;--y0:1%;--x1:2%;--y1:-1%"><img src="./assets/slides/divadlo.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="Na bicykli zazvoníte klávesom B, klávesom V sa pozriete od riadidiel." style="--x0:1%;--y0:-1%;--x1:-2%;--y1:1%"><img src="./assets/slides/bicykel.webp" alt="" loading="eager" decoding="async"></figure>
+    <figure class="slide" data-caption="Do konkatedrály aj do Novum sa dá vojsť, vnútri hrá iná hudba." style="--x0:0;--y0:1%;--x1:2%;--y1:-2%"><img src="./assets/slides/vnutri.webp" alt="" loading="eager" decoding="async"></figure>
+  </div>
+  <div id="caption" aria-hidden="true">Hlavná ulica: prejdite ju peši, na bicykli alebo trolejbusom.</div>
+  <div><h1>Prešov</h1><p>Prejdite sa po Hlavnej, sadnite si na lavičku alebo nasadnite na bicykel.</p><button id="start" disabled>Načítavam mesto</button><div id="track" role="progressbar" aria-label="Príprava mesta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div><span id="step" aria-live="polite">Načítavam mesto</span>
     <nav class="links"><button data-open="settings">Nastavenia</button><button data-open="controls">Ovládanie</button><button data-open="credits">Poďakovanie</button></nav>
     <p id="error" role="alert"></p></div>
   <small>Mapové dáta © prispievatelia OpenStreetMap</small>
 </main>
+<script type="module" src="./src/slides.js"></script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
