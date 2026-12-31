@@ -1,6 +1,7 @@
 """Cut an OpenStreetMap snapshot into 1 024 m packs of 128 m tiles.
 
 Usage: python tools/city/world/tiles.py snapshot.json [out_dir] [--jobs N] [--boundary REL]   (needs shapely)
+       python tools/city/world/tiles.py --city dist/city/data/city.json dist/city/data/world      (the game's packs, W2)
 
 snapshot.json comes from fetch.py (the whole city) or the OSM API map call (one bounding box).
 out_dir defaults to $OUT_DIR. It gets one pack-<px>_<pz>.json per non-empty pack, manifest.json (bytes and
@@ -371,16 +372,80 @@ def occupancy(features, size):
             "p95": v[min(len(v) - 1, int(0.95 * len(v)))], "max": v[-1]}
 
 
+CORE = ("source", "origin", "transit", "bounds", "axis")  # whole-area records: they stay in the manifest
+
+
+def anchor(rec):
+    """The point that picks a game record's tile: a point's own place, a line's middle node, a ring's vertex mean."""
+    if isinstance(rec, dict):
+        if "r" in rec:
+            return sum(p[0] for p in rec["r"]) / len(rec["r"]), sum(p[1] for p in rec["r"]) / len(rec["r"])
+        if "x" in rec and "z" in rec:
+            return rec["x"], rec["z"]
+        rec = rec.get("p")
+    if isinstance(rec, list) and len(rec) >= 2:
+        if all(isinstance(v, (int, float)) for v in rec[:2]):
+            return rec[0], rec[1]
+        mid = rec[len(rec) // 2]
+        if isinstance(mid, list) and len(mid) >= 2 and all(isinstance(v, (int, float)) for v in mid[:2]):
+            return mid[0], mid[1]
+    return None
+
+
+def city_packs(path, out):
+    """Packs of today's game data (city.json, slice W2): the runtime seam that world.js reads behind ?world=packs.
+
+    Every record of a list goes whole, unchanged, into the tile under its anchor as [n, record], n being its place
+    in the list, so world.js puts back the same lists in the same order. Nothing is cut or rounded: walkways,
+    benches and buildings stay exactly as in city.json. CORE keys and anything without an anchor stay in the manifest.
+    """
+    import hashlib
+    raw = open(path, "rb").read()
+    city = json.loads(raw)
+    layout, core, lists = {}, {}, {}
+    for k, v in city.items():
+        if k not in CORE and isinstance(v, list) and all(anchor(r) for r in v):
+            layout[k], lists[k] = "list", v
+        elif k not in CORE and isinstance(v, dict) and v and all(isinstance(s, list) and all(anchor(r) for r in s) for s in v.values()):
+            layout[k] = list(v)
+            lists.update({f"{k}.{s}": l for s, l in v.items()})
+        else:
+            layout[k], core[k] = "core", v
+    packs = {}
+    for kind, records in lists.items():
+        for n, rec in enumerate(records):
+            tile = tile_of(*anchor(rec))
+            tiles = packs.setdefault(pack_of_tile(*tile), {})
+            tiles.setdefault(key(*tile), {}).setdefault(kind, []).append([n, rec])
+    written = {}
+    for p, tiles in sorted(packs.items()):
+        name = f"pack-{key(*p)}.json"
+        body = json.dumps({"pack": list(p), "tile": TILE, "tiles": tiles}, ensure_ascii=False, separators=(",", ":")).encode("utf8")
+        with open(os.path.join(out, name), "wb") as f:
+            f.write(body)
+        written[key(*p)] = {"file": name, "bytes": len(body), "gzip": len(gzip.compress(body, 9)), "tiles": len(tiles),
+                            "counts": {k: sum(len(t.get(k, ())) for t in tiles.values()) for k in lists}}
+    manifest = {"version": 1, "format": "city", "source": city.get("source"), "origin": city.get("origin"), "tile": TILE, "pack": PACK,
+                "from": {"file": os.path.basename(path), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
+                "layout": layout, "core": core, "totals": {k: len(l) for k, l in lists.items()}, "packs": written}
+    with open(os.path.join(out, "manifest.json"), "w", encoding="utf8", newline="\n") as f:
+        json.dump(manifest, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"{len(written)} packs, {sum(p['tiles'] for p in written.values())} tiles, {manifest['totals']}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("snapshot")
+    ap.add_argument("snapshot", help="OSM snapshot, or with --city the game's city.json")
     ap.add_argument("out", nargs="?", default=os.environ.get("OUT_DIR"))
     ap.add_argument("--jobs", type=int, default=1, help="processes that write packs (at most 4)")
     ap.add_argument("--boundary", type=int, default=CITY, help="relation id to keep features inside; 0 keeps all")
+    ap.add_argument("--city", action="store_true", help="tile today's city.json for the game (dist/city/data/world)")
     a = ap.parse_args()
     if not a.out:
         ap.error("give an output folder or set OUT_DIR")
     os.makedirs(a.out, exist_ok=True)
+    if a.city:
+        return city_packs(a.snapshot, a.out)
     clock, started = {}, time.time()
 
     snap = Snapshot(a.snapshot)
