@@ -20,7 +20,7 @@ permissions:
 
 env:
   CI: "true"
-  PLAYWRIGHT_VERSION: 1.52.0
+  PLAYWRIGHT_VERSION: 1.66.1
 
 jobs:
   node:
