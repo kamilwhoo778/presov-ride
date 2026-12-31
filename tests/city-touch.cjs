@@ -2,12 +2,12 @@
 const assert = require("node:assert/strict")
 const fs = require("node:fs/promises")
 const path = require("node:path")
-const { chromium } = require("playwright")
+const { launch, context, chromium } = require("./browser.cjs")
 
 async function test() {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  const browser = await launch()
   try {
-    const page = await browser.newPage({ isMobile: true, hasTouch: true })
+    const page = await browser.newPage(context({ isMobile: true, hasTouch: true }))
     await page.route("http://localhost/**", async route => {
       const file = new URL(route.request().url()).pathname
       if (file.startsWith("/assets/")) return route.abort()
@@ -25,6 +25,8 @@ async function test() {
       document.body.classList.add("loaded", "playing")
       hudUI.prompt({ label: "Vstať", bench: {} }, { x: 400, y: 240, z: 1 })
     })
+    // The multi-touch part drives raw touches through the Chrome DevTools Protocol, which only Chrome has.
+    if (!chromium) return console.log("Layout passed; multi-touch part skipped (needs Chrome DevTools Protocol)")
     const cdp = await page.context().newCDPSession(page)
     const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints })
     const state = () => page.evaluate(() => [controls.axes()[1], controls.on("ShiftLeft"), controls.pressed("TouchBell"), controls.look[0]])
